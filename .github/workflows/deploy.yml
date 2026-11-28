@@ -36,12 +36,12 @@ jobs:
           terraform import \
             -var="project_id=${{ env.GCP_PROJECT_ID }}" \
             -var="region=${{ env.GCP_REGION }}" \
-            -var="app_url=${{ vars.APP_URL }}" \
+            -var="app_domain=${{ vars.APP_DOMAIN }}" \
             google_artifact_registry_repository.repo "projects/${{ env.GCP_PROJECT_ID }}/locations/${{ env.GCP_REGION }}/repositories/engineering-notebook" 2>/dev/null || true
           terraform apply -target=google_artifact_registry_repository.repo -auto-approve \
             -var="project_id=${{ env.GCP_PROJECT_ID }}" \
             -var="region=${{ env.GCP_REGION }}" \
-            -var="app_url=${{ vars.APP_URL }}"
+            -var="app_domain=${{ vars.APP_DOMAIN }}"
 
   build-images:
     needs: prep-registry
@@ -101,7 +101,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_CORE_API_URL=https://core-${{ steps.project-info.outputs.project_number }}.${{ env.GCP_REGION }}.run.app
             NEXT_PUBLIC_COLLAB_WS_URL=wss://collab-${{ steps.project-info.outputs.project_number }}.${{ env.GCP_REGION }}.run.app
-            NEXT_PUBLIC_APP_URL=${{ vars.APP_URL }}
+            NEXT_PUBLIC_APP_URL=${{ vars.APP_DOMAIN }}
 
   deploy:
     needs: build-images
@@ -148,20 +148,22 @@ jobs:
             terraform import \
               -var="project_id=${{ env.GCP_PROJECT_ID }}" \
               -var="region=${{ env.GCP_REGION }}" \
-              -var="app_url=${{ vars.APP_URL }}" \
+              -var="app_domain=${{ vars.APP_DOMAIN }}" \
               "google_secret_manager_secret.secrets[\"$s\"]" \
               "projects/${{ env.GCP_PROJECT_ID }}/secrets/$s" 2>/dev/null || true
           done
           terraform import \
             -var="project_id=${{ env.GCP_PROJECT_ID }}" \
             -var="region=${{ env.GCP_REGION }}" \
-            -var="app_url=${{ vars.APP_URL }}" \
+            -var="app_domain=${{ vars.APP_DOMAIN }}" \
             google_firestore_index.verification_identifier_created_at "projects/${{ env.GCP_PROJECT_ID }}/databases/(default)/collectionGroups/verification/indexes/CICAgOjXh4EK" 2>/dev/null || true
           terraform apply -auto-approve \
             -var="project_id=${{ env.GCP_PROJECT_ID }}" \
             -var="region=${{ env.GCP_REGION }}" \
             -var="image_tag=${{ github.sha }}" \
-            -var="app_url=${{ vars.APP_URL }}" \
+            -var="app_domain=${{ vars.APP_DOMAIN }}" \
+            -var="core_domain=${{ vars.CORE_DOMAIN }}" \
+            -var="collab_domain=${{ vars.COLLAB_DOMAIN }}" \
             -var="google_client_id=${{ vars.GOOGLE_CLIENT_ID }}" \
             -var="github_client_id=${{ vars.OAUTH_GITHUB_CLIENT_ID }}" \
             -var="discord_client_id=${{ vars.DISCORD_CLIENT_ID }}" \

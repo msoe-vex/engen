@@ -19,8 +19,8 @@ variable "image_tag" {
   default     = "latest"
 }
 
-variable "app_url" {
-  description = "Public HTTPS URL for the Next.js website (e.g. https://app.yourdomain.com). Passed by deploy.yml from GitHub Secret APP_URL."
+variable "app_domain" {
+  description = "Bare domain for the Next.js website (e.g. engen.msoevex.com). Passed by deploy.yml from GitHub Variable APP_DOMAIN."
   type        = string
 }
 

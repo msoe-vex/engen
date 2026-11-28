@@ -111,7 +111,7 @@ resource "google_storage_bucket" "notebook_assets" {
   }
 
   cors {
-    origin          = var.app_url != "" ? [var.app_url, "http://localhost:3000"] : ["http://localhost:3000"]
+    origin          = var.app_domain != "" ? ["https://${var.app_domain}", "http://localhost:3000"] : ["http://localhost:3000"]
     method          = ["GET", "PUT", "HEAD", "OPTIONS"]
     response_header = ["Content-Type", "Content-Length", "ETag"]
     max_age_seconds = 3600
@@ -211,10 +211,6 @@ resource "google_cloud_run_v2_service" "core" {
         value = var.project_id
       }
       env {
-        name  = "AUTH_PROVIDER"
-        value = "better-auth"
-      }
-      env {
         name = "BETTER_AUTH_SECRET"
         value_source {
           secret_key_ref {
@@ -225,7 +221,7 @@ resource "google_cloud_run_v2_service" "core" {
       }
       env {
         name  = "CORS_ORIGIN"
-        value = var.app_url != "" ? "${var.app_url},http://localhost:3000" : "http://localhost:3000"
+        value = var.app_domain != "" ? "https://${var.app_domain},http://localhost:3000" : "http://localhost:3000"
       }
       env {
         name = "INTERNAL_SERVICE_SECRET"
@@ -267,7 +263,7 @@ resource "google_cloud_run_v2_service" "collab" {
       }
       env {
         name  = "CORS_ORIGIN"
-        value = var.app_url != "" ? "${var.app_url},http://localhost:3000" : "http://localhost:3000"
+        value = var.app_domain != "" ? "https://${var.app_domain},http://localhost:3000" : "http://localhost:3000"
       }
       env {
         name = "INTERNAL_SERVICE_SECRET"
@@ -391,7 +387,7 @@ resource "google_cloud_run_v2_service" "website" {
       ports { container_port = 3000 }
       env {
         name  = "NEXT_PUBLIC_APP_URL"
-        value = var.app_url
+        value = var.app_domain != "" ? "https://${var.app_domain}" : ""
       }
       env {
         name  = "FIREBASE_PROJECT_ID"
@@ -403,7 +399,7 @@ resource "google_cloud_run_v2_service" "website" {
       }
       env {
         name  = "BETTER_AUTH_URL"
-        value = var.app_url
+        value = var.app_domain != "" ? "https://${var.app_domain}" : ""
       }
       env {
         name  = "NEXT_PUBLIC_CORE_API_URL"
@@ -527,9 +523,9 @@ resource "google_cloud_run_v2_service_iam_member" "collab_public" {
 }
 
 resource "google_cloud_run_domain_mapping" "website_domain" {
-  count    = var.app_url != "" && !endswith(var.app_url, ".run.app") ? 1 : 0
+  count    = var.app_domain != "" && !endswith(var.app_domain, ".run.app") ? 1 : 0
   location = var.region
-  name     = replace(replace(var.app_url, "https://", ""), "http://", "")
+  name     = var.app_domain
 
   metadata {
     namespace = var.project_id
