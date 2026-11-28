@@ -111,7 +111,7 @@ function HomeInner() {
   useEffect(() => {
     const invite = searchParams.get("invite");
     if (invite && authed) {
-      loadInvitePreview(invite);
+      queueMicrotask(() => loadInvitePreview(invite));
     }
   }, [searchParams, authed]);
 
