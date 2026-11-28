@@ -22,8 +22,12 @@ import { getFirestore } from "./firestore.js";
 const FIRESTORE_BATCH_LIMIT = 450;
 
 export class FirestoreMetadataStore implements MetadataStore {
-  async count(collectionPath: string): Promise<number> {
-    const snap = await getFirestore().collection(collectionPath).count().get();
+  async count(collectionPath: string, opts?: { where?: MetadataWhere[] }): Promise<number> {
+    let ref: Query = getFirestore().collection(collectionPath);
+    for (const clause of opts?.where ?? []) {
+      ref = ref.where(clause.field, clause.op, clause.value);
+    }
+    const snap = await ref.count().get();
     return snap.data().count;
   }
   async get(path: string): Promise<MetadataDoc | null> {
@@ -53,6 +57,12 @@ export class FirestoreMetadataStore implements MetadataStore {
     }
     if (opts?.orderBy) {
       ref = ref.orderBy(opts.orderBy.field, opts.orderBy.direction ?? "asc");
+    }
+    if (opts?.startAfter !== undefined) {
+      ref = ref.startAfter(opts.startAfter);
+    }
+    if (opts?.select && opts.select.length > 0) {
+      ref = ref.select(...opts.select);
     }
     if (opts?.limit != null) {
       ref = ref.limit(opts.limit);

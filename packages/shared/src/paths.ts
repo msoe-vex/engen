@@ -8,6 +8,14 @@ export function profilePath(uid: string): string {
   return `profile/${uid}`;
 }
 
+export function orgMembershipPath(uid: string, orgId: string): string {
+  return `profile/${uid}/orgMembership/${orgId}`;
+}
+
+export function orgMembershipsCollection(uid: string): string {
+  return `profile/${uid}/orgMembership`;
+}
+
 export function orgPath(orgId: string): string {
   return `org/${orgId}`;
 }

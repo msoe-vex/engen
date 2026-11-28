@@ -86,7 +86,8 @@ export async function canAccessNotebook(
   user: SessionUser,
   orgId: string,
   notebook: Pick<NotebookSummary, "access"> | { access?: NotebookAccess },
-  orgRole?: OrgRole | null
+  orgRole?: OrgRole | null,
+  preloadedTeamIds?: Set<string>
 ): Promise<boolean> {
   if (isServiceAdmin(user)) return true;
   const role = orgRole ?? (await getOrgRole(orgId, user.uid));
@@ -97,6 +98,10 @@ export async function canAccessNotebook(
   if (access.mode === "org") return true;
 
   if (access.userIds.includes(user.uid)) return true;
+
+  if (preloadedTeamIds) {
+    return access.teamIds.some((teamId) => preloadedTeamIds.has(teamId));
+  }
 
   const store = getMetadataStore();
   for (const teamId of access.teamIds) {

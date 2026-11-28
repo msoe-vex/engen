@@ -4,7 +4,7 @@
  */
 export type MetadataDoc = Record<string, unknown>;
 
-export type MetadataWhereOp = "==" | "!=" | "<" | "<=" | ">" | ">=";
+export type MetadataWhereOp = "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "array-contains";
 
 export type MetadataWhere = {
   field: string;
@@ -16,6 +16,8 @@ export type MetadataQueryOpts = {
   where?: MetadataWhere[];
   orderBy?: { field: string; direction?: "asc" | "desc" };
   limit?: number;
+  startAfter?: unknown;
+  select?: string[];
 };
 
 export type MetadataBatchOp =
@@ -31,8 +33,8 @@ export interface MetadataStore {
   delete(path: string): Promise<void>;
   /** List documents under a collection path (optional where / orderBy / limit). */
   query(collectionPath: string, opts?: MetadataQueryOpts): Promise<MetadataDoc[]>;
-  /** Optional collection count. */
-  count?(collectionPath: string): Promise<number>;
+  /** Optional collection count (with optional where filters). */
+  count?(collectionPath: string, opts?: { where?: MetadataWhere[] }): Promise<number>;
   /** Multi-doc write. Adapter may chunk vendor limits (e.g. Firestore 500). */
   batch(ops: MetadataBatchOp[]): Promise<void>;
 }

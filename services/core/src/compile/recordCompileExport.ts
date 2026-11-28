@@ -39,6 +39,9 @@ export async function deleteCompileExportFiles(
 
 export async function countCompileExports(orgId: string, notebookId: string): Promise<number> {
   const store = getMetadataStore();
+  if (store.count) {
+    return store.count(compileExportsCollection(orgId, notebookId));
+  }
   const rows = await store.query(compileExportsCollection(orgId, notebookId));
   return rows.length;
 }

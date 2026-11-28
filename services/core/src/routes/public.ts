@@ -39,36 +39,28 @@ async function resolveOrgBySlug(slug: string) {
 export async function registerPublicRoutes(app: FastifyInstance, storage: StoragePort) {
   const store = () => getMetadataStore();
 
-  async function resolveOrgAssetUrl(slug: string, orgId: string, imageAssetId?: string) {
-    if (!imageAssetId) return undefined;
-    const assetSnap = await store().get(orgAssetPath(orgId, imageAssetId));
-    if (!assetSnap) return undefined;
-    return `/public/o/${slug}/assets/${imageAssetId}`;
+  function orgAssetPublicUrl(slug: string, assetId?: string): string | undefined {
+    return assetId ? `/public/o/${slug}/assets/${assetId}` : undefined;
   }
 
   async function getEnrichedMembers(slug: string, orgId: string, isSectionEnabled: boolean) {
     if (!isSectionEnabled) return [];
     const orgMembers = await store().query(membersCollection(orgId));
-    return Promise.all(
-      orgMembers
-        .map((d) => {
-          const { id, ...rest } = d;
-          return { ...(rest as OrgMember), uid: String(id) };
-        })
-        .filter((m) => isPublicRecord(m))
-        .map(async (m) => {
-          const imageUrl = await resolveOrgAssetUrl(slug, orgId, m.imageAssetId);
-          return {
-            id: m.uid,
-            name: m.displayName || m.email || "Member",
-            role: m.title || undefined,
-            title: m.title,
-            status: m.status || "active",
-            imageAssetId: m.imageAssetId,
-            imageUrl,
-          };
-        })
-    );
+    return orgMembers
+      .map((d) => {
+        const { id, ...rest } = d;
+        return { ...(rest as OrgMember), uid: String(id) };
+      })
+      .filter((m) => isPublicRecord(m))
+      .map((m) => ({
+        id: m.uid,
+        name: m.displayName || m.email || "Member",
+        role: m.title || undefined,
+        title: m.title,
+        status: m.status || "active",
+        imageAssetId: m.imageAssetId,
+        imageUrl: orgAssetPublicUrl(slug, m.imageAssetId),
+      }));
   }
 
   async function getEnrichedCatalog(
@@ -79,19 +71,20 @@ export async function registerPublicRoutes(app: FastifyInstance, storage: Storag
   ) {
     if (!sectionOn) return [];
     const rows = await store().query(collectionPath);
-    return Promise.all(
-      rows
-        .filter((d) => isPublicRecord(d as { public?: boolean }))
-        .map(async (d) => {
-          const { id, ...data } = d as {
-            id: string;
-            imageAssetId?: string;
-            public?: boolean;
-          };
-          const imageUrl = await resolveOrgAssetUrl(slug, orgId, data.imageAssetId);
-          return { id, ...data, imageUrl };
-        })
-    );
+    return rows
+      .filter((d) => isPublicRecord(d as { public?: boolean }))
+      .map((d) => {
+        const { id, ...data } = d as {
+          id: string;
+          imageAssetId?: string;
+          public?: boolean;
+        };
+        return {
+          id,
+          ...data,
+          imageUrl: orgAssetPublicUrl(slug, data.imageAssetId),
+        };
+      });
   }
 
   /**
@@ -158,7 +151,7 @@ export async function registerPublicRoutes(app: FastifyInstance, storage: Storag
       getEnrichedMembers(slug, orgId, isPublicSection(page, "members")),
       getEnrichedCatalog(slug, orgId, isPublicSection(page, "social"), socialLinksCollection(orgId)),
       getPublicPublications(slug, orgId, isPublicSection(page, "publications")),
-      resolveOrgAssetUrl(slug, orgId, page?.logoAssetId),
+      Promise.resolve(orgAssetPublicUrl(slug, page?.logoAssetId)),
     ]);
 
     const aboutText = isPublicSection(page, "about")

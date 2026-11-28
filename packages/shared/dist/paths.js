@@ -5,6 +5,12 @@ export function userPath(uid) {
 export function profilePath(uid) {
     return `profile/${uid}`;
 }
+export function orgMembershipPath(uid, orgId) {
+    return `profile/${uid}/orgMembership/${orgId}`;
+}
+export function orgMembershipsCollection(uid) {
+    return `profile/${uid}/orgMembership`;
+}
 export function orgPath(orgId) {
     return `org/${orgId}`;
 }

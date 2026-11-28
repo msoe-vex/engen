@@ -777,8 +777,8 @@ export const cloudApi = {
         createdAt?: string;
         updatedAt?: string;
       }>
-    >("/api/admin/user"),
-  adminMetrics: () => coreFetch<Record<string, number>>("/api/admin/metrics"),
+    >("/admin/users"),
+  adminMetrics: () => coreFetch<Record<string, number>>("/admin/metrics"),
   adminOrgs: () =>
     coreFetch<
       Array<{
@@ -791,11 +791,11 @@ export const cloudApi = {
         notebooksCount?: number;
         publicPage?: { visibility?: string };
       }>
-    >("/api/admin/org"),
+    >("/admin/orgs"),
   patchAdminUser: (uid: string, body: unknown) =>
-    coreFetch(`/api/admin/user/${uid}`, { method: "PATCH", body: JSON.stringify(body) }),
+    coreFetch(`/admin/users/${uid}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteAdminUser: (uid: string) =>
-    coreFetch<{ status: string; uid: string }>(`/api/admin/user/${uid}`, { method: "DELETE" }),
+    coreFetch<{ status: string; uid: string }>(`/admin/users/${uid}`, { method: "DELETE" }),
   async uploadExportPdf(
     orgId: string,
     notebookId: string,

@@ -5,6 +5,8 @@ import {
   defaultNotebookAccess,
   memberPath,
   membersCollection,
+  orgMembershipPath,
+  orgMembershipsCollection,
   notebooksCollection,
   notebookPath,
   notebookMemberPath,
@@ -364,33 +366,17 @@ export async function registerOrgRoutes(
   app.get("/org", async (request) => {
     const user = getUser(request);
     if (isServiceAdmin(user)) {
-      const rows = await store().query("org");
-      const out = [];
-      for (const d of rows) {
-        const id = String(d.id);
-        const member = await store().get(memberPath(id, user.uid));
-        out.push({
-          id,
-          ...withoutId(d),
-          role: (member as OrgMember | null)?.role ?? null,
-        });
-      }
-      return out;
+      const rows = await store().query("org", { limit: 100 });
+      return rows.map((d) => ({
+        id: String(d.id),
+        ...withoutId(d),
+      }));
     }
-    const orgs: Array<Organization & { role?: OrgRole }> = [];
-    const all = await store().query("org");
-    for (const doc of all) {
-      const id = String(doc.id);
-      const member = await store().get(memberPath(id, user.uid));
-      if (member) {
-        orgs.push({
-          id,
-          ...(withoutId(doc) as unknown as Omit<Organization, "id">),
-          role: (member as unknown as OrgMember).role,
-        });
-      }
-    }
-    return orgs;
+    const memberships = await store().query(orgMembershipsCollection(user.uid));
+    return memberships.map((m) => ({
+      id: String(m.orgId || m.id),
+      ...withoutId(m),
+    }));
   });
 
   app.post("/org", async (request, reply) => {
@@ -948,11 +934,17 @@ export async function registerOrgRoutes(
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
     const role = await requireOrgReader(user, orgId);
-    const rows = await store().query(notebooksCollection(orgId));
+    const [rows, memberDoc] = await Promise.all([
+      store().query(notebooksCollection(orgId)),
+      isServiceAdmin(user) ? Promise.resolve(null) : store().get(memberPath(orgId, user.uid)),
+    ]);
+    const preloadedTeamIds = new Set(
+      Array.isArray(memberDoc?.teamIds) ? (memberDoc.teamIds as string[]) : []
+    );
     const out = [];
     for (const d of rows) {
       const data = withoutId(d) as unknown as NotebookSummary;
-      if (await canAccessNotebook(user, orgId, data, role)) {
+      if (await canAccessNotebook(user, orgId, data, role, preloadedTeamIds)) {
         out.push({ id: String(d.id), ...data });
       }
     }
@@ -1314,7 +1306,9 @@ export async function registerOrgRoutes(
       existingFolder.parentId && nb.folders?.[existingFolder.parentId]
         ? existingFolder.parentId
         : null;
-    const entries = await store().query(entriesCollection(orgId, notebookId));
+    const entries = await store().query(entriesCollection(orgId, notebookId), {
+      where: [{ field: "folderId", op: "==", value: folderId }],
+    });
     const batchOps: MetadataBatchOp[] = [];
     const ts = nowIso();
     let entriesMoved = false;
@@ -1960,13 +1954,25 @@ export async function registerOrgRoutes(
   );
 
   async function recountEntryComments(orgId: string, notebookId: string, entryId: string) {
-    const rows = await store().query(entryCommentsCollection(orgId, notebookId, entryId));
+    const coll = entryCommentsCollection(orgId, notebookId, entryId);
+    const s = store();
     let openCommentCount = 0;
-    for (const row of rows) {
-      const c = withoutId(row) as EntryComment;
-      if (!c.resolvedAt) openCommentCount += 1;
+    let commentCount = 0;
+    if (s.count) {
+      const [total, resolved] = await Promise.all([
+        s.count(coll),
+        s.count(coll, { where: [{ field: "resolvedAt", op: ">", value: "" }] }),
+      ]);
+      commentCount = total;
+      openCommentCount = Math.max(0, total - resolved);
+    } else {
+      const rows = await s.query(coll);
+      commentCount = rows.length;
+      for (const row of rows) {
+        const c = withoutId(row) as EntryComment;
+        if (!c.resolvedAt) openCommentCount += 1;
+      }
     }
-    const commentCount = rows.length;
     const refPath = entryPath(orgId, notebookId, entryId);
     const snap = await store().get(refPath);
     if (!snap) return;

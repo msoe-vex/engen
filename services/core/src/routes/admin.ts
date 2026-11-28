@@ -7,7 +7,7 @@ import { getUser } from "../http/authPlugin.js";
 import { getMetrics } from "../metrics/store.js";
 
 export async function registerAdminRoutes(app: FastifyInstance) {
-  app.get("/api/admin/metrics", async (request) => {
+  app.get("/admin/metrics", async (request) => {
     requireServiceAdmin(getUser(request));
     const snapshot = getMetrics();
     const avgLatencyMs =
@@ -18,11 +18,21 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get("/api/admin/user", async (request) => {
+  app.get("/admin/users", async (request) => {
     requireServiceAdmin(getUser(request));
+    const q = request.query as { limit?: string; cursor?: string };
+    const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
     const [profileRows, authUserRows] = await Promise.all([
-      getMetadataStore().query("profile", { limit: 200 }),
-      getMetadataStore().query("user", { limit: 200 }),
+      getMetadataStore().query("profile", {
+        orderBy: { field: "createdAt", direction: "desc" },
+        limit,
+        ...(q.cursor ? { startAfter: q.cursor } : {}),
+      }),
+      getMetadataStore().query("user", {
+        orderBy: { field: "createdAt", direction: "desc" },
+        limit,
+        ...(q.cursor ? { startAfter: q.cursor } : {}),
+      }),
     ]);
     const authByUid = new Map(authUserRows.map((u) => [String(u.id), u]));
     const seen = new Set<string>();
@@ -58,7 +68,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     return combined;
   });
 
-  app.get("/api/admin/user/:uid", async (request, reply) => {
+  app.get("/admin/users/:uid", async (request, reply) => {
     requireServiceAdmin(getUser(request));
     const { uid } = request.params as { uid: string };
     const [profile, authUser] = await Promise.all([
@@ -75,7 +85,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.patch("/api/admin/user/:uid", async (request, reply) => {
+  app.patch("/admin/users/:uid", async (request, reply) => {
     const caller = getUser(request);
     requireServiceAdmin(caller);
     const { uid } = request.params as { uid: string };
@@ -114,7 +124,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     return updated;
   });
 
-  app.delete("/api/admin/user/:uid", async (request, reply) => {
+  app.delete("/admin/users/:uid", async (request, reply) => {
     const caller = getUser(request);
     requireServiceAdmin(caller);
     const { uid } = request.params as { uid: string };
@@ -137,9 +147,15 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     return { status: "deleted", uid };
   });
 
-  app.get("/api/admin/org", async (request) => {
+  app.get("/admin/orgs", async (request) => {
     requireServiceAdmin(getUser(request));
-    const orgRows = await getMetadataStore().query("org", { limit: 100 });
+    const q = request.query as { limit?: string; cursor?: string };
+    const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
+    const orgRows = await getMetadataStore().query("org", {
+      orderBy: { field: "createdAt", direction: "desc" },
+      limit,
+      ...(q.cursor ? { startAfter: q.cursor } : {}),
+    });
     return Promise.all(
       orgRows.map(async (row) => {
         const orgId = String(row.id);
