@@ -30,6 +30,8 @@ import {
   orgAssetPath,
   judgmentsCollection,
   rubricsCollection,
+  jobsCollection,
+  notebookShareLinksCollection,
   teamPath,
   teamsCollection,
   teamMemberPath,
@@ -260,6 +262,7 @@ async function purgeNotebookStorage(
     const meta = withoutId(doc) as unknown as EntryMetadata;
     await safeDeleteObject(storage, meta.tipTapGcsPath || gcsKeys.tipTap(orgId, notebookId, id));
     await safeDeleteObject(storage, meta.yjsGcsPath || gcsKeys.yjs(orgId, notebookId, id));
+    await deleteCollectionDocs(entryCommentsCollection(orgId, notebookId, id));
   }
   const assets = await store.query(assetsCollection(orgId, notebookId));
   for (const doc of assets) {
@@ -267,8 +270,23 @@ async function purgeNotebookStorage(
     await safeDeleteObject(storage, asset.gcsPath);
     await safeDeleteObject(storage, asset.gcsPathOriginal);
   }
+  const rubrics = await store.query(rubricsCollection(orgId, notebookId));
+  for (const doc of rubrics) {
+    const sourceGcsPath = typeof doc.sourceGcsPath === "string" ? doc.sourceGcsPath : undefined;
+    if (sourceGcsPath) await safeDeleteObject(storage, sourceGcsPath);
+  }
+  const exports = await store.query(compileExportsCollection(orgId, notebookId));
+  for (const doc of exports) {
+    const pdfGcsPath = typeof doc.pdfGcsPath === "string" ? doc.pdfGcsPath : undefined;
+    if (pdfGcsPath) await safeDeleteObject(storage, pdfGcsPath);
+  }
+  await safeDeleteObject(storage, gcsKeys.exportPdf(orgId, notebookId, "latest"));
   await deleteCollectionDocs(judgmentsCollection(orgId, notebookId));
   await deleteCollectionDocs(rubricsCollection(orgId, notebookId));
+  await deleteCollectionDocs(compileExportsCollection(orgId, notebookId));
+  await deleteCollectionDocs(notebookShareLinksCollection(orgId, notebookId));
+  await deleteCollectionDocs(jobsCollection(orgId, notebookId));
+  await deleteCollectionDocs(`${notebookPath(orgId, notebookId)}/jobLock`);
   await deleteCollectionDocs(entriesCollection(orgId, notebookId));
   await deleteCollectionDocs(assetsCollection(orgId, notebookId));
   await deleteCollectionDocs(notebookMembersCollection(orgId, notebookId));

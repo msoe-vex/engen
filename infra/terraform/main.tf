@@ -76,6 +76,23 @@ resource "google_artifact_registry_repository" "repo" {
   repository_id = "engineering-notebook"
   format        = "DOCKER"
   depends_on    = [google_project_service.apis]
+
+  cleanup_policies {
+    id     = "delete-untagged"
+    action = "DELETE"
+    condition {
+      tag_state  = "UNTAGGED"
+      older_than = "604800s" # 7 days
+    }
+  }
+
+  cleanup_policies {
+    id     = "keep-recent-tagged"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 5
+    }
+  }
 }
 
 resource "google_storage_bucket" "notebook_assets" {
@@ -83,6 +100,15 @@ resource "google_storage_bucket" "notebook_assets" {
   location                    = var.region
   uniform_bucket_level_access = true
   depends_on                  = [google_project_service.apis]
+
+  lifecycle_rule {
+    condition {
+      age = 1
+    }
+    action {
+      type = "AbortIncompleteMultipartUpload"
+    }
+  }
 }
 
 resource "google_secret_manager_secret" "secrets" {
