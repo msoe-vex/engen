@@ -151,15 +151,27 @@ resource "google_pubsub_topic" "judge_jobs" {
 }
 
 resource "google_pubsub_subscription" "compile_jobs" {
-  name  = "notebook-jobs-compile-worker"
-  topic = google_pubsub_topic.compile_jobs.name
+  name                 = "notebook-jobs-compile-worker"
+  topic                = google_pubsub_topic.compile_jobs.name
   ack_deadline_seconds = 600
+  push_config {
+    push_endpoint = "${google_cloud_run_v2_service.compile.uri}/pubsub"
+    oidc_token {
+      service_account_email = "${data.google_project.project.number}-compute@developer.gserviceaccount.com"
+    }
+  }
 }
 
 resource "google_pubsub_subscription" "judge_jobs" {
-  name  = "notebook-jobs-judge-worker"
-  topic = google_pubsub_topic.judge_jobs.name
+  name                 = "notebook-jobs-judge-worker"
+  topic                = google_pubsub_topic.judge_jobs.name
   ack_deadline_seconds = 600
+  push_config {
+    push_endpoint = "${google_cloud_run_v2_service.judge.uri}/pubsub"
+    oidc_token {
+      service_account_email = "${data.google_project.project.number}-compute@developer.gserviceaccount.com"
+    }
+  }
 }
 
 resource "google_pubsub_subscription_iam_member" "compile_subscriber" {
