@@ -85,12 +85,27 @@ export const metadata: Metadata = {
 };
 
 import { ThemeProvider } from "@/components/theme-provider";
+import { AppConfigInit } from "@/components/AppConfigInit";
+
+export const dynamic = "force-dynamic";
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const runtimeConfig = {
+    coreApiUrl: (
+      process.env.CORE_API_URL ||
+      process.env.NEXT_PUBLIC_CORE_API_URL ||
+      "http://localhost:8080"
+    ).replace(/\/$/, ""),
+    collabWsUrl:
+      process.env.COLLAB_WS_URL ||
+      process.env.NEXT_PUBLIC_COLLAB_WS_URL ||
+      "ws://localhost:1234",
+  };
+
   return (
     <html
       lang="en"
@@ -98,6 +113,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-nb-surface text-nb-on-surface" suppressHydrationWarning>
+        <AppConfigInit config={runtimeConfig} />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem={true}>
           {children}
         </ThemeProvider>

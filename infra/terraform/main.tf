@@ -414,7 +414,7 @@ resource "google_cloud_run_v2_service" "website" {
         value = var.app_domain != "" ? "https://${var.app_domain}" : ""
       }
       env {
-        name  = "NEXT_PUBLIC_CORE_API_URL"
+        name  = "CORE_API_URL"
         value = var.core_domain != "" ? "https://${var.core_domain}" : google_cloud_run_v2_service.core.uri
       }
       env {
@@ -422,7 +422,7 @@ resource "google_cloud_run_v2_service" "website" {
         value = google_cloud_run_v2_service.core.uri
       }
       env {
-        name  = "NEXT_PUBLIC_COLLAB_WS_URL"
+        name  = "COLLAB_WS_URL"
         value = var.collab_domain != "" ? "wss://${var.collab_domain}" : replace(google_cloud_run_v2_service.collab.uri, "https://", "wss://")
       }
       env {
