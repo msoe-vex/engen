@@ -5,14 +5,11 @@ services:
     working_dir: /app
     volumes:
       - ./:/app
-      - ./emulator-data:/data
     command:
       - bash
       - -lc
       - |
-        mkdir -p /data/export
-        firebase emulators:start --project demo-engineering-notebook --only auth,firestore \
-          --import=/data/export --export-on-exit=/data/export
+        firebase emulators:start --project demo-engineering-notebook --only auth,firestore
     ports:
       - "9099:9099"
       - "8081:8081"
