@@ -19,6 +19,16 @@ WORKDIR /app
 COPY services/compile/package*.json ./
 RUN npm ci --omit=dev
 
+# Build and install @engineering-notebook/shared
+COPY packages/shared/package.json ./shared-pkg/
+COPY packages/shared/tsconfig.json ./shared-pkg/
+COPY packages/shared/src ./shared-pkg/src
+RUN npm --prefix shared-pkg install --ignore-scripts \
+  && npm --prefix shared-pkg run build \
+  && mkdir -p /app/node_modules/@engineering-notebook/shared \
+  && cp -r shared-pkg/package.json shared-pkg/dist /app/node_modules/@engineering-notebook/shared/ \
+  && rm -rf shared-pkg
+
 COPY services/compile/tsconfig.json ./
 COPY services/compile/src ./src
 
