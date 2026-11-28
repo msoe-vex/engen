@@ -4,6 +4,10 @@ export function userPath(uid: string): string {
   return `user/${uid}`;
 }
 
+export function profilePath(uid: string): string {
+  return `profile/${uid}`;
+}
+
 export function orgPath(orgId: string): string {
   return `org/${orgId}`;
 }

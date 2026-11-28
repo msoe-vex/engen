@@ -2,6 +2,9 @@
 export function userPath(uid) {
     return `user/${uid}`;
 }
+export function profilePath(uid) {
+    return `profile/${uid}`;
+}
 export function orgPath(orgId) {
     return `org/${orgId}`;
 }

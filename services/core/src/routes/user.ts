@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import {
-  userPath,
+  profilePath,
   type SecondaryEmail,
   type UserPreferences,
   type UserProfile,
@@ -91,7 +91,7 @@ export async function registerUserRoutes(
     const user = getUser(request);
     const body = (request.body as { displayName?: string } | undefined) ?? {};
     const displayName = body.displayName?.trim() || user.displayName;
-    const path = userPath(user.uid);
+    const path = profilePath(user.uid);
     const existing = (await store().get(path)) as UserProfile | null;
     const ts = new Date().toISOString();
     if (existing) {
@@ -128,7 +128,7 @@ export async function registerUserRoutes(
 
   app.get("/user/me", async (request, reply) => {
     const user = getUser(request);
-    const profile = (await store().get(userPath(user.uid))) as UserProfile | null;
+    const profile = (await store().get(profilePath(user.uid))) as UserProfile | null;
     if (!profile) {
       return reply.code(404).send({ error: "bootstrap required" });
     }
@@ -152,7 +152,7 @@ export async function registerUserRoutes(
     const user = getUser(request);
     const limited = limitSecondaryEmailSend(user.uid);
     if (!limited.ok) return rateLimitReply(reply, limited);
-    const path = userPath(user.uid);
+    const path = profilePath(user.uid);
     const profile = (await store().get(path)) as UserProfile | null;
     if (!profile) return reply.code(404).send({ error: "bootstrap required" });
     const body = parseBody(secondaryEmailSchema, request.body, reply);
@@ -198,7 +198,7 @@ export async function registerUserRoutes(
 
   app.post("/user/me/secondary-emails/verify", async (request, reply) => {
     const user = getUser(request);
-    const path = userPath(user.uid);
+    const path = profilePath(user.uid);
     const profile = (await store().get(path)) as UserProfile | null;
     if (!profile) return reply.code(404).send({ error: "bootstrap required" });
     const body = parseBody(secondaryEmailVerifySchema, request.body, reply);
@@ -230,7 +230,7 @@ export async function registerUserRoutes(
 
   app.delete("/user/me/secondary-emails/:email", async (request, reply) => {
     const user = getUser(request);
-    const path = userPath(user.uid);
+    const path = profilePath(user.uid);
     const profile = (await store().get(path)) as UserProfile | null;
     if (!profile) return reply.code(404).send({ error: "bootstrap required" });
     const email = decodeURIComponent((request.params as { email: string }).email)
@@ -250,7 +250,7 @@ export async function registerUserRoutes(
 
   app.patch("/user/me", async (request, reply) => {
     const user = getUser(request);
-    const path = userPath(user.uid);
+    const path = profilePath(user.uid);
     const existing = (await store().get(path)) as UserProfile | null;
     if (!existing) {
       return reply.code(404).send({ error: "bootstrap required" });

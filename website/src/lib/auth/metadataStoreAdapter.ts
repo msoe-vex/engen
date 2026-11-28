@@ -39,7 +39,7 @@ function matchInProcess(row: Record<string, unknown>, where: CleanedWhere[]): bo
 
     switch (clause.operator) {
       case "eq":
-        if (typeof val === "string" && typeof target === "string") {
+        if (clause.field === "email" && typeof val === "string" && typeof target === "string") {
           if (val.toLowerCase() !== target.toLowerCase()) return false;
         } else if (val !== target) {
           return false;
@@ -287,10 +287,13 @@ export const metadataStoreAdapter = (store: MetadataStore) => {
 
       async deleteMany({ model, where }) {
         const targets = await this.findMany({ model, where, limit: 500 });
-        for (const t of targets) {
-          const id = String((t as Record<string, unknown>).id);
-          await store.delete(`${model}/${id}`);
-        }
+        if (targets.length === 0) return 0;
+        await store.batch(
+          targets.map((t) => ({
+            op: "delete" as const,
+            path: `${model}/${String((t as Record<string, unknown>).id)}`,
+          }))
+        );
         return targets.length;
       },
 

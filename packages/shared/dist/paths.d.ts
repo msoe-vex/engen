@@ -1,5 +1,6 @@
 /** Firestore document/collection path helpers (standardized on singular entity names). */
 export declare function userPath(uid: string): string;
+export declare function profilePath(uid: string): string;
 export declare function orgPath(orgId: string): string;
 export declare function orgsCollection(): string;
 export declare function memberPath(orgId: string, uid: string): string;

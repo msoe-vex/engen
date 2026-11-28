@@ -1,7 +1,6 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { MAX_UPLOAD_BYTES } from "@engineering-notebook/shared";
-import { FirebaseAuthAdapter } from "./auth/firebaseAuthAdapter.js";
 import { BetterAuthAdapter } from "./auth/betterAuthAdapter.js";
 import { initFirestore } from "./db/firestore.js";
 import { createStorage } from "./storage/gcsStorage.js";
@@ -58,10 +57,7 @@ await app.register(cors, {
   ],
 });
 
-const auth =
-  process.env.AUTH_PROVIDER === "better-auth"
-    ? new BetterAuthAdapter()
-    : new FirebaseAuthAdapter();
+const auth = new BetterAuthAdapter();
 const requireAuth = createAuthGuard(auth);
 const notifications = createNotificationPort();
 

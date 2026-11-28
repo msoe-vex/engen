@@ -201,6 +201,8 @@ services:
       - "3000:3000"
     environment:
       NEXT_PUBLIC_CORE_API_URL: http://localhost:8080
+      CORE_API_INTERNAL_URL: http://core:8080
+      INTERNAL_SERVICE_SECRET: local-dev-secret
       NEXT_PUBLIC_COLLAB_WS_URL: ws://localhost:1234
       NEXT_PUBLIC_ASSETS_BASE_URL: http://localhost:8080
       NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-engineering-notebook
