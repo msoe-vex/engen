@@ -80,7 +80,7 @@ function matchInProcess(row: Record<string, unknown>, where: CleanedWhere[]): bo
 /**
  * Creates a Better Auth database adapter backed by any implementation of DocumentStore.
  */
-export const metadataStoreAdapter = (store: DocumentStore) => {
+export const documentStoreAdapter = (store: DocumentStore) => {
   return createAdapterFactory({
     config: {
       adapterId: "metadata-store",

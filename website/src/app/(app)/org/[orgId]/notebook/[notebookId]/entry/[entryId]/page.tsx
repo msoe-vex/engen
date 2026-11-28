@@ -34,7 +34,7 @@ import { patchEditorChrome } from "@/lib/workspace/editorChromeStore";
 import { formatCloudError } from "@/lib/api/errors";
 import { getIdToken } from "@/lib/auth/client";
 import { generateEntryTitle } from "@/lib/genai";
-import { generateEntryLatex, latexPhaseRef } from "@/lib/latex/latex";
+import { generateEntryLatex, latexPhaseRef } from "@engineering-notebook/shared";
 import {
   buildResourceTypeIndex,
   extractResources,

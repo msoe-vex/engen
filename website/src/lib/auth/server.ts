@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
-import { metadataStoreAdapter } from "./metadataStoreAdapter";
+import { documentStoreAdapter } from "./documentStoreAdapter";
 import { getWebsiteDocumentStore } from "../api/httpDocumentStore";
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
@@ -10,7 +10,7 @@ if (process.env.NODE_ENV === "production" && !authSecret) {
 }
 
 export const auth = betterAuth({
-  database: metadataStoreAdapter(getWebsiteDocumentStore()),
+  database: documentStoreAdapter(getWebsiteDocumentStore()),
   secret: authSecret || "dev-better-auth-secret-key-min-32-chars-long",
   baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   onAPIError: {

@@ -5,3 +5,4 @@ export * from "./limits.js";
 export * from "./entryValidation.js";
 export * from "./documentStore.js";
 
+export * from "./latex.js";

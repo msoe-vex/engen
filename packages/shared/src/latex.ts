@@ -1,5 +1,59 @@
-import { ASSETS_DIR } from "@/lib/constants";
-import { Identified, ProjectPhase, TeamMetadata, TipTapNode, EntryMetadata, formatAuthors, sortedEntries, sortedMembers, sortedPhases } from "@/lib/notebook/metadata";
+import type { ProjectPhase } from "./types.js";
+
+export type LatexIdentified<T> = T & { id: string };
+export type LatexTipTapNode = {
+  type?: string;
+  text?: string;
+  marks?: Array<{ type: string; attrs?: Record<string, unknown> }>;
+  attrs?: Record<string, unknown>;
+  content?: LatexTipTapNode[];
+};
+export type LatexEntryMetadata = {
+  id?: string;
+  title?: string;
+  date?: string;
+  authors?: string[];
+  phase?: string | null;
+  order?: number;
+  isTemplate?: boolean;
+  deletedAt?: string | null;
+  hidden?: boolean;
+};
+export type LatexTeamMember = { name?: string; role?: string; order?: number; image?: string; imageOriginal?: string };
+export type LatexTeamMetadata = {
+  teamName?: string;
+  teamNumber?: string;
+  startDate?: string;
+  endDate?: string;
+  organization?: string;
+  logo?: string;
+  logoOriginal?: string;
+  members?: Record<string, LatexTeamMember>;
+};
+function formatAuthors(authors?: string[]): string {
+  return (authors || []).filter(Boolean).join(", ");
+}
+function sortedEntries<T extends { order?: number; date?: string }>(map: Record<string, T>): Array<LatexIdentified<T>> {
+  return Object.entries(map || {})
+    .map(([id, v]) => ({ ...v, id }))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.date || "").localeCompare(b.date || ""));
+}
+function sortedMembers(map?: Record<string, LatexTeamMember>): Array<LatexIdentified<LatexTeamMember>> {
+  return Object.entries(map || {})
+    .map(([id, v]) => ({ ...v, id }))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+function sortedPhases(map: Record<string, ProjectPhase>): Array<LatexIdentified<ProjectPhase>> {
+  return Object.entries(map || {})
+    .map(([id, v]) => ({ ...v, id }))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+type Identified<T> = LatexIdentified<T>;
+type TipTapNode = LatexTipTapNode;
+type EntryMetadata = LatexEntryMetadata;
+type TeamMetadata = LatexTeamMetadata;
+
+const ASSETS_DIR = "data/assets";
 
 export function latexPhaseRef(
   phase: string | null | undefined,
@@ -163,7 +217,6 @@ export const convertNodeToLatex = (node: TipTapNode, resourceTypes?: Record<stri
     case "text": {
       let t = escapeLaTeX(node.text ?? "");
 
-      // Ignore commentAnchor (and any future non-export marks) — thread text is MetadataStore-only.
       const marks = (node.marks || []).filter((m) => m.type !== "commentAnchor");
       const hasBold = marks.some(m => m.type === "bold");
       const hasItalic = marks.some(m => m.type === "italic");
@@ -402,10 +455,12 @@ export const generateEntryLatex = (cnt: TipTapNode | string, t: string, a: strin
 };
 
 export const generateAllEntriesLatex = (metadata: { entries: Record<string, EntryMetadata> }, prefix: string = ""): string => {
-  const entries = sortedEntries(metadata.entries).filter(entry => !entry.isTemplate);
+  const entries = sortedEntries(metadata.entries).filter(
+    (entry) => !entry.isTemplate && !entry.deletedAt && !entry.hidden
+  );
 
   return entries
-    .map(entry => `\\input{${prefix}latex/entry/${entry.id}.tex}`)
+    .map(entry => `\\input{${prefix}latex/entries/${entry.id}.tex}`)
     .join("\n") + "\n";
 };
 

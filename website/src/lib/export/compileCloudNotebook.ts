@@ -14,7 +14,7 @@ import {
   generatePhasesLatex,
   generateTeamLatex,
   latexPhaseRef,
-} from "@/lib/latex/latex";
+} from "@engineering-notebook/shared";
 import {
   buildResourceTypeIndex,
   extractResources,
