@@ -6,7 +6,7 @@ import { GripVertical, Trash2, Image as ImageIcon, Upload, Loader2 } from "lucid
 import { generateResourceCaption, generateResourceTitle, type ResourceForAI } from "@/lib/genai";
 import { events, EventNames } from "@/lib/events";
 
-import { compressImageToJpeg, hashContent, convertSvgToPng, getExtensionFromDataUrl, getMimeTypeFromExtension } from "@/lib/utils";
+import { compressImageToJpeg, hashContent, getExtensionFromDataUrl, getMimeTypeFromExtension } from "@/lib/utils";
 import { ASSETS_COMPRESSED_DIR, ASSETS_ORIGINAL_DIR } from "@/lib/constants";
 import { NodeViewInput } from "./NodeViewInput";
 import GenerateButton from "../ui/GenerateButton";
@@ -190,12 +190,6 @@ export const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, db
                 const compressedHash = await hashContent(compressed.base64);
                 const originalPath = `${ASSETS_ORIGINAL_DIR}/${originalHash}.${originalExt}`;
                 const newPath = `${ASSETS_COMPRESSED_DIR}/${compressedHash}.jpg`;
-
-                // If original is svg, convert to png for preview
-                let previewOriginal = dataUrl;
-                if (dataUrl.startsWith("data:image/svg+xml")) {
-                  previewOriginal = await convertSvgToPng(dataUrl);
-                }
 
                 updateAttributes({ src: compressed.dataUrl, originalSrc: dataUrl, filePath: newPath, originalFilePath: originalPath });
                 setResolvedSrc(compressed.dataUrl);

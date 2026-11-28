@@ -26,7 +26,6 @@ import {
   type DraggableAttributes,
   type DraggableSyntheticListeners,
 } from "@dnd-kit/core";
-import { CSS } from "@dnd-kit/utilities";
 import {
   ChevronDown,
   ChevronRight,
@@ -35,7 +34,6 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
-  GripVertical,
   LayoutTemplate,
   PanelLeftClose,
   Plus,
@@ -716,7 +714,7 @@ function DraggableAndDroppableFolderRow({
   disabled?: boolean;
 }) {
   const fullId = `folder:${id}`;
-  const { attributes, listeners, setNodeRef: setDragRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
     id: fullId,
     disabled: renaming || disabled,
   });
@@ -1073,7 +1071,7 @@ export function NotebookEntryList({
     [phases]
   );
 
-  const { folderList, byFolder, childrenByParent, unfiled, templates, flatMatches } =
+  const { byFolder, childrenByParent, unfiled, templates, flatMatches } =
     useMemo(() => {
       const folderList = Object.entries(folders).sort(
         (a, b) =>
@@ -1293,38 +1291,6 @@ export function NotebookEntryList({
         setError(message);
         refresh();
       });
-  }
-
-  function persistExplorerOrder(orderedIds: string[]) {
-    // Same-folder DnD: only rewrite explorerOrder (leave folderId alone).
-    void cloudApi
-      .reorderEntries(orgId, notebookId, { mode: "explorer", orderedIds })
-      .then(() => refresh())
-      .catch((err) => {
-        const message = (err as Error).message;
-        setError(message);
-        refresh();
-      });
-  }
-
-  function persistFolderOrder(parentKey: string, orderedFolderIds: string[]) {
-    void (async () => {
-      try {
-        await Promise.all(
-          orderedFolderIds.map((fid, index) =>
-            cloudApi.patchFolder(orgId, notebookId, fid, {
-              order: index,
-              parentId: parentKey === "__root__" ? null : parentKey,
-            })
-          )
-        );
-        refresh();
-      } catch (err) {
-        const message = (err as Error).message;
-        setError(message);
-        refresh();
-      }
-    })();
   }
 
   function createEntry(opts: {

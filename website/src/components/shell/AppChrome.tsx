@@ -22,7 +22,6 @@ import {
   getDevToken,
   setDevToken,
   clearIdTokenCache,
-  seedIdTokenFromSession,
   signIn as betterSignIn,
   signUp as betterSignUp,
   signOut as betterSignOut,
@@ -120,7 +119,7 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
   const [orgName, setOrgName] = useState<string | null>(null);
   const [mountedTheme, setMountedTheme] = useState(false);
   const [devBypassed, setDevBypassed] = useState(false);
-  const [authTick, setAuthTick] = useState(0);
+  const [, setAuthTick] = useState(0);
 
   useEffect(() => {
     queueMicrotask(() => setMountedTheme(true));
@@ -374,7 +373,7 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
     } catch {
       /* ignore */
     }
-    window.location.href = "/";
+    router.push("/");
   }
 
   if (!ready) {

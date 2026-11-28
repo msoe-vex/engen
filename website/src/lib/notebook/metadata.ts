@@ -1,7 +1,7 @@
 import { validateEntryMetadataFields } from "@engineering-notebook/shared";
 import { ASSETS_DIR, ASSETS_COMPRESSED_DIR, ASSETS_ORIGINAL_DIR, TYPE_LABELS, NOTEBOOK_VERSION } from "@/lib/constants";
 import { generateUUID } from "@/lib/utils";
-import { normalizeNotebookMetadata, mergeRecordById, parseAuthors, formatAuthors, entriesEqualForMerge } from "./notebookSchema";
+import { normalizeNotebookMetadata, mergeRecordById, parseAuthors, entriesEqualForMerge } from "./notebookSchema";
 
 export { NOTEBOOK_VERSION };
 export {

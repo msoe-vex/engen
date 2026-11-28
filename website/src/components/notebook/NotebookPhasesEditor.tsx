@@ -517,7 +517,8 @@ export function NotebookPhasesEditor({
                       emit(rest);
                       return;
                     }
-                    const { id: _id, ...phaseFields } = doomed;
+                    const { id: deletedId, ...phaseFields } = doomed;
+                    void deletedId;
                     emit(rest, {
                       [id]: {
                         ...phaseFields,

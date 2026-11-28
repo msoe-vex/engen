@@ -85,7 +85,7 @@ export default function AccountSecurityPage() {
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id]);
+  }, [session?.user]);
 
   async function link(provider: "google" | "github" | "discord" | "linkedin") {
     if (isDevToken) {

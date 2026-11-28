@@ -161,7 +161,10 @@ export default function EntryPage() {
     };
   }, []);
 
-  const phasesRecord = (notebookSummary?.phases || {}) as Record<string, ProjectPhase>;
+  const phasesRecord = useMemo(
+    () => (notebookSummary?.phases || {}) as Record<string, ProjectPhase>,
+    [notebookSummary?.phases]
+  );
 
   const phases = useMemo(() => {
     return Object.entries(phasesRecord).sort(

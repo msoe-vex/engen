@@ -472,7 +472,7 @@ export function CollaborativeEntryEditor({
             collaborationProvider={provider}
             collaborationUser={localUser || undefined}
             onEditorInit={setEditor}
-            onImageUpload={(path, _base64) => {
+            onImageUpload={(path) => {
               void (async () => {
                 try {
                   const dataUrl = workspaceState.assetCache.get(path);

@@ -22,7 +22,7 @@ import { cloudApi, type CloudNotebookSummary } from "@/lib/api/api";
 
 export default function OrgNotebooksPage() {
   const router = useRouter();
-  const { orgId, notebooks, teams, members, busy, canManage, setBusy, refresh, setError, initialLoaded } =
+  const { orgId, notebooks, teams, members, busy, canManage, refresh, setError, initialLoaded } =
     useOrgWorkspace();
   const [createOpen, setCreateOpen] = useState(false);
   const [shareNb, setShareNb] = useState<CloudNotebookSummary | null>(null);

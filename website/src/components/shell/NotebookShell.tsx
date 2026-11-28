@@ -24,7 +24,7 @@ import {
 } from "@engineering-notebook/shared";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
-import { Button, Dialog, EmptyState, LoadingBlock, Skeleton, SkeletonLines } from "@/components/ui";
+import { Button, EmptyState, LoadingBlock, Skeleton, SkeletonLines } from "@/components/ui";
 import { Edit2, Share2, Trash2 } from "lucide-react";
 import { showNotification } from "@/components/overlays/Notification";
 import { cloudApi } from "@/lib/api/api";
@@ -676,7 +676,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     exportZipRef.current = handleExportZip;
-  }, [handleExportZip]);
+  });
 
   useEffect(() => {
     busyRef.current = busy;
@@ -800,6 +800,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     canManage,
     showPrompt,
     showConfirm,
+    setError,
     router,
   ]);
 

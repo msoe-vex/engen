@@ -28,9 +28,6 @@ function OrgChrome({ children }: { children: ReactNode }) {
     initialLoaded,
     orgUnavailable,
     canManage,
-    canDeleteOrg,
-    refresh,
-    setError,
   } = useOrgWorkspace();
 
   const activeTab = pathname.includes("/settings") || pathname.includes("/public")

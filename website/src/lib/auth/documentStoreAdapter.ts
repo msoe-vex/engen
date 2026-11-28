@@ -169,9 +169,7 @@ export const documentStoreAdapter = (store: DocumentStore) => {
         model,
         where,
         limit,
-        select,
         sortBy,
-        offset,
         join,
       }: ModelTarget & {
         where?: CleanedWhere[];

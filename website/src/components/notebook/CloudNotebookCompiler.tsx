@@ -18,7 +18,7 @@ import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceCon
 import { NotebookSideRail } from "@/components/shell/NotebookSideRail";
 import { CompilePageSkeleton } from "@/components/shell/notebookPageSkeletons";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
-import { Alert, Button, IconButton, Skeleton, TabNav, TextField } from "@/components/ui";
+import { Alert, Button, IconButton, Skeleton, TextField } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
 import {
   cloudApi,

@@ -2,20 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { KeyRound } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import {
   Button,
   TextField,
   Alert,
-  GoogleIcon,
-  GitHubIcon,
-  DiscordIcon,
-  LinkedInIcon,
-  Skeleton,
 } from "@/components/ui";
 import { cloudApi } from "@/lib/api/api";
-import { linkSocial, authClient, getDevToken } from "@/lib/auth/client";
+import { authClient } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 import { showNotification } from "@/components/overlays/Notification";
 
@@ -33,19 +27,9 @@ export default function AccountProfilePage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [accounts, setAccounts] = useState<Array<{ id: string; providerId: string }>>([]);
-  const [accountsLoading, setAccountsLoading] = useState(true);
-  const [editingEmail, setEditingEmail] = useState(false);
-  const [primaryEmailInput, setPrimaryEmailInput] = useState("");
+  const [, setAccounts] = useState<Array<{ id: string; providerId: string }>>([]);
+  const [, setAccountsLoading] = useState(true);
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [changingPassword, setChangingPassword] = useState(false);
-
-  const providers = accounts.map((a) => a.providerId.toLowerCase());
-  const hasPassword = providers.includes("credential");
-  const canUnlink = accounts.length > 1;
 
   function refreshProfile() {
     return cloudApi
@@ -185,66 +169,6 @@ export default function AccountProfilePage() {
       setSecondaries(res.secondaryEmails);
     } catch (err) {
       setError((err as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const isDevToken = Boolean(getDevToken());
-
-  async function link(provider: "google" | "github" | "discord" | "linkedin") {
-    if (isDevToken) {
-      showNotification(
-        "Social account linking isn’t available for this local session. Sign in with Google or GitHub instead.",
-        "error"
-      );
-      return;
-    }
-    try {
-      await linkSocial({
-        provider,
-        callbackURL: window.location.origin + "/account",
-      });
-      showNotification(`Redirecting to link ${provider}…`, "info");
-    } catch (err) {
-      showNotification((err as Error).message, "error");
-    }
-  }
-
-  async function unlink(providerId: string) {
-    const acc = accounts.find((a) => a.providerId.toLowerCase() === providerId.toLowerCase() || a.providerId.toLowerCase() === `${providerId.toLowerCase()}.com`);
-    if (!acc) return;
-    try {
-      const res = await authClient.unlinkAccount({
-        accountId: acc.id,
-      });
-      if (res?.error) {
-        throw new Error(res.error.message || `Failed to unlink ${providerId}`);
-      }
-      const label = providerId.toLowerCase() === "credential" ? "Password" : providerId;
-      showNotification(`Unlinked ${label}`, "success");
-      setAccounts((prev) => prev.filter((a) => a.id !== acc.id));
-    } catch (err) {
-      showNotification((err as Error).message, "error");
-    }
-  }
-
-  async function updatePrimaryEmail() {
-    if (!primaryEmailInput.trim() || primaryEmailInput.trim() === email) {
-      setEditingEmail(false);
-      return;
-    }
-    setSaving(true);
-    try {
-      await authClient.changeEmail({
-        newEmail: primaryEmailInput.trim(),
-        callbackURL: window.location.origin + "/account",
-      });
-      setEmail(primaryEmailInput.trim());
-      setEditingEmail(false);
-      showNotification("Primary email updated.", "success");
-    } catch (err) {
-      showNotification((err as Error).message || "Failed to update email", "error");
     } finally {
       setSaving(false);
     }

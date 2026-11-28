@@ -176,67 +176,6 @@ const HighlightMenu = ({ editor, onClear, onApply }: { editor: TiptapEditor, onC
   );
 };
 
-const MenuItem = ({ label, children, activeMenu, setActiveMenu }: { label: string, children: React.ReactNode, activeMenu: string | null, setActiveMenu: (val: string | null) => void }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
-
-  return (
-    <div className="relative h-full flex items-center" ref={containerRef}>
-      <button
-        type="button"
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={() => {
-          if (activeMenu !== label && containerRef.current) {
-            const rect = containerRef.current.getBoundingClientRect();
-            setCoords({ top: rect.bottom, left: rect.left });
-          }
-          setActiveMenu(activeMenu === label ? null : label);
-        }}
-        onMouseEnter={() => {
-          if (activeMenu && activeMenu !== label && containerRef.current) {
-            const rect = containerRef.current.getBoundingClientRect();
-            setCoords({ top: rect.bottom, left: rect.left });
-            setActiveMenu(label);
-          } else if (activeMenu) {
-            setActiveMenu(label);
-          }
-        }}
-        className={`px-3 py-1 rounded-md text-[11px] font-bold uppercase tracking-widest transition-colors cursor-pointer ${activeMenu === label ? "bg-nb-primary text-white" : "text-nb-on-surface-variant hover:bg-nb-surface-mid"
-          }`}
-      >
-        {label}
-      </button>
-      {activeMenu === label && createPortal(
-        <div
-          style={{
-            position: 'fixed',
-            top: coords.top + 4,
-            left: coords.left,
-            zIndex: 9999
-          }}
-          className="w-48 bg-nb-surface border border-nb-outline-variant shadow-nb-xl rounded-xl p-1.5 animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 ease-out"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          {children}
-        </div>,
-        document.body
-      )}
-    </div>
-  );
-};
-
-const MenuAction = ({ icon, label, onClick, disabled, setActiveMenu }: { icon: React.ReactNode, label: string, onClick: (e: React.MouseEvent) => void, disabled?: boolean, setActiveMenu: (val: string | null) => void }) => (
-  <button
-    type="button"
-    onClick={(e) => { onClick(e); setActiveMenu(null); }}
-    disabled={disabled}
-    className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[10px] font-bold tracking-widest text-nb-on-surface-variant hover:bg-nb-primary/10 hover:text-nb-primary hover:translate-x-1 transition-all disabled:opacity-30 disabled:hover:bg-transparent text-left cursor-pointer"
-  >
-    <div className="opacity-60">{icon}</div>
-    <span className="flex-1">{label}</span>
-  </button>
-);
-
 interface ConvertibleAttrs {
   listType?: string;
   [key: string]: unknown;

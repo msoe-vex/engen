@@ -34,7 +34,7 @@ function HomeInner() {
   const [recent, setRecent] = useState<RecentNotebook[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [authed, setAuthed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [, setBusy] = useState(false);
   const [listReady, setListReady] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -326,7 +326,7 @@ function HomeInner() {
             .acceptInvite(id)
             .then((res) => {
               refresh();
-              if (res.orgId) window.location.href = `/org/${res.orgId}`;
+              if (res.orgId) router.push(`/org/${res.orgId}`);
             })
             .catch((err) => setError((err as Error).message))
             .finally(() => setBusy(false));

@@ -31,20 +31,6 @@ import { trackNotebookJobToast, dismissNotebookJobToast } from "@/hooks/useNoteb
 
 type CtxState = { x: number; y: number; items: MenuItem[] } | null;
 
-function formatWhen(iso?: string) {
-  if (!iso) return "—";
-  try {
-    return new Date(iso).toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  } catch {
-    return iso;
-  }
-}
-
 export function CloudNotebookJudge() {
   const router = useRouter();
   const pathname = usePathname() || "";
