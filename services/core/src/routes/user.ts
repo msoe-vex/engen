@@ -6,7 +6,7 @@ import {
   type UserPreferences,
   type UserProfile,
 } from "@engineering-notebook/shared";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 import { getUser } from "../http/authPlugin.js";
 import {
@@ -85,7 +85,7 @@ export async function registerUserRoutes(
   app: FastifyInstance,
   notifications: NotificationPort
 ) {
-  const store = () => getMetadataStore();
+  const store = () => getDocumentStore();
 
   app.post("/user/me/bootstrap", async (request) => {
     const user = getUser(request);

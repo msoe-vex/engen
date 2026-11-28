@@ -7,7 +7,7 @@ import {
   type PlatformRole,
 } from "@engineering-notebook/shared";
 import type { SessionUser } from "./auth/authPort.js";
-import { getMetadataStore } from "./db/metadataStore.js";
+import { getDocumentStore } from "./db/documentStore.js";
 
 const ROLE_RANK: Record<OrgRole, number> = {
   member: 1,
@@ -25,7 +25,7 @@ export type OrgMembership = {
 };
 
 export async function getOrgMembership(orgId: string, uid: string): Promise<OrgMembership | null> {
-  const data = await getMetadataStore().get(memberPath(orgId, uid));
+  const data = await getDocumentStore().get(memberPath(orgId, uid));
   if (!data) return null;
   const role = (data.role as OrgRole) ?? null;
   if (!role) return null;
@@ -103,7 +103,7 @@ export async function canAccessNotebook(
     return access.teamIds.some((teamId) => preloadedTeamIds.has(teamId));
   }
 
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   for (const teamId of access.teamIds) {
     const tm = await store.get(teamMemberPath(orgId, teamId, user.uid));
     if (tm) return true;

@@ -58,7 +58,7 @@ import {
   compileExportPath,
   compileExportsCollection,
 } from "@engineering-notebook/shared";
-import { getMetadataStore, type MetadataBatchOp } from "../db/metadataStore.js";
+import { getDocumentStore, type DocumentBatchOp } from "../db/documentStore.js";
 import {
   deleteCompileExport,
   recordCompileExport,
@@ -128,7 +128,7 @@ function normalizeOrgSlug(raw: string): string | null {
 /** Generate a unique slug from an organization name with automatic collision resolution. */
 async function generateUniqueOrgSlug(
   name: string,
-  store: ReturnType<typeof getMetadataStore>
+  store: ReturnType<typeof getDocumentStore>
 ): Promise<string> {
   let base = normalizeOrgSlug(name);
   if (!base || RESERVED_SLUGS.has(base)) {
@@ -167,7 +167,7 @@ function resolveInviteStatus(invite: Invite): InviteStatus {
   return "pending";
 }
 
-/** Strip MetadataStore `id` so the remaining fields match prior `.data()` shapes. */
+/** Strip DocumentStore `id` so the remaining fields match prior `.data()` shapes. */
 function withoutId<T extends Record<string, unknown>>(doc: T): Omit<T, "id"> {
   const { id: _id, ...rest } = doc;
   return rest;
@@ -175,7 +175,7 @@ function withoutId<T extends Record<string, unknown>>(doc: T): Omit<T, "id"> {
 
 async function safeDeletePath(path: string) {
   try {
-    await getMetadataStore().delete(path);
+    await getDocumentStore().delete(path);
   } catch {
     // ignore missing / race
   }
@@ -187,12 +187,12 @@ async function revalidateNotebookEntryMetadata(
   notebookId: string,
   phases: NotebookSummary["phases"] | undefined
 ) {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const docs = await store.query(entriesCollection(orgId, notebookId));
   if (docs.length === 0) return;
   const phaseMap = (phases || {}) as Record<string, unknown>;
   const ts = nowIso();
-  let ops: MetadataBatchOp[] = [];
+  let ops: DocumentBatchOp[] = [];
   const flush = async () => {
     if (ops.length === 0) return;
     await store.batch(ops);
@@ -234,7 +234,7 @@ async function revalidateNotebookEntryMetadata(
 }
 
 async function deleteCollectionDocs(collectionPath: string) {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const docs = await store.query(collectionPath);
   if (docs.length === 0) return;
   await store.batch(
@@ -257,7 +257,7 @@ async function purgeNotebookStorage(
   orgId: string,
   notebookId: string
 ) {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const entries = await store.query(entriesCollection(orgId, notebookId));
   for (const doc of entries) {
     const id = String(doc.id);
@@ -301,7 +301,7 @@ async function syncAssetUsedBy(
   oldIds: string[],
   newIds: string[]
 ) {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const oldSet = new Set(oldIds);
   const newSet = new Set(newIds);
   for (const id of newSet) {
@@ -333,7 +333,7 @@ async function assertNotebookAccess(
   notebookId: string,
   opts?: { write?: boolean }
 ) {
-  const data = await getMetadataStore().get(notebookPath(orgId, notebookId));
+  const data = await getDocumentStore().get(notebookPath(orgId, notebookId));
   if (!data) {
     const err = new Error("not found");
     (err as Error & { statusCode: number }).statusCode = 404;
@@ -361,7 +361,7 @@ export async function registerOrgRoutes(
   storage: StoragePort,
   notifications: NotificationPort
 ) {
-  const store = () => getMetadataStore();
+  const store = () => getDocumentStore();
 
   app.get("/org", async (request) => {
     const user = getUser(request);
@@ -1309,7 +1309,7 @@ export async function registerOrgRoutes(
     const entries = await store().query(entriesCollection(orgId, notebookId), {
       where: [{ field: "folderId", op: "==", value: folderId }],
     });
-    const batchOps: MetadataBatchOp[] = [];
+    const batchOps: DocumentBatchOp[] = [];
     const ts = nowIso();
     let entriesMoved = false;
     for (const doc of entries) {
@@ -1677,7 +1677,7 @@ export async function registerOrgRoutes(
     if (!orderedIds.length) return reply.code(400).send({ error: "orderedIds required" });
 
     const ts = nowIso();
-    const batchOps: MetadataBatchOp[] = [];
+    const batchOps: DocumentBatchOp[] = [];
     for (let i = 0; i < orderedIds.length; i++) {
       const id = orderedIds[i];
       if (mode === "explorer") {

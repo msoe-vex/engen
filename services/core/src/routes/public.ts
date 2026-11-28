@@ -21,11 +21,11 @@ import {
 } from "@engineering-notebook/shared";
 import { resolveExportPdfKey } from "../compile/recordCompileExport.js";
 import { resolvePublicShareLink } from "../compile/shareLinks.js";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 import type { StoragePort } from "../storage/storagePort.js";
 
 async function resolveOrgBySlug(slug: string) {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const lookup = await store.get(orgSlugPath(slug));
   if (!lookup) return null;
   const orgId = lookup.orgId as string | undefined;
@@ -37,7 +37,7 @@ async function resolveOrgBySlug(slug: string) {
 }
 
 export async function registerPublicRoutes(app: FastifyInstance, storage: StoragePort) {
-  const store = () => getMetadataStore();
+  const store = () => getDocumentStore();
 
   function orgAssetPublicUrl(slug: string, assetId?: string): string | undefined {
     return assetId ? `/public/o/${slug}/assets/${assetId}` : undefined;

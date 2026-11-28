@@ -7,7 +7,7 @@ import {
   type NotebookShareLink,
   type NotebookSummary,
 } from "@engineering-notebook/shared";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 
 function nowIso() {
@@ -33,7 +33,7 @@ export async function listShareLinks(
   notebookId: string,
   opts?: { includeRevoked?: boolean }
 ): Promise<NotebookShareLink[]> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   await maybeMigrateLegacyShareLink(orgId, notebookId);
   const rows = await store.query(notebookShareLinksCollection(orgId, notebookId));
   const links = rows
@@ -53,7 +53,7 @@ export async function maybeMigrateLegacyShareLink(
   orgId: string,
   notebookId: string
 ): Promise<void> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const existing = await store.query(notebookShareLinksCollection(orgId, notebookId));
   if (existing.length > 0) return;
 
@@ -97,7 +97,7 @@ export async function createShareLink(opts: {
   visibility?: "unlisted" | "public";
   createdBy?: string;
 }): Promise<NotebookShareLink> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   await maybeMigrateLegacyShareLink(opts.orgId, opts.notebookId);
 
   const name = opts.name.trim() || "Share link";
@@ -153,7 +153,7 @@ export async function updateShareLink(opts: {
   exportId?: string;
   visibility?: "unlisted" | "public";
 }): Promise<NotebookShareLink> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const path = notebookShareLinkPath(opts.orgId, opts.notebookId, opts.linkId);
   const snap = await store.get(path);
   if (!snap) {
@@ -211,7 +211,7 @@ export async function revokeShareLink(opts: {
   notebookId: string;
   linkId: string;
 }): Promise<NotebookShareLink> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const path = notebookShareLinkPath(opts.orgId, opts.notebookId, opts.linkId);
   const snap = await store.get(path);
   if (!snap) {
@@ -267,7 +267,7 @@ export async function resolvePublicShareLink(
   orgId: string,
   publicKey: string
 ): Promise<{ notebookId: string; link: NotebookShareLink } | null> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const key = normalizeShareKey(publicKey);
   if (!key) return null;
   const keySnap = await store.get(publicNotebookKeyPath(orgId, key));
@@ -323,7 +323,7 @@ export async function retargetShareLinksAfterExportDelete(opts: {
   deletedExportId: string;
   nextExportId: string | null;
 }): Promise<void> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const rows = await store.query(notebookShareLinksCollection(opts.orgId, opts.notebookId));
   const ts = nowIso();
   for (const row of rows) {

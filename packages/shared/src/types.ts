@@ -307,7 +307,7 @@ export type EntryMetadata = {
   commentCount?: number;
 };
 
-/** Entry comment thread body (MetadataStore). Anchor lives in TipTap as `commentAnchor` mark. */
+/** Entry comment thread body (DocumentStore). Anchor lives in TipTap as `commentAnchor` mark. */
 export type EntryComment = {
   id: string;
   entryId: string;

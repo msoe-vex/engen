@@ -1,19 +1,19 @@
 import type {
-  MetadataDoc,
-  MetadataWhereOp,
-  MetadataWhere,
-  MetadataQueryOpts,
-  MetadataBatchOp,
-  MetadataStore,
+  DocumentData,
+  DocumentWhereOp,
+  DocumentWhere,
+  DocumentQueryOpts,
+  DocumentBatchOp,
+  DocumentStore,
 } from "@engineering-notebook/shared";
 
 export type {
-  MetadataDoc,
-  MetadataWhereOp,
-  MetadataWhere,
-  MetadataQueryOpts,
-  MetadataBatchOp,
-  MetadataStore,
+  DocumentData,
+  DocumentWhereOp,
+  DocumentWhere,
+  DocumentQueryOpts,
+  DocumentBatchOp,
+  DocumentStore,
 };
 
 import type { Query, QueryDocumentSnapshot } from "firebase-admin/firestore";
@@ -21,8 +21,8 @@ import { getFirestore } from "./firestore.js";
 
 const FIRESTORE_BATCH_LIMIT = 450;
 
-export class FirestoreMetadataStore implements MetadataStore {
-  async count(collectionPath: string, opts?: { where?: MetadataWhere[] }): Promise<number> {
+export class FirestoreDocumentStore implements DocumentStore {
+  async count(collectionPath: string, opts?: { where?: DocumentWhere[] }): Promise<number> {
     let ref: Query = getFirestore().collection(collectionPath);
     for (const clause of opts?.where ?? []) {
       ref = ref.where(clause.field, clause.op, clause.value);
@@ -30,18 +30,18 @@ export class FirestoreMetadataStore implements MetadataStore {
     const snap = await ref.count().get();
     return snap.data().count;
   }
-  async get(path: string): Promise<MetadataDoc | null> {
+  async get(path: string): Promise<DocumentData | null> {
     const snap = await getFirestore().doc(path).get();
     if (!snap.exists) return null;
-    return { id: snap.id, ...(snap.data() as MetadataDoc) };
+    return { id: snap.id, ...(snap.data() as DocumentData) };
   }
 
-  async set(path: string, data: MetadataDoc, opts?: { merge?: boolean }): Promise<void> {
+  async set(path: string, data: DocumentData, opts?: { merge?: boolean }): Promise<void> {
     const { id: _id, ...rest } = data;
     await getFirestore().doc(path).set(rest, { merge: opts?.merge ?? false });
   }
 
-  async update(path: string, data: MetadataDoc): Promise<void> {
+  async update(path: string, data: DocumentData): Promise<void> {
     const { id: _id, ...rest } = data;
     await getFirestore().doc(path).update(rest);
   }
@@ -50,7 +50,7 @@ export class FirestoreMetadataStore implements MetadataStore {
     await getFirestore().doc(path).delete();
   }
 
-  async query(collectionPath: string, opts?: MetadataQueryOpts): Promise<MetadataDoc[]> {
+  async query(collectionPath: string, opts?: DocumentQueryOpts): Promise<DocumentData[]> {
     let ref: Query = getFirestore().collection(collectionPath);
     for (const clause of opts?.where ?? []) {
       ref = ref.where(clause.field, clause.op, clause.value);
@@ -68,10 +68,10 @@ export class FirestoreMetadataStore implements MetadataStore {
       ref = ref.limit(opts.limit);
     }
     const snap = await ref.get();
-    return snap.docs.map((d: QueryDocumentSnapshot) => ({ id: d.id, ...(d.data() as MetadataDoc) }));
+    return snap.docs.map((d: QueryDocumentSnapshot) => ({ id: d.id, ...(d.data() as DocumentData) }));
   }
 
-  async batch(ops: MetadataBatchOp[]): Promise<void> {
+  async batch(ops: DocumentBatchOp[]): Promise<void> {
     if (ops.length === 0) return;
     const db = getFirestore();
     for (let i = 0; i < ops.length; i += FIRESTORE_BATCH_LIMIT) {
@@ -94,13 +94,13 @@ export class FirestoreMetadataStore implements MetadataStore {
   }
 }
 
-let store: MetadataStore | null = null;
+let store: DocumentStore | null = null;
 
-export function getMetadataStore(): MetadataStore {
-  if (!store) store = new FirestoreMetadataStore();
+export function getDocumentStore(): DocumentStore {
+  if (!store) store = new FirestoreDocumentStore();
   return store;
 }
 
-export function setMetadataStore(customStore: MetadataStore | null): void {
+export function setDocumentStore(customStore: DocumentStore | null): void {
   store = customStore;
 }

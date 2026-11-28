@@ -1,5 +1,5 @@
 import type { AuthPort, SessionUser } from "./authPort.js";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 import { profilePath, userPath } from "@engineering-notebook/shared";
 
 const SESSION_CACHE_TTL_MS = 30_000;
@@ -41,8 +41,8 @@ export class BetterAuthAdapter implements AuthPort {
       email = parts[1];
       emailVerified = true;
     } else {
-      // Opaque Better Auth session token: resolve session and user via MetadataStore
-      const sessions = await getMetadataStore().query("session", {
+      // Opaque Better Auth session token: resolve session and user via DocumentStore
+      const sessions = await getDocumentStore().query("session", {
         where: [{ field: "token", op: "==", value: trimmed }],
         limit: 1,
       });
@@ -62,7 +62,7 @@ export class BetterAuthAdapter implements AuthPort {
       sessionExpiryMs = Math.min(expiryDate.getTime(), now + SESSION_CACHE_TTL_MS);
       uid = String(session.userId);
 
-      const userDoc = await getMetadataStore().get(userPath(uid));
+      const userDoc = await getDocumentStore().get(userPath(uid));
       if (userDoc) {
         email = userDoc.email as string | undefined;
         displayName =
@@ -100,7 +100,7 @@ export class BetterAuthAdapter implements AuthPort {
   private async loadProfile(uid: string) {
     try {
       const profile = await Promise.race([
-        getMetadataStore().get(profilePath(uid)),
+        getDocumentStore().get(profilePath(uid)),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
       ]);
       if (!profile) return null;

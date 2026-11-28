@@ -159,7 +159,7 @@ app.post("/internal/collab/connections", async (request, reply) => {
 });
 
 /**
- * Collab authorization — verify bearer via AuthPort + org membership via MetadataStore/rbac.
+ * Collab authorization — verify bearer via AuthPort + org membership via DocumentStore/rbac.
  * Collab must not fork Firebase Admin membership checks.
  */
 app.post("/internal/collab/authorize", async (request, reply) => {
@@ -182,14 +182,14 @@ app.post("/internal/collab/authorize", async (request, reply) => {
   }
   const { requireOrgReader, canAccessNotebook } = await import("./rbac.js");
   const { notebookPath } = await import("@engineering-notebook/shared");
-  const { getMetadataStore } = await import("./db/metadataStore.js");
+  const { getDocumentStore } = await import("./db/documentStore.js");
   try {
     await requireOrgReader(user, body.orgId);
   } catch {
     return reply.code(403).send({ error: "forbidden" });
   }
   if (body.notebookId) {
-    const nb = await getMetadataStore().get(notebookPath(body.orgId, body.notebookId));
+    const nb = await getDocumentStore().get(notebookPath(body.orgId, body.notebookId));
     if (!nb) return reply.code(404).send({ error: "notebook not found" });
     const ok = await canAccessNotebook(
       user,
@@ -210,8 +210,8 @@ app.get("/internal/collab/yjs", async (request, reply) => {
     return reply.code(400).send({ error: "orgId, notebookId, entryId required" });
   }
   const { entryPath, gcsKeys } = await import("@engineering-notebook/shared");
-  const { getMetadataStore } = await import("./db/metadataStore.js");
-  const snap = await getMetadataStore().get(entryPath(q.orgId, q.notebookId, q.entryId));
+  const { getDocumentStore } = await import("./db/documentStore.js");
+  const snap = await getDocumentStore().get(entryPath(q.orgId, q.notebookId, q.entryId));
   if (!snap) return reply.code(404).send({ error: "entry not found" });
   const meta = snap as { yjsGcsPath?: string };
   const key = meta.yjsGcsPath || gcsKeys.yjs(q.orgId, q.notebookId, q.entryId);
@@ -233,9 +233,9 @@ app.post("/internal/collab/flush", async (request, reply) => {
     meta?: Record<string, unknown>;
   };
   const { entryPath, gcsKeys } = await import("@engineering-notebook/shared");
-  const { getMetadataStore } = await import("./db/metadataStore.js");
+  const { getDocumentStore } = await import("./db/documentStore.js");
   const entryDocPath = entryPath(body.orgId, body.notebookId, body.entryId);
-  const snap = await getMetadataStore().get(entryDocPath);
+  const snap = await getDocumentStore().get(entryDocPath);
   if (!snap) return reply.code(404).send({ error: "entry not found" });
   const existing = snap as { tipTapRev?: number; yjsRev?: number };
   const tipTapKey = gcsKeys.tipTap(body.orgId, body.notebookId, body.entryId);
@@ -269,7 +269,7 @@ app.post("/internal/collab/flush", async (request, reply) => {
     yjsRev,
     updatedAt: new Date().toISOString(),
   };
-  await getMetadataStore().update(entryDocPath, patch);
+  await getDocumentStore().update(entryDocPath, patch);
   return { ok: true, tipTapRev, yjsRev };
 });
 

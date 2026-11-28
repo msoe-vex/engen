@@ -1,8 +1,8 @@
 import type {
-  MetadataDoc,
-  MetadataQueryOpts,
-  MetadataBatchOp,
-  MetadataStore,
+  DocumentData,
+  DocumentQueryOpts,
+  DocumentBatchOp,
+  DocumentStore,
 } from "@engineering-notebook/shared";
 
 function getCoreUrl(): string {
@@ -18,11 +18,11 @@ function getInternalSecret(): string {
 }
 
 /**
- * HttpMetadataStore
+ * HttpDocumentStore
  * Completely decouples the Next.js frontend from any concrete database implementation.
  * All persistence operations flow cleanly through the Core service via its internal metadata API.
  */
-export class HttpMetadataStore implements MetadataStore {
+export class HttpDocumentStore implements DocumentStore {
   private baseUrl: string;
   private secret: string;
 
@@ -41,7 +41,7 @@ export class HttpMetadataStore implements MetadataStore {
     return h;
   }
 
-  async get(path: string): Promise<MetadataDoc | null> {
+  async get(path: string): Promise<DocumentData | null> {
     const res = await fetch(`${this.baseUrl}/internal/metadata/doc/${path}`, {
       method: "GET",
       headers: this.headers(false),
@@ -49,30 +49,30 @@ export class HttpMetadataStore implements MetadataStore {
     });
     if (res.status === 404) return null;
     if (!res.ok) {
-      throw new Error(`HttpMetadataStore get error: ${res.status} ${await res.text()}`);
+      throw new Error(`HttpDocumentStore get error: ${res.status} ${await res.text()}`);
     }
-    return (await res.json()) as MetadataDoc;
+    return (await res.json()) as DocumentData;
   }
 
-  async set(path: string, data: MetadataDoc, opts?: { merge?: boolean }): Promise<void> {
+  async set(path: string, data: DocumentData, opts?: { merge?: boolean }): Promise<void> {
     const res = await fetch(`${this.baseUrl}/internal/metadata/doc/${path}`, {
       method: "PUT",
       headers: this.headers(true),
       body: JSON.stringify({ data, merge: opts?.merge ?? false }),
     });
     if (!res.ok) {
-      throw new Error(`HttpMetadataStore set error: ${res.status} ${await res.text()}`);
+      throw new Error(`HttpDocumentStore set error: ${res.status} ${await res.text()}`);
     }
   }
 
-  async update(path: string, data: MetadataDoc): Promise<void> {
+  async update(path: string, data: DocumentData): Promise<void> {
     const res = await fetch(`${this.baseUrl}/internal/metadata/doc/${path}`, {
       method: "PATCH",
       headers: this.headers(true),
       body: JSON.stringify({ data }),
     });
     if (!res.ok) {
-      throw new Error(`HttpMetadataStore update error: ${res.status} ${await res.text()}`);
+      throw new Error(`HttpDocumentStore update error: ${res.status} ${await res.text()}`);
     }
   }
 
@@ -83,11 +83,11 @@ export class HttpMetadataStore implements MetadataStore {
     });
     if (res.status === 404) return;
     if (!res.ok) {
-      throw new Error(`HttpMetadataStore delete error: ${res.status} ${await res.text()}`);
+      throw new Error(`HttpDocumentStore delete error: ${res.status} ${await res.text()}`);
     }
   }
 
-  async query(collectionPath: string, opts?: MetadataQueryOpts): Promise<MetadataDoc[]> {
+  async query(collectionPath: string, opts?: DocumentQueryOpts): Promise<DocumentData[]> {
     const res = await fetch(`${this.baseUrl}/internal/metadata/query/${encodeURIComponent(collectionPath)}`, {
       method: "POST",
       headers: this.headers(true),
@@ -95,9 +95,9 @@ export class HttpMetadataStore implements MetadataStore {
       cache: "no-store",
     });
     if (!res.ok) {
-      throw new Error(`HttpMetadataStore query error: ${res.status} ${await res.text()}`);
+      throw new Error(`HttpDocumentStore query error: ${res.status} ${await res.text()}`);
     }
-    const json = (await res.json()) as { docs: MetadataDoc[] };
+    const json = (await res.json()) as { docs: DocumentData[] };
     return json.docs || [];
   }
 
@@ -108,29 +108,29 @@ export class HttpMetadataStore implements MetadataStore {
       cache: "no-store",
     });
     if (!res.ok) {
-      throw new Error(`HttpMetadataStore count error: ${res.status} ${await res.text()}`);
+      throw new Error(`HttpDocumentStore count error: ${res.status} ${await res.text()}`);
     }
     const json = (await res.json()) as { count: number };
     return json.count ?? 0;
   }
 
-  async batch(ops: MetadataBatchOp[]): Promise<void> {
+  async batch(ops: DocumentBatchOp[]): Promise<void> {
     const res = await fetch(`${this.baseUrl}/internal/metadata/batch`, {
       method: "POST",
       headers: this.headers(),
       body: JSON.stringify({ ops }),
     });
     if (!res.ok) {
-      throw new Error(`HttpMetadataStore batch error: ${res.status} ${await res.text()}`);
+      throw new Error(`HttpDocumentStore batch error: ${res.status} ${await res.text()}`);
     }
   }
 }
 
-let storeInstance: MetadataStore | null = null;
+let storeInstance: DocumentStore | null = null;
 
-export function getWebsiteMetadataStore(): MetadataStore {
+export function getWebsiteDocumentStore(): DocumentStore {
   if (!storeInstance) {
-    storeInstance = new HttpMetadataStore();
+    storeInstance = new HttpDocumentStore();
   }
   return storeInstance;
 }

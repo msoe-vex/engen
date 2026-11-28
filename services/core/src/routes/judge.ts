@@ -12,7 +12,7 @@ import {
   type NotebookSummary,
   type RubricMatrix,
 } from "@engineering-notebook/shared";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 import { isServiceAdmin, requireNotebookAccess, assertNotebookNotArchived } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
@@ -34,7 +34,7 @@ async function assertNotebookAccess(
   orgId: string,
   notebookId: string
 ) {
-  const data = await getMetadataStore().get(notebookPath(orgId, notebookId));
+  const data = await getDocumentStore().get(notebookPath(orgId, notebookId));
   if (!data) {
     const err = new Error("not found");
     (err as Error & { statusCode: number }).statusCode = 404;
@@ -48,7 +48,7 @@ async function assertNotebookWritable(
   orgId: string,
   notebookId: string
 ) {
-  const data = await getMetadataStore().get(notebookPath(orgId, notebookId));
+  const data = await getDocumentStore().get(notebookPath(orgId, notebookId));
   if (!data) {
     const err = new Error("not found");
     (err as Error & { statusCode: number }).statusCode = 404;
@@ -173,7 +173,7 @@ function parseInference(
  * User-facing rubric upload + judge enqueue (call from auth-scoped Fastify).
  */
 export async function registerJudgeUserRoutes(app: FastifyInstance, storage: StoragePort) {
-  const store = () => getMetadataStore();
+  const store = () => getDocumentStore();
 
   app.get("/org/:orgId/notebook/:notebookId/rubrics", async (request) => {
     const user = getUser(request);
@@ -639,7 +639,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
 
 /** Internal worker callbacks (no user auth — x-internal-secret). */
 export async function registerJudgeInternalRoutes(app: FastifyInstance, storage: StoragePort) {
-  const store = () => getMetadataStore();
+  const store = () => getDocumentStore();
 
   async function discardRubricSource(orgId: string, notebookId: string, rubricId: string) {
     const path = rubricPath(orgId, notebookId, rubricId);

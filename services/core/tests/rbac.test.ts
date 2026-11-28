@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import type { MetadataDoc, MetadataStore, MetadataQueryOpts } from "@engineering-notebook/shared";
-import { setMetadataStore } from "../src/db/metadataStore.js";
+import type { DocumentData, DocumentStore, DocumentQueryOpts } from "@engineering-notebook/shared";
+import { setDocumentStore } from "../src/db/documentStore.js";
 import {
   isServiceAdmin,
   requireOrgMember,
@@ -9,8 +9,8 @@ import {
 } from "../src/rbac.js";
 import type { SessionUser } from "../src/auth/authPort.js";
 
-class MemoryMetadataStore implements MetadataStore {
-  private docs = new Map<string, MetadataDoc>();
+class MemoryDocumentStore implements DocumentStore {
+  private docs = new Map<string, DocumentData>();
 
   async count(collectionPath: string): Promise<number> {
     let count = 0;
@@ -20,7 +20,7 @@ class MemoryMetadataStore implements MetadataStore {
     return count;
   }
 
-  async get(path: string): Promise<MetadataDoc | null> {
+  async get(path: string): Promise<DocumentData | null> {
     const doc = this.docs.get(path);
     return doc ? { ...doc } : null;
   }
@@ -42,8 +42,8 @@ class MemoryMetadataStore implements MetadataStore {
     this.docs.delete(path);
   }
 
-  async query(collectionPath: string, _opts?: MetadataQueryOpts): Promise<MetadataDoc[]> {
-    const res: MetadataDoc[] = [];
+  async query(collectionPath: string, _opts?: DocumentQueryOpts): Promise<DocumentData[]> {
+    const res: DocumentData[] = [];
     for (const [k, v] of this.docs.entries()) {
       if (k.startsWith(collectionPath)) {
         res.push({ ...v });
@@ -58,7 +58,7 @@ class MemoryMetadataStore implements MetadataStore {
 }
 
 describe("Core RBAC & Permission Enforcement", () => {
-  let memoryStore: MemoryMetadataStore;
+  let memoryStore: MemoryDocumentStore;
 
   const normalUser: SessionUser = { uid: "user-123", email: "user@example.com" };
   const adminUser: SessionUser = { uid: "admin-456", email: "admin@example.com" };
@@ -69,8 +69,8 @@ describe("Core RBAC & Permission Enforcement", () => {
   };
 
   beforeEach(() => {
-    memoryStore = new MemoryMetadataStore();
-    setMetadataStore(memoryStore);
+    memoryStore = new MemoryDocumentStore();
+    setDocumentStore(memoryStore);
   });
 
   it("identifies service_admin correctly", () => {

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { profilePath, userPath, type UserGrants, type UserProfile } from "@engineering-notebook/shared";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 import { requireServiceAdmin } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
@@ -23,12 +23,12 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     const q = request.query as { limit?: string; cursor?: string };
     const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
     const [profileRows, authUserRows] = await Promise.all([
-      getMetadataStore().query("profile", {
+      getDocumentStore().query("profile", {
         orderBy: { field: "createdAt", direction: "desc" },
         limit,
         ...(q.cursor ? { startAfter: q.cursor } : {}),
       }),
-      getMetadataStore().query("user", {
+      getDocumentStore().query("user", {
         orderBy: { field: "createdAt", direction: "desc" },
         limit,
         ...(q.cursor ? { startAfter: q.cursor } : {}),
@@ -72,8 +72,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     requireServiceAdmin(getUser(request));
     const { uid } = request.params as { uid: string };
     const [profile, authUser] = await Promise.all([
-      getMetadataStore().get(profilePath(uid)),
-      getMetadataStore().get(userPath(uid)),
+      getDocumentStore().get(profilePath(uid)),
+      getDocumentStore().get(userPath(uid)),
     ]);
     if (!profile && !authUser) return reply.code(404).send({ error: "not found" });
     return {
@@ -100,7 +100,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: "Cannot demote yourself from service admin" });
     }
 
-    const existing = ((await getMetadataStore().get(profilePath(uid))) ?? {}) as Partial<UserProfile>;
+    const existing = ((await getDocumentStore().get(profilePath(uid))) ?? {}) as Partial<UserProfile>;
     const updated: Record<string, unknown> = {
       ...existing,
       uid,
@@ -118,7 +118,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       updated.grants = body.grants;
     }
 
-    await getMetadataStore().set(profilePath(uid), updated, {
+    await getDocumentStore().set(profilePath(uid), updated, {
       merge: true,
     });
     return updated;
@@ -141,8 +141,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     }
 
     await Promise.all([
-      getMetadataStore().delete(profilePath(uid)),
-      getMetadataStore().delete(userPath(uid)),
+      getDocumentStore().delete(profilePath(uid)),
+      getDocumentStore().delete(userPath(uid)),
     ]);
     return { status: "deleted", uid };
   });
@@ -151,7 +151,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     requireServiceAdmin(getUser(request));
     const q = request.query as { limit?: string; cursor?: string };
     const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
-    const orgRows = await getMetadataStore().query("org", {
+    const orgRows = await getDocumentStore().query("org", {
       orderBy: { field: "createdAt", direction: "desc" },
       limit,
       ...(q.cursor ? { startAfter: q.cursor } : {}),
@@ -160,8 +160,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       orgRows.map(async (row) => {
         const orgId = String(row.id);
         const [membersCount, notebooksCount] = await Promise.all([
-          getMetadataStore().count?.(`org/${orgId}/member`) ?? 0,
-          getMetadataStore().count?.(`org/${orgId}/notebook`) ?? 0,
+          getDocumentStore().count?.(`org/${orgId}/member`) ?? 0,
+          getDocumentStore().count?.(`org/${orgId}/notebook`) ?? 0,
         ]).catch(() => [0, 0]);
         return {
           ...row,

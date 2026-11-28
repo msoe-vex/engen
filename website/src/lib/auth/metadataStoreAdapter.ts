@@ -1,8 +1,8 @@
-import type { MetadataStore, MetadataWhere, MetadataWhereOp } from "@engineering-notebook/shared";
+import type { DocumentStore, DocumentWhere, DocumentWhereOp } from "@engineering-notebook/shared";
 import { createAdapterFactory } from "@better-auth/core/db/adapter";
 import type { CleanedWhere, CustomAdapter, JoinConfig, ModelTarget } from "@better-auth/core/db/adapter";
 
-function mapOp(operator: string): MetadataWhereOp {
+function mapOp(operator: string): DocumentWhereOp {
   switch (operator) {
     case "eq":
       return "==";
@@ -78,13 +78,13 @@ function matchInProcess(row: Record<string, unknown>, where: CleanedWhere[]): bo
 }
 
 /**
- * Creates a Better Auth database adapter backed by any implementation of MetadataStore.
+ * Creates a Better Auth database adapter backed by any implementation of DocumentStore.
  */
-export const metadataStoreAdapter = (store: MetadataStore) => {
+export const metadataStoreAdapter = (store: DocumentStore) => {
   return createAdapterFactory({
     config: {
       adapterId: "metadata-store",
-      adapterName: "MetadataStore Adapter",
+      adapterName: "DocumentStore Adapter",
       supportsDates: false,
       supportsBooleans: true,
       supportsJSON: true,
@@ -124,7 +124,7 @@ export const metadataStoreAdapter = (store: MetadataStore) => {
             eqClauses.find((w) => w.field === "accountId" || w.field === "email" || w.field === "token") ||
             eqClauses[0];
 
-          const storeWheres: MetadataWhere[] = primaryClause
+          const storeWheres: DocumentWhere[] = primaryClause
             ? [{ field: primaryClause.field, op: "==", value: primaryClause.value }]
             : where
                 .filter((w) => ["eq", "ne", "lt", "lte", "gt", "gte"].includes(w.operator))
@@ -194,7 +194,7 @@ export const metadataStoreAdapter = (store: MetadataStore) => {
             eqClauses.find((w) => w.field === "accountId" || w.field === "userId" || w.field === "email" || w.field === "token") ||
             eqClauses[0];
 
-          const storeWheres: MetadataWhere[] = primaryClause
+          const storeWheres: DocumentWhere[] = primaryClause
             ? [{ field: primaryClause.field, op: "==", value: primaryClause.value }]
             : (where || [])
                 .filter((w) => ["eq", "ne", "lt", "lte", "gt", "gte"].includes(w.operator))

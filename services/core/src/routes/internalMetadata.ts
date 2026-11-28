@@ -1,10 +1,10 @@
 import type { FastifyInstance } from "fastify";
-import { getMetadataStore } from "../db/metadataStore.js";
-import type { MetadataBatchOp, MetadataQueryOpts } from "@engineering-notebook/shared";
+import { getDocumentStore } from "../db/documentStore.js";
+import type { DocumentBatchOp, DocumentQueryOpts } from "@engineering-notebook/shared";
 import { assertInternalSecret } from "../http/internalAuth.js";
 
 export async function registerInternalMetadataRoutes(app: FastifyInstance) {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
 
   // GET document
   app.get("/internal/metadata/doc/*", async (request, reply) => {
@@ -63,7 +63,7 @@ export async function registerInternalMetadataRoutes(app: FastifyInstance) {
     if (denied) return denied;
 
     const { collection } = request.params as { collection: string };
-    const opts = request.body as MetadataQueryOpts | undefined;
+    const opts = request.body as DocumentQueryOpts | undefined;
 
     const docs = await store.query(collection, opts);
     return { docs };
@@ -84,7 +84,7 @@ export async function registerInternalMetadataRoutes(app: FastifyInstance) {
     const denied = assertInternalSecret(request, reply);
     if (denied) return denied;
 
-    const body = request.body as { ops: MetadataBatchOp[] };
+    const body = request.body as { ops: DocumentBatchOp[] };
     await store.batch(body.ops || []);
     return { ok: true };
   });
