@@ -337,7 +337,7 @@ resource "google_cloud_run_v2_service" "compile" {
       }
     }
   }
-  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.cloud_run_secret_accessor, google_pubsub_subscription_iam_member.compile_subscriber]
+  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.cloud_run_secret_accessor]
 }
 
 resource "google_cloud_run_v2_service" "judge" {
