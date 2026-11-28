@@ -5,7 +5,13 @@ import { documentStoreAdapter } from "./documentStoreAdapter";
 import { getWebsiteDocumentStore } from "../api/httpDocumentStore";
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
-if (process.env.NODE_ENV === "production" && !authSecret) {
+// Skip secret validation during `next build` — secrets aren't injected at build time.
+// The check still fires at runtime (server startup) in production.
+if (
+  process.env.NODE_ENV === "production" &&
+  process.env.NEXT_PHASE !== "phase-production-build" &&
+  !authSecret
+) {
   throw new Error("BETTER_AUTH_SECRET must be set in production");
 }
 
