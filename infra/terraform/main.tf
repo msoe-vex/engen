@@ -320,7 +320,7 @@ resource "google_cloud_run_v2_service" "compile" {
       }
       env {
         name  = "PUBSUB_SUBSCRIPTION_COMPILE"
-        value = google_pubsub_subscription.compile_jobs.name
+        value = "notebook-jobs-compile-worker"
       }
       env {
         name  = "COMPILE_MODE"
@@ -369,7 +369,7 @@ resource "google_cloud_run_v2_service" "judge" {
       }
       env {
         name  = "PUBSUB_SUBSCRIPTION_JUDGE"
-        value = google_pubsub_subscription.judge_jobs.name
+        value = "notebook-jobs-judge-worker"
       }
       env {
         name = "INTERNAL_SERVICE_SECRET"
@@ -382,7 +382,7 @@ resource "google_cloud_run_v2_service" "judge" {
       }
     }
   }
-  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.cloud_run_secret_accessor, google_pubsub_subscription_iam_member.judge_subscriber]
+  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.cloud_run_secret_accessor]
 }
 
 resource "google_cloud_run_v2_service" "website" {
