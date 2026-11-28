@@ -1,9 +1,9 @@
 "use client";
 
 import { getIdToken } from "@/lib/auth/client";
+import { getAppConfigSync } from "@/lib/api/appConfig";
 
-const coreBase = () =>
-  (process.env.NEXT_PUBLIC_CORE_API_URL || "http://localhost:8080").replace(/\/$/, "");
+const coreBase = () => getAppConfigSync().coreApiUrl;
 
 export type NotebookRealtimeEvent =
   | {

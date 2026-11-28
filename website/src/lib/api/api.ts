@@ -3,9 +3,9 @@
 import { assertUploadSize } from "@engineering-notebook/shared";
 import { getIdToken } from "@/lib/auth/client";
 import { dedupeGet, dedupeKey } from "@/lib/api/fetchDedupe";
+import { getAppConfigSync } from "@/lib/api/appConfig";
 
-const coreBase = () =>
-  (process.env.NEXT_PUBLIC_CORE_API_URL || "http://localhost:8080").replace(/\/$/, "");
+const coreBase = () => getAppConfigSync().coreApiUrl;
 
 function byteLengthOf(bytes: Blob | ArrayBuffer | Uint8Array): number {
   if (bytes instanceof Blob) return bytes.size;
@@ -1234,13 +1234,9 @@ export type JudgmentRecord = {
 };
 
 export function collabWsUrl(): string {
-  return process.env.NEXT_PUBLIC_COLLAB_WS_URL || "ws://localhost:1234";
+  return getAppConfigSync().collabWsUrl;
 }
 
 export function assetsBaseUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_ASSETS_BASE_URL ||
-    process.env.NEXT_PUBLIC_CORE_API_URL ||
-    "http://localhost:8080"
-  ).replace(/\/$/, "");
+  return getAppConfigSync().coreApiUrl;
 }
