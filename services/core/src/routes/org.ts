@@ -406,6 +406,14 @@ export async function registerOrgRoutes(
     await store().set(orgPath(id), org as unknown as Record<string, unknown>);
     await store().set(orgSlugPath(slug), { orgId: id, updatedAt: ts });
     await store().set(memberPath(id, user.uid), member as unknown as Record<string, unknown>);
+    await store().set(orgMembershipPath(user.uid, id), {
+      orgId: id,
+      name: org.name,
+      slug: org.slug,
+      role: member.role,
+      createdAt: ts,
+      updatedAt: ts,
+    });
     return org;
   });
 
@@ -622,6 +630,12 @@ export async function registerOrgRoutes(
       teamMemberPath(orgId, teamId, uid),
       membership as unknown as Record<string, unknown>
     );
+    const prevTeamIds = Array.isArray(orgMember.teamIds) ? (orgMember.teamIds as string[]) : [];
+    if (!prevTeamIds.includes(teamId)) {
+      await store().update(memberPath(orgId, uid), {
+        teamIds: [...prevTeamIds, teamId],
+      });
+    }
     return membership;
   });
 
@@ -637,6 +651,12 @@ export async function registerOrgRoutes(
     const snap = await store().get(path);
     if (!snap) return reply.code(404).send({ error: "not found" });
     await store().delete(path);
+    const orgMember = await store().get(memberPath(orgId, uid));
+    if (orgMember && Array.isArray(orgMember.teamIds)) {
+      await store().update(memberPath(orgId, uid), {
+        teamIds: (orgMember.teamIds as string[]).filter((id) => id !== teamId),
+      });
+    }
     return { ok: true };
   });
 

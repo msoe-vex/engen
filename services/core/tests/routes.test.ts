@@ -81,9 +81,7 @@ describe("Core API routes", () => {
       "admin-tok": { uid: "a1", email: "a1@example.com", displayName: "Admin", platformRole: "service_admin", grants: {}, emailVerified: true },
     });
     const requireAuth = createAuthGuard(auth);
-    app.addHook("preHandler", async (req, reply) => {
-      await requireAuth(req, reply);
-    });
+    app.addHook("preHandler", requireAuth);
 
     await registerUserRoutes(app, createNotificationPort());
     await registerAdminRoutes(app);
@@ -135,5 +133,50 @@ describe("Core API routes", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toHaveLength(1);
     expect(res.json()[0]).toMatchObject({ id: "o1", name: "Robotics", role: "owner" });
+  });
+
+  it("POST /org writes orgMembership and team member add/remove syncs member.teamIds", async () => {
+    const createOrg = await app.inject({
+      method: "POST",
+      url: "/org",
+      headers: { authorization: "Bearer user-tok" },
+      payload: { name: "VEX Robotics", slug: "vex-robotics" },
+    });
+    expect(createOrg.statusCode).toBe(200);
+    const orgId = createOrg.json().id as string;
+
+    const listOrgs = await app.inject({
+      method: "GET",
+      url: "/org",
+      headers: { authorization: "Bearer user-tok" },
+    });
+    expect(listOrgs.statusCode).toBe(200);
+    expect(listOrgs.json()).toHaveLength(1);
+    expect(listOrgs.json()[0]).toMatchObject({ id: orgId, name: "VEX Robotics", role: "owner" });
+
+    const createTeam = await app.inject({
+      method: "POST",
+      url: `/org/${orgId}/teams`,
+      headers: { authorization: "Bearer user-tok" },
+      payload: { name: "Build Team" },
+    });
+    expect(createTeam.statusCode).toBe(200);
+    const teamId = createTeam.json().id as string;
+
+    const addTeamMember = await app.inject({
+      method: "PUT",
+      url: `/org/${orgId}/teams/${teamId}/members/u1`,
+      headers: { authorization: "Bearer user-tok" },
+    });
+    expect(addTeamMember.statusCode).toBe(200);
+    expect(await store.get(`org/${orgId}/member/u1`)).toMatchObject({ teamIds: [teamId] });
+
+    const rmTeamMember = await app.inject({
+      method: "DELETE",
+      url: `/org/${orgId}/teams/${teamId}/members/u1`,
+      headers: { authorization: "Bearer user-tok" },
+    });
+    expect(rmTeamMember.statusCode).toBe(200);
+    expect(await store.get(`org/${orgId}/member/u1`)).toMatchObject({ teamIds: [] });
   });
 });
