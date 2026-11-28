@@ -102,8 +102,7 @@ export async function saveCurrentPreviewAsVersion(opts: {
   }
 
   const latestKey = gcsKeys.exportPdf(orgId, notebookId, "latest");
-  const pdf = await storage.getObject(latestKey);
-  if (!pdf) {
+  if (!(await storage.exists(latestKey))) {
     throw Object.assign(
       new Error("No compiled preview found to save. Compile the notebook first."),
       { statusCode: 404, code: "no_preview_found" }
@@ -112,10 +111,11 @@ export async function saveCurrentPreviewAsVersion(opts: {
 
   const exportId = randomUUID();
   const ts = nowIso();
-  const byteSize = pdf.byteLength;
+  const nbSnap = await getMetadataStore().get(notebookPath(orgId, notebookId));
+  const byteSize = typeof nbSnap?.latestByteSize === "number" ? nbSnap.latestByteSize : 0;
   const versionKey = gcsKeys.exportPdf(orgId, notebookId, exportId);
 
-  await storage.putObject(versionKey, pdf, "application/pdf");
+  await storage.copyObject(latestKey, versionKey);
 
   const exportMeta: CompileExport = omitUndefined({
     id: exportId,
@@ -312,20 +312,17 @@ export async function resolveExportPdfKey(
   if (id === "latest") {
     // Check dedicated working preview ("latest") first so new preview compiles are served
     const latestKey = gcsKeys.exportPdf(orgId, notebookId, "latest");
-    const latestObj = await storage.getObject(latestKey);
-    if (latestObj) return { key: latestKey, exportId: "latest" };
+    if (await storage.exists(latestKey)) return { key: latestKey, exportId: "latest" };
 
     const nb = await store.get(notebookPath(orgId, notebookId));
     const latestSavedId = nb?.latestExportId as string | undefined;
     if (latestSavedId) id = latestSavedId;
   }
   const key = gcsKeys.exportPdf(orgId, notebookId, id);
-  const exists = await storage.getObject(key);
-  if (exists) return { key, exportId: id };
+  if (await storage.exists(key)) return { key, exportId: id };
   if (id !== "latest") {
     const legacy = gcsKeys.exportPdf(orgId, notebookId, "latest");
-    const legacyObj = await storage.getObject(legacy);
-    if (legacyObj) return { key: legacy, exportId: "latest" };
+    if (await storage.exists(legacy)) return { key: legacy, exportId: "latest" };
   }
   return null;
 }

@@ -12,8 +12,15 @@ export interface StoragePort {
     contentType?: string
   ): Promise<{ byteSize: number }>;
   getObject(key: string): Promise<Buffer | null>;
+  exists(key: string): Promise<boolean>;
+  copyObject(srcKey: string, dstKey: string): Promise<void>;
   deleteObject(key: string): Promise<void>;
-  getSignedUrl(key: string, action: "read" | "write", expiresMs?: number): Promise<string>;
+  getSignedUrl(
+    key: string,
+    action: "read" | "write",
+    expiresMs?: number,
+    contentType?: string
+  ): Promise<string>;
   publicUrl(key: string): string;
 }
 
@@ -49,11 +56,26 @@ export class MemoryStorage implements StoragePort {
     return this.objects.get(key)?.data ?? null;
   }
 
+  async exists(key: string) {
+    return this.objects.has(key);
+  }
+
+  async copyObject(srcKey: string, dstKey: string) {
+    const entry = this.objects.get(srcKey);
+    if (!entry) throw new Error(`Object not found: ${srcKey}`);
+    this.objects.set(dstKey, { data: Buffer.from(entry.data), contentType: entry.contentType });
+  }
+
   async deleteObject(key: string) {
     this.objects.delete(key);
   }
 
-  async getSignedUrl(key: string, _action: "read" | "write", _expiresMs = 3600_000) {
+  async getSignedUrl(
+    key: string,
+    _action: "read" | "write",
+    _expiresMs = 3600_000,
+    _contentType?: string
+  ) {
     return this.publicUrl(key);
   }
 

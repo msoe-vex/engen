@@ -109,6 +109,13 @@ resource "google_storage_bucket" "notebook_assets" {
       type = "AbortIncompleteMultipartUpload"
     }
   }
+
+  cors {
+    origin          = var.app_url != "" ? [var.app_url, "http://localhost:3000"] : ["http://localhost:3000"]
+    method          = ["GET", "PUT", "HEAD", "OPTIONS"]
+    response_header = ["Content-Type", "Content-Length", "ETag"]
+    max_age_seconds = 3600
+  }
 }
 
 resource "google_secret_manager_secret" "secrets" {
@@ -530,6 +537,34 @@ resource "google_cloud_run_domain_mapping" "website_domain" {
 
   spec {
     route_name = google_cloud_run_v2_service.website.name
+  }
+}
+
+resource "google_cloud_run_domain_mapping" "core_domain" {
+  count    = var.core_domain != "" ? 1 : 0
+  location = var.region
+  name     = var.core_domain
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.core.name
+  }
+}
+
+resource "google_cloud_run_domain_mapping" "collab_domain" {
+  count    = var.collab_domain != "" ? 1 : 0
+  location = var.region
+  name     = var.collab_domain
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.collab.name
   }
 }
 

@@ -62,12 +62,14 @@ Google Cloud Run requires proof of domain ownership before allowing any service 
    ```
 3. Set the permission level to **Owner**. This allows Terraform to administer domain mappings on your behalf.
 
-### Step 3: Add the DNS CNAME Record
-In your DNS provider:
+### Step 3: Add the DNS CNAME Records
+In your DNS provider, add a `CNAME` record for the website (and optionally `core` and `collab` subdomains):
 - **Type:** `CNAME`
-- **Name / Host:** `engen-dev` (or your subdomain)
+- **Name / Host:** `engen-dev` (and optionally `api.engen-dev`, `collab.engen-dev`)
 - **Target / Value:** `ghs.googlehosted.com`
 - **Proxy Status:** DNS Only / Gray Cloud (if using Cloudflare, turn proxy OFF until Google's certificate is issued).
+
+To enable custom subdomains for `core` and `collab`, pass `core_domain` and `collab_domain` to Terraform (e.g. `api.engen-dev.msoevex.com`, `collab.engen-dev.msoevex.com` via `terraform.tfvars` or `-var`).
 
 > [!TIP]
 > If domain verification is pending, set `APP_URL` to your Cloud Run URL (`https://website-<hash>-uc.a.run.app`). Terraform will skip domain mapping and deploy all services immediately.

@@ -24,6 +24,18 @@ variable "app_url" {
   type        = string
 }
 
+variable "core_domain" {
+  description = "Optional custom domain for the Core API service (e.g. api.yourdomain.com)."
+  type        = string
+  default     = ""
+}
+
+variable "collab_domain" {
+  description = "Optional custom domain for the Collab WebSocket service (e.g. collab.yourdomain.com)."
+  type        = string
+  default     = ""
+}
+
 variable "google_client_id" {
   description = "Public Google OAuth 2.0 Client ID (from GCP Console -> Credentials). Secret goes in Secret Manager: google-client-secret."
   type        = string
