@@ -353,6 +353,16 @@ export const cloudApi = {
     }),
   deleteInvite: (orgId: string, inviteId: string) =>
     coreFetch<{ ok: boolean }>(`/org/${orgId}/invites/${inviteId}`, { method: "DELETE" }),
+  getInvite: (inviteId: string) =>
+    coreFetch<{
+      id: string;
+      orgId: string;
+      orgName: string;
+      orgLogoAssetId: string | null;
+      role: "owner" | "admin" | "member";
+      email: string | null;
+      expiresAt: string | null;
+    }>(`/invites/${inviteId}`),
   acceptInvite: (inviteId: string) =>
     coreFetch<{ orgId: string }>(`/invites/${inviteId}/accept`, {
       method: "POST",
