@@ -1002,5 +1002,4 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
   );
 }
 
-/** @deprecated Use AppChrome */
-export const CloudShell = AppChrome;
+

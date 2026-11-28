@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import type { TiptapEditor } from "@/lib/types";
-import ValidationTooltip from "../ui/ValidationTooltip";
+import { ValidationIssuesTooltip } from "@/components/ui";
 import { commitNodeViewAttrHistory, patchNodeViewAttrs } from "./patchNodeViewAttrs";
 
 interface NodeViewInputProps {
@@ -261,7 +261,7 @@ export function NodeViewInput({
         />
       )}
       {showError && (
-        <ValidationTooltip
+        <ValidationIssuesTooltip
           errors={[missingMessage]}
           className="shrink-0"
           triggerClassName="text-amber-500"

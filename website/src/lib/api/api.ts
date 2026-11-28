@@ -64,7 +64,6 @@ export type OrgSummary = {
     visibility?: "public" | "hidden";
     announcement?: { text: string; href?: string };
     about?: string;
-    /** @deprecated Prefer `about`. */
     mission?: string;
     logoAssetId?: string;
     cta?: { title?: string; body?: string; joinUrl?: string; donateUrl?: string };
@@ -737,7 +736,6 @@ export const cloudApi = {
       throw new Error(`org asset upload ${res.status} ${text}`);
     }
   },
-  /** @deprecated Prefer uploadAssetContent — signed fake-gcs URLs fail in the browser. */
   async uploadAssetBytes(
     uploadUrl: string,
     bytes: Blob | ArrayBuffer | Uint8Array,

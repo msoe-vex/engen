@@ -21,7 +21,6 @@ import {
   projectsCollection,
   eventsCollection,
   socialLinksCollection,
-  publicMembersCollection,
   entriesCollection,
   entryPath,
   entryCommentPath,
@@ -46,7 +45,6 @@ import {
   type OrgRole,
   type NotebookSummary,
   type NotebookAccess,
-  type NotebookMember,
   type Team,
   type TeamMembership,
   type EntryMetadata,
@@ -251,7 +249,6 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       projectsCollection(orgId),
       eventsCollection(orgId),
       socialLinksCollection(orgId),
-      publicMembersCollection(orgId),
       publicNotebookKeysCollection(orgId),
     ]) {
       await deleteCollectionDocs(coll);

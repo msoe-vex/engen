@@ -77,13 +77,7 @@ export async function fetchCompileSnapshotMeta(
   return (await res.json()) as CompileSnapshotMeta;
 }
 
-/** @deprecated alias — prefer fetchCompileSnapshotMeta + hydrateCompileSnapshot */
-export async function fetchCompileSnapshot(
-  orgId: string,
-  notebookId: string
-): Promise<CompileSnapshotMeta> {
-  return fetchCompileSnapshotMeta(orgId, notebookId);
-}
+
 
 export async function fetchStorageObject(
   orgId: string,

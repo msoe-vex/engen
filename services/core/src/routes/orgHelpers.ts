@@ -21,7 +21,6 @@ import {
   projectsCollection,
   eventsCollection,
   socialLinksCollection,
-  publicMembersCollection,
   entriesCollection,
   entryPath,
   entryCommentPath,

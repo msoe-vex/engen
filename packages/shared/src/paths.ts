@@ -195,31 +195,6 @@ export function socialLinksCollection(orgId: string): string {
   return `org/${orgId}/socialLink`;
 }
 
-/** @deprecated Use donorsCollection — legacy CMS path. */
-export function publicDonorsCollection(orgId: string): string {
-  return donorsCollection(orgId);
-}
-
-/** @deprecated Use projectsCollection */
-export function publicProjectsCollection(orgId: string): string {
-  return projectsCollection(orgId);
-}
-
-/** @deprecated Use eventsCollection */
-export function publicEventsCollection(orgId: string): string {
-  return eventsCollection(orgId);
-}
-
-/** @deprecated Removed — public roster uses member/{uid}.public */
-export function publicMembersCollection(orgId: string): string {
-  return `org/${orgId}/publicMember`;
-}
-
-/** @deprecated Use socialLinksCollection */
-export function publicSocialCollection(orgId: string): string {
-  return socialLinksCollection(orgId);
-}
-
 /** GCS object key builders (mirror Firestore nesting). */
 export const gcsKeys = {
   busytex: (appVersion: string, ...rest: string[]) =>
