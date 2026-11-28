@@ -4,7 +4,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function coreBase() {
-  return (process.env.NEXT_PUBLIC_CORE_API_URL || "http://localhost:8080").replace(/\/$/, "");
+  return (
+    process.env.CORE_API_INTERNAL_URL ||
+    process.env.CORE_API_URL ||
+    process.env.NEXT_PUBLIC_CORE_API_URL ||
+    "http://localhost:8080"
+  ).replace(/\/$/, "");
 }
 
 /**
