@@ -12,13 +12,14 @@ import {
   Alert,
   Button,
   ContextMenu,
+  Dialog,
   DropdownMenu,
   EmptyState,
   ListRow,
   Skeleton,
   type MenuItem,
 } from "@/components/ui";
-import { cloudApi, type CloudNotebookSummary, type OrgSummary } from "@/lib/api/api";
+import { assetsBaseUrl, cloudApi, type CloudNotebookSummary, type OrgSummary } from "@/lib/api/api";
 import { isOrgAdminRole, orgRoleLabel } from "@/lib/workspace/roles";
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
@@ -40,6 +41,9 @@ function HomeInner() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [invitePreview, setInvitePreview] = useState<Awaited<
+    ReturnType<typeof cloudApi.getInvite>
+  > | null>(null);
   const [shareNb, setShareNb] = useState<RecentNotebook | null>(null);
   const [renameTarget, setRenameTarget] = useState<OrgSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<OrgSummary | null>(null);
@@ -87,12 +91,29 @@ function HomeInner() {
     setCtx({ x: e.clientX, y: e.clientY, items: orgMenuItems(org) });
   }
 
+  function loadInvitePreview(raw: string) {
+    const id = raw.includes("invite=")
+      ? (new URL(raw, window.location.origin).searchParams.get("invite") || raw).trim()
+      : raw.trim();
+    if (!id) return;
+    setBusy(true);
+    setError(null);
+    void cloudApi
+      .getInvite(id)
+      .then((preview) => {
+        setInviteOpen(false);
+        setInvitePreview(preview);
+      })
+      .catch((err) => setError((err as Error).message))
+      .finally(() => setBusy(false));
+  }
+
   useEffect(() => {
     const invite = searchParams.get("invite");
-    if (invite) {
-      queueMicrotask(() => setInviteOpen(true));
+    if (invite && authed) {
+      loadInvitePreview(invite);
     }
-  }, [searchParams]);
+  }, [searchParams, authed]);
 
   useEffect(() => {
     let cancelled = false;
@@ -314,24 +335,73 @@ function HomeInner() {
         label="Paste invite link or enter share code"
         placeholder="e.g. 5fa5ba86-96fd... or https://.../?invite=..."
         initialValue={inviteDefault}
-        confirmLabel="Accept"
+        confirmLabel="Continue"
         onCancel={() => setInviteOpen(false)}
         onConfirm={(raw) => {
-          setInviteOpen(false);
-          const id = raw.includes("invite=")
-            ? (new URL(raw, window.location.origin).searchParams.get("invite") || raw)
-            : raw.trim();
-          setBusy(true);
-          void cloudApi
-            .acceptInvite(id)
-            .then((res) => {
-              refresh();
-              if (res.orgId) router.push(`/org/${res.orgId}`);
-            })
-            .catch((err) => setError((err as Error).message))
-            .finally(() => setBusy(false));
+          loadInvitePreview(raw);
         }}
       />
+
+      <Dialog
+        isOpen={Boolean(invitePreview)}
+        onClose={() => setInvitePreview(null)}
+        title="Join organization"
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setInvitePreview(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (!invitePreview) return;
+                const id = invitePreview.id;
+                setInvitePreview(null);
+                setBusy(true);
+                void cloudApi
+                  .acceptInvite(id)
+                  .then((res) => {
+                    refresh();
+                    if (res.orgId) router.push(`/org/${res.orgId}`);
+                  })
+                  .catch((err) => setError((err as Error).message))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              Join organization
+            </Button>
+          </div>
+        }
+      >
+        {invitePreview && (
+          <div className="flex items-center gap-4 py-2">
+            {invitePreview.orgLogoAssetId ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={`${assetsBaseUrl()}/public/assets/${invitePreview.orgLogoAssetId}`}
+                alt={invitePreview.orgName}
+                className="h-12 w-12 rounded-xl object-cover border border-nb-outline-variant shrink-0"
+              />
+            ) : (
+              <div className="h-12 w-12 rounded-xl bg-nb-surface-low border border-nb-outline-variant flex items-center justify-center text-nb-on-surface-variant shrink-0">
+                <Building2 size={22} />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="text-base font-bold text-nb-on-surface truncate">
+                {invitePreview.orgName}
+              </div>
+              <div className="text-xs text-nb-on-surface-variant mt-0.5">
+                You&apos;ve been invited to join as{" "}
+                <span className="font-semibold text-nb-on-surface">
+                  {orgRoleLabel(invitePreview.role)}
+                </span>
+                .
+              </div>
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       <TextPromptDialog
         isOpen={Boolean(renameTarget)}

@@ -620,6 +620,32 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     return { ok: true, status: "revoked" as const };
   });
 
+  app.get("/invites/:inviteId", async (request, reply) => {
+    getUser(request);
+    const { inviteId } = request.params as { inviteId: string };
+    const snap = await store().get(invitePath(inviteId));
+    if (!snap) return reply.code(404).send({ error: "Invite not found" });
+    const invite = withoutId(snap) as Invite;
+    const status = resolveInviteStatus(invite);
+    if (status === "revoked") {
+      return reply.code(400).send({ error: "Invite has been revoked" });
+    }
+    if (invite.expiresAt && Date.parse(invite.expiresAt) < Date.now()) {
+      return reply.code(400).send({ error: "Invite has expired" });
+    }
+    const orgSnap = await store().get(orgPath(invite.orgId));
+    const org = orgSnap ? (withoutId(orgSnap) as { name?: string; logoAssetId?: string }) : null;
+    return {
+      id: inviteId,
+      orgId: invite.orgId,
+      orgName: org?.name || invite.orgId,
+      orgLogoAssetId: org?.logoAssetId ?? null,
+      role: invite.role,
+      email: invite.email ?? null,
+      expiresAt: invite.expiresAt ?? null,
+    };
+  });
+
   app.post("/invites/:inviteId/accept", async (request, reply) => {
     const user = getUser(request);
     const { inviteId } = request.params as { inviteId: string };
@@ -627,9 +653,6 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     if (!snap) return reply.code(404).send({ error: "not found" });
     const invite = withoutId(snap) as Invite;
     const status = resolveInviteStatus(invite);
-    if (status === "accepted" || invite.acceptedAt) {
-      return reply.code(400).send({ error: "already accepted" });
-    }
     if (status === "revoked") {
       return reply.code(400).send({ error: "invite revoked" });
     }
@@ -684,11 +707,6 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       joinedAt,
     }) as OrgMember;
     await store().set(memberPath(invite.orgId, user.uid), member as Record<string, unknown>);
-    const acceptedAt = nowIso();
-    await store().update(invitePath(inviteId), {
-      status: "accepted",
-      acceptedAt,
-    } as Record<string, unknown>);
     return { orgId: invite.orgId, member };
   });
 
