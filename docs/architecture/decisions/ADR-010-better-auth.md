@@ -22,16 +22,14 @@ presents significant friction with Firebase Auth:
    - Next.js acts as the auth authority using Better Auth handlers under `/api/auth/[...all]`.
    - Providers supported: GitHub, Discord, Google, LinkedIn, and Email/Password.
    - Built-in social account linking allows users to bind GitHub and Discord to their account.
-2. **Issue standard signed JWTs for Core & Collab**:
-   - The Better Auth JWT plugin signs tokens containing user identity (`sub`, `email`).
-   - Fastify Core verifies tokens via a new `BetterAuthAdapter` implementing `AuthPort` ([ADR-009](./ADR-009-platform-ports.md)).
-3. **Persist integration tokens via `MetadataStore`**:
-   - Better Auth account documents store `accessToken`, `refreshToken`, and expiry times.
-   - Core and autonomous workers (e.g., Discord MCP servers, GitHub backup routines) access these tokens directly through `MetadataStore` without round-tripping to a third-party auth service.
-   - Sensitive tokens are encrypted at rest using AES-256-GCM.
+2. **Use opaque Better Auth session tokens with short Core TTL cache**:
+   - Clients send the opaque `session.token` as `Authorization: Bearer <token>`.
+   - Fastify Core verifies tokens via `BetterAuthAdapter` implementing `AuthPort` ([ADR-009](./ADR-009-platform-ports.md)), backed by `DocumentStore` (`session/{id}`, `user/{uid}`, `profile/{uid}`) with a 30s in-memory TTL cache for instant revocation and low latency.
+3. **Persist auth & integration records via `DocumentStore`**:
+   - Better Auth owns `user/{uid}`, `session/{id}`, `account/{id}`, `verification/{id}`, `passkey/{id}`, and `twoFactor/{id}` via `documentStoreAdapter` (`HttpDocumentStore` -> Core `/internal/metadata/*`).
+   - Core owns application profiles (`profile/{uid}`: `platformRole`, `grants`, `preferences`, `secondaryEmails`, `orgMembership`).
 4. **Preserve `AuthPort` abstraction**:
-   - Core and Collab routes continue to depend exclusively on `AuthPort`.
-   - Switching from `FirebaseAuthAdapter` to `BetterAuthAdapter` is an adapter-level toggle with zero breaking changes to tenancy, RBAC, or notebook business logic.
+   - Core and Collab routes depend exclusively on `AuthPort`. `FirebaseAuthAdapter` has been removed; `BetterAuthAdapter` is the sole auth adapter.
 
 ## Consequences
 
