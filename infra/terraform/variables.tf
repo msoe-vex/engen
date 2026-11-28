@@ -19,9 +19,21 @@ variable "image_tag" {
   default     = "latest"
 }
 
-variable "app_url" {
-  description = "Public HTTPS URL for the Next.js website (e.g. https://app.yourdomain.com). Passed by deploy.yml from GitHub Secret APP_URL."
+variable "app_domain" {
+  description = "Bare domain for the Next.js website (e.g. engen.msoevex.com). Passed by deploy.yml from GitHub Variable APP_DOMAIN."
   type        = string
+}
+
+variable "core_domain" {
+  description = "Optional custom domain for the Core API service (e.g. api.yourdomain.com)."
+  type        = string
+  default     = ""
+}
+
+variable "collab_domain" {
+  description = "Optional custom domain for the Collab WebSocket service (e.g. collab.yourdomain.com)."
+  type        = string
+  default     = ""
 }
 
 variable "google_client_id" {

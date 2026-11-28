@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import threading
 import time
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from google.cloud import pubsub_v1
 
 from app.run_job import run_judge_job_safe
@@ -104,7 +105,29 @@ async def _startup() -> None:
     global _worker_task, _loop
     _loop = asyncio.get_running_loop()
     _worker_task = asyncio.create_task(_drain())
-    _start_pubsub_pull()
+    if os.environ.get("PUBSUB_EMULATOR_HOST"):
+        _start_pubsub_pull()
+
+
+@app.post("/pubsub")
+async def pubsub_push(request: Request) -> dict[str, Any]:
+    envelope = await request.json()
+    raw_b64 = ((envelope or {}).get("message") or {}).get("data")
+    if not raw_b64:
+        raise HTTPException(status_code=400, detail="missing pubsub message.data")
+    body = json.loads(base64.b64decode(raw_b64).decode("utf8"))
+    org_id = str(body.get("orgId") or "").strip()
+    notebook_id = str(body.get("notebookId") or "").strip()
+    job_id = str(body.get("jobId") or "").strip() or f"job-{int(time.time())}"
+    if not org_id or not notebook_id:
+        raise HTTPException(status_code=400, detail="orgId and notebookId required")
+    await run_judge_job_safe(
+        org_id=org_id,
+        notebook_id=notebook_id,
+        job_id=job_id,
+        payload=body.get("payload") or {},
+    )
+    return {"ok": True, "jobId": job_id}
 
 
 @app.get("/health")

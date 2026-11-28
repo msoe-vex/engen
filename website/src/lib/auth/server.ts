@@ -1,12 +1,17 @@
 import { betterAuth } from "better-auth";
-import { jwt, twoFactor } from "better-auth/plugins";
+import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
-import { metadataStoreAdapter } from "./metadataStoreAdapter";
-import { getWebsiteMetadataStore } from "../cloud/httpMetadataStore";
+import { documentStoreAdapter } from "./documentStoreAdapter";
+import { getWebsiteDocumentStore } from "../api/httpDocumentStore";
+
+const authSecret = process.env.BETTER_AUTH_SECRET;
+if (process.env.NODE_ENV === "production" && !authSecret) {
+  throw new Error("BETTER_AUTH_SECRET must be set in production");
+}
 
 export const auth = betterAuth({
-  database: metadataStoreAdapter(getWebsiteMetadataStore()),
-  secret: process.env.BETTER_AUTH_SECRET || "dev-better-auth-secret-key-min-32-chars-long",
+  database: documentStoreAdapter(getWebsiteDocumentStore()),
+  secret: authSecret || "dev-better-auth-secret-key-min-32-chars-long",
   baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   onAPIError: {
     errorURL: "/",
@@ -31,22 +36,22 @@ export const auth = betterAuth({
           needsEmailOnboarding: true,
         };
       },
-      enabled: true,
+      enabled: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
     },
     discord: {
       clientId: process.env.DISCORD_CLIENT_ID || "dev_discord_client_id",
       clientSecret: process.env.DISCORD_CLIENT_SECRET || "dev_discord_client_secret",
-      enabled: true,
+      enabled: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET),
     },
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID || "dev_google_client_id",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || "dev_google_client_secret",
-      enabled: true,
+      enabled: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
     },
     linkedin: {
       clientId: process.env.LINKEDIN_CLIENT_ID || "dev_linkedin_client_id",
       clientSecret: process.env.LINKEDIN_CLIENT_SECRET || "dev_linkedin_client_secret",
-      enabled: true,
+      enabled: Boolean(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET),
     },
   },
   emailAndPassword: {
@@ -73,11 +78,6 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    jwt({
-      jwt: {
-        expirationTime: "7d",
-      },
-    }),
     twoFactor({
       issuer: "Engineering Notebook",
       otpOptions: {

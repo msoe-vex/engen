@@ -5,7 +5,7 @@ import {
   type NotebookJob,
   type NotebookJobStatus,
 } from "@engineering-notebook/shared";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 import { publishNotebookEvent } from "../realtime/notebookEvents.js";
 
@@ -20,7 +20,7 @@ export async function getJob(
   notebookId: string,
   jobId: string
 ): Promise<NotebookJob | null> {
-  const data = await getMetadataStore().get(jobPath(orgId, notebookId, jobId));
+  const data = await getDocumentStore().get(jobPath(orgId, notebookId, jobId));
   if (!data) return null;
   return data as unknown as NotebookJob;
 }
@@ -31,14 +31,14 @@ export async function findActiveJob(
   type: string,
   resourceKey: string
 ): Promise<NotebookJob | null> {
-  const lock = await getMetadataStore().get(jobLockPath(orgId, notebookId, type, resourceKey));
+  const lock = await getDocumentStore().get(jobLockPath(orgId, notebookId, type, resourceKey));
   if (!lock) return null;
   const jobId = lock.jobId as string | undefined;
   const status = lock.status as string | undefined;
   if (!jobId || !ACTIVE.includes(status as NotebookJobStatus)) return null;
   const job = await getJob(orgId, notebookId, jobId);
   if (!job || !ACTIVE.includes(job.status)) {
-    await getMetadataStore().delete(jobLockPath(orgId, notebookId, type, resourceKey)).catch(() => undefined);
+    await getDocumentStore().delete(jobLockPath(orgId, notebookId, type, resourceKey)).catch(() => undefined);
     return null;
   }
   return job;
@@ -68,7 +68,7 @@ export async function createJob(input: {
     orgId: input.orgId,
     notebookId: input.notebookId,
   };
-  await getMetadataStore().batch([
+  await getDocumentStore().batch([
     { op: "set", path: jobPath(input.orgId, input.notebookId, input.jobId), data: job as unknown as Record<string, unknown> },
     {
       op: "set",
@@ -102,7 +102,7 @@ export async function markJobRunning(
   const job = await getJob(orgId, notebookId, jobId);
   if (!job) return;
   const ts = nowIso();
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   await store.update(jobPath(orgId, notebookId, jobId), {
     status: "running",
     updatedAt: ts,
@@ -137,7 +137,7 @@ export async function updateJobProgress(input: {
   const nextStatus: NotebookJobStatus =
     job.status === "queued" ? "running" : job.status;
 
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   await store.update(
     jobPath(input.orgId, input.notebookId, input.jobId),
     omitUndefined({
@@ -187,7 +187,7 @@ export async function completeJob(input: {
   const job = await getJob(input.orgId, input.notebookId, input.jobId);
   if (!job) return null;
   const ts = nowIso();
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   await store.update(jobPath(input.orgId, input.notebookId, input.jobId), {
     status: "succeeded",
     progress: 100,
@@ -236,7 +236,7 @@ export async function failJob(input: {
     return null;
   }
   const ts = nowIso();
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   await store.update(jobPath(input.orgId, input.notebookId, input.jobId), {
     status: "failed",
     error: input.error,
@@ -268,7 +268,7 @@ export async function failJobAfterCreate(input: {
   error: string;
 }): Promise<void> {
   const ts = nowIso();
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const path = jobPath(input.orgId, input.notebookId, input.jobId);
   const existing = await store.get(path);
   if (existing) {
@@ -296,7 +296,7 @@ export async function listRecentJobs(
   notebookId: string,
   limit = 20
 ): Promise<NotebookJob[]> {
-  const rows = await getMetadataStore().query(jobsCollection(orgId, notebookId), {
+  const rows = await getDocumentStore().query(jobsCollection(orgId, notebookId), {
     orderBy: { field: "createdAt", direction: "desc" },
     limit,
   });

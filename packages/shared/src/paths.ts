@@ -4,6 +4,18 @@ export function userPath(uid: string): string {
   return `user/${uid}`;
 }
 
+export function profilePath(uid: string): string {
+  return `profile/${uid}`;
+}
+
+export function orgMembershipPath(uid: string, orgId: string): string {
+  return `profile/${uid}/orgMembership/${orgId}`;
+}
+
+export function orgMembershipsCollection(uid: string): string {
+  return `profile/${uid}/orgMembership`;
+}
+
 export function orgPath(orgId: string): string {
   return `org/${orgId}`;
 }
@@ -181,31 +193,6 @@ export function eventsCollection(orgId: string): string {
 
 export function socialLinksCollection(orgId: string): string {
   return `org/${orgId}/socialLink`;
-}
-
-/** @deprecated Use donorsCollection — legacy CMS path. */
-export function publicDonorsCollection(orgId: string): string {
-  return donorsCollection(orgId);
-}
-
-/** @deprecated Use projectsCollection */
-export function publicProjectsCollection(orgId: string): string {
-  return projectsCollection(orgId);
-}
-
-/** @deprecated Use eventsCollection */
-export function publicEventsCollection(orgId: string): string {
-  return eventsCollection(orgId);
-}
-
-/** @deprecated Removed — public roster uses member/{uid}.public */
-export function publicMembersCollection(orgId: string): string {
-  return `org/${orgId}/publicMember`;
-}
-
-/** @deprecated Use socialLinksCollection */
-export function publicSocialCollection(orgId: string): string {
-  return socialLinksCollection(orgId);
 }
 
 /** GCS object key builders (mirror Firestore nesting). */

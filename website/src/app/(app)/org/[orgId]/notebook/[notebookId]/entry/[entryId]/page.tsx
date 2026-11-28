@@ -14,9 +14,9 @@ import {
   mergeMetadataValidationErrors,
   validateEntryMetadataFields,
 } from "@engineering-notebook/shared";
-import { CollaborativeEntryEditor } from "@/components/cloud/CollaborativeEntryEditor";
-import { PhasePicker } from "@/components/cloud/PhasePicker";
-import { useNotebookWorkspace } from "@/components/cloud/NotebookWorkspaceContext";
+import { CollaborativeEntryEditor } from "@/components/notebook/CollaborativeEntryEditor";
+import { PhasePicker } from "@/components/notebook/PhasePicker";
+import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import AuthorsInput from "@/components/editor/ui/AuthorsInput";
 import GenerateButton from "@/components/editor/ui/GenerateButton";
 import ViewToggle, { type ViewMode } from "@/components/editor/ui/ViewToggle";
@@ -29,12 +29,12 @@ import {
   ValidationIssuesTooltip,
 } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
-import { cloudApi } from "@/lib/cloud/api";
-import { patchEditorChrome } from "@/lib/cloud/editorChromeStore";
-import { formatCloudError } from "@/lib/cloud/errors";
+import { cloudApi } from "@/lib/api/api";
+import { patchEditorChrome } from "@/lib/workspace/editorChromeStore";
+import { formatCloudError } from "@/lib/api/errors";
 import { getIdToken } from "@/lib/auth/client";
 import { generateEntryTitle } from "@/lib/genai";
-import { generateEntryLatex, latexPhaseRef } from "@/lib/latex/latex";
+import { generateEntryLatex, latexPhaseRef } from "@engineering-notebook/shared";
 import {
   buildResourceTypeIndex,
   extractResources,
@@ -161,7 +161,10 @@ export default function EntryPage() {
     };
   }, []);
 
-  const phasesRecord = (notebookSummary?.phases || {}) as Record<string, ProjectPhase>;
+  const phasesRecord = useMemo(
+    () => (notebookSummary?.phases || {}) as Record<string, ProjectPhase>,
+    [notebookSummary?.phases]
+  );
 
   const phases = useMemo(() => {
     return Object.entries(phasesRecord).sort(

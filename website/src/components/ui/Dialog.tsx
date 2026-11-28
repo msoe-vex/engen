@@ -22,7 +22,6 @@ export function Dialog({
   /** Sticky action bar below the scrollable body. */
   footer?: ReactNode;
   className?: string;
-  /** @deprecated prefer `size` */
   wide?: boolean;
   size?: "sm" | "md" | "xl";
 }) {

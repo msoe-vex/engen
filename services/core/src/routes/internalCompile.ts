@@ -13,7 +13,7 @@ import {
   type OrgMember,
 } from "@engineering-notebook/shared";
 import { recordCompileExport, recordCompilePreview } from "../compile/recordCompileExport.js";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 import { completeJob, failJob, updateJobProgress } from "../jobs/jobStore.js";
 import { publishNotebookEvent } from "../realtime/notebookEvents.js";
 import { assertInternalSecret } from "../http/internalAuth.js";
@@ -44,7 +44,7 @@ async function resolveAssetObjectRef(
   notebookId: string,
   assetId: string
 ): Promise<{ contentType: string; gcsPath: string }> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const notebookMeta = await store.get(assetPath(orgId, notebookId, assetId));
   if (notebookMeta) {
     return {
@@ -77,7 +77,7 @@ export async function registerInternalCompileRoutes(
   app: FastifyInstance,
   storage: StoragePort
 ) {
-  const store = () => getMetadataStore();
+  const store = () => getDocumentStore();
 
   /**
    * Metadata snapshot — no TipTap bodies or asset bytes (scales to many assets).

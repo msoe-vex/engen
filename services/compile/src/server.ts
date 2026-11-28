@@ -96,11 +96,50 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "POST" && url.pathname === "/pubsub") {
+    try {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const envelope = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+        message?: { data?: string };
+      };
+      const raw = envelope.message?.data
+        ? Buffer.from(envelope.message.data, "base64").toString("utf8")
+        : "";
+      if (!raw) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "missing pubsub message.data" }));
+        return;
+      }
+      const body = JSON.parse(raw) as JobBody;
+      const orgId = body.orgId?.trim();
+      const notebookId = body.notebookId?.trim();
+      const jobId = body.jobId?.trim() || `job-${Date.now()}`;
+      if (!orgId || !notebookId) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "orgId and notebookId required" }));
+        return;
+      }
+      await runCompileJobSafe({ orgId, notebookId, jobId });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true, jobId }));
+    } catch (err) {
+      console.error("[compile] pubsub push error", err);
+      res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "compile push failed" }));
+    }
+    return;
+  }
+
   res.writeHead(404, { "content-type": "application/json" });
   res.end(JSON.stringify({ error: "not found" }));
 });
 
 server.listen(port, "0.0.0.0", () => {
   console.log(`[compile] health on :${port}`);
-  startPubSubPull();
+  if (process.env.PUBSUB_EMULATOR_HOST) {
+    startPubSubPull();
+  }
 });

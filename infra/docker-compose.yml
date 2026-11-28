@@ -5,14 +5,11 @@ services:
     working_dir: /app
     volumes:
       - ./:/app
-      - ./emulator-data:/data
     command:
       - bash
       - -lc
       - |
-        mkdir -p /data/export
-        firebase emulators:start --project demo-engineering-notebook --only auth,firestore \
-          --import=/data/export --export-on-exit=/data/export
+        firebase emulators:start --project demo-engineering-notebook --only auth,firestore
     ports:
       - "9099:9099"
       - "8081:8081"
@@ -126,7 +123,6 @@ services:
       FIREBASE_PROJECT_ID: demo-engineering-notebook
       FIRESTORE_EMULATOR_HOST: firebase:8081
       FIREBASE_AUTH_EMULATOR_HOST: firebase:9099
-      AUTH_PROVIDER: better-auth
       BETTER_AUTH_SECRET: dev-better-auth-secret-key-min-32-chars-long
       AUTH_FALLBACK: "true"
       GCS_BUCKET: engineering-notebook
@@ -201,6 +197,8 @@ services:
       - "3000:3000"
     environment:
       NEXT_PUBLIC_CORE_API_URL: http://localhost:8080
+      CORE_API_INTERNAL_URL: http://core:8080
+      INTERNAL_SERVICE_SECRET: local-dev-secret
       NEXT_PUBLIC_COLLAB_WS_URL: ws://localhost:1234
       NEXT_PUBLIC_ASSETS_BASE_URL: http://localhost:8080
       NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-engineering-notebook

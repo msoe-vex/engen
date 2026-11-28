@@ -5,15 +5,15 @@ import { useRouter } from "next/navigation";
 import { RotateCcw, Trash2 } from "lucide-react";
 import type { ProjectPhase } from "@engineering-notebook/shared";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
-import { useNotebookWorkspace } from "@/components/cloud/NotebookWorkspaceContext";
-import { isEntryTrashed } from "@/components/cloud/notebook-types";
+import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
+import { isEntryTrashed } from "@/components/notebook/notebook-types";
 import { Button, EmptyState } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
 import {
   cloudApi,
   type NotebookMemberSummary,
   type RubricRecord,
-} from "@/lib/cloud/api";
+} from "@/lib/api/api";
 import { formatEntryListDate } from "@/lib/utils";
 
 export default function NotebookTrashPage() {

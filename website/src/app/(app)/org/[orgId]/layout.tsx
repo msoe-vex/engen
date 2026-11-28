@@ -15,8 +15,8 @@ import { Button, EmptyState, LoadingBlock, TabNav } from "@/components/ui";
 import {
   OrgWorkspaceProvider,
   useOrgWorkspace,
-} from "@/components/cloud/OrgWorkspaceContext";
-import { orgRoleLabel } from "@/lib/cloud/roles";
+} from "@/components/org/OrgWorkspaceContext";
+import { orgRoleLabel } from "@/lib/workspace/roles";
 
 function OrgChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -28,9 +28,6 @@ function OrgChrome({ children }: { children: ReactNode }) {
     initialLoaded,
     orgUnavailable,
     canManage,
-    canDeleteOrg,
-    refresh,
-    setError,
   } = useOrgWorkspace();
 
   const activeTab = pathname.includes("/settings") || pathname.includes("/public")

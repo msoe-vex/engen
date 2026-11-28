@@ -8,7 +8,7 @@ function getEncryptionKey(): Buffer {
 }
 
 /**
- * Encrypt sensitive third-party OAuth access/refresh tokens before storing in MetadataStore.
+ * Encrypt sensitive third-party OAuth access/refresh tokens before storing in DocumentStore.
  */
 export function encryptToken(plainText: string): string {
   const iv = crypto.randomBytes(12);
@@ -19,7 +19,7 @@ export function encryptToken(plainText: string): string {
 }
 
 /**
- * Decrypt token retrieved from MetadataStore.
+ * Decrypt token retrieved from DocumentStore.
  */
 export function decryptToken(cipherPayload: string): string {
   const [ivHex, tagHex, encryptedHex] = cipherPayload.split(":");

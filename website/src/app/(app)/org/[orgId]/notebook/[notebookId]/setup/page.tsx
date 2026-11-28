@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Trash2 } from "lucide-react";
-import { NotebookAccessFields } from "@/components/cloud/NotebookAccessFields";
-import { NotebookPhasesEditor } from "@/components/cloud/NotebookPhasesEditor";
-import { useNotebookWorkspace } from "@/components/cloud/NotebookWorkspaceContext";
-import { SettingsPageSkeleton } from "@/components/cloud/notebookPageSkeletons";
+import { NotebookAccessFields } from "@/components/notebook/NotebookAccessFields";
+import { NotebookPhasesEditor } from "@/components/notebook/NotebookPhasesEditor";
+import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
+import { SettingsPageSkeleton } from "@/components/shell/notebookPageSkeletons";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { showNotification } from "@/components/overlays/Notification";
 import { Button, FormSection, ImageField, TabNav, TextField } from "@/components/ui";
@@ -15,7 +15,7 @@ import {
   type MemberSummary,
   type NotebookAccess,
   type TeamSummary,
-} from "@/lib/cloud/api";
+} from "@/lib/api/api";
 import {
   NOTEBOOK_SCHEMA_VERSION,
   type ProjectPhase,

@@ -8,7 +8,7 @@ import {
   type CompileExport,
   type NotebookSummary,
 } from "@engineering-notebook/shared";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 import type { StoragePort } from "../storage/storagePort.js";
 
@@ -24,7 +24,7 @@ export async function deleteCompileExportFiles(
   storage: StoragePort
 ): Promise<void> {
   if (!exportId || exportId === "latest") return;
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   try {
     await storage.deleteObject(gcsKeys.exportPdf(orgId, notebookId, exportId));
   } catch {
@@ -38,7 +38,10 @@ export async function deleteCompileExportFiles(
 }
 
 export async function countCompileExports(orgId: string, notebookId: string): Promise<number> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
+  if (store.count) {
+    return store.count(compileExportsCollection(orgId, notebookId));
+  }
   const rows = await store.query(compileExportsCollection(orgId, notebookId));
   return rows.length;
 }
@@ -64,7 +67,7 @@ export async function recordCompilePreview(opts: {
   const latestKey = gcsKeys.exportPdf(orgId, notebookId, "latest");
   await storage.putObject(latestKey, pdf, "application/pdf");
 
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   await store.update(notebookPath(orgId, notebookId), {
     lastPreviewAt: ts,
     updatedAt: ts,
@@ -102,8 +105,7 @@ export async function saveCurrentPreviewAsVersion(opts: {
   }
 
   const latestKey = gcsKeys.exportPdf(orgId, notebookId, "latest");
-  const pdf = await storage.getObject(latestKey);
-  if (!pdf) {
+  if (!(await storage.exists(latestKey))) {
     throw Object.assign(
       new Error("No compiled preview found to save. Compile the notebook first."),
       { statusCode: 404, code: "no_preview_found" }
@@ -112,10 +114,11 @@ export async function saveCurrentPreviewAsVersion(opts: {
 
   const exportId = randomUUID();
   const ts = nowIso();
-  const byteSize = pdf.byteLength;
+  const nbSnap = await getDocumentStore().get(notebookPath(orgId, notebookId));
+  const byteSize = typeof nbSnap?.latestByteSize === "number" ? nbSnap.latestByteSize : 0;
   const versionKey = gcsKeys.exportPdf(orgId, notebookId, exportId);
 
-  await storage.putObject(versionKey, pdf, "application/pdf");
+  await storage.copyObject(latestKey, versionKey);
 
   const exportMeta: CompileExport = omitUndefined({
     id: exportId,
@@ -133,7 +136,7 @@ export async function saveCurrentPreviewAsVersion(opts: {
       }),
   }) as CompileExport;
 
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   await store.set(
     compileExportPath(orgId, notebookId, exportId),
     omitUndefined({ ...exportMeta }) as Record<string, unknown>
@@ -192,7 +195,7 @@ export async function recordCompileExport(opts: {
     byteSize,
   }) as CompileExport;
 
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   await store.set(
     compileExportPath(orgId, notebookId, exportId),
     omitUndefined({ ...exportMeta }) as Record<string, unknown>
@@ -226,7 +229,7 @@ export async function deleteCompileExport(opts: {
     throw Object.assign(new Error("cannot_delete_latest_alias"), { statusCode: 400 });
   }
 
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   const nbPath = notebookPath(orgId, notebookId);
   const nbSnap = await store.get(nbPath);
   if (!nbSnap) {
@@ -307,25 +310,22 @@ export async function resolveExportPdfKey(
   exportId: string,
   storage: StoragePort
 ): Promise<{ key: string; exportId: string } | null> {
-  const store = getMetadataStore();
+  const store = getDocumentStore();
   let id = exportId;
   if (id === "latest") {
     // Check dedicated working preview ("latest") first so new preview compiles are served
     const latestKey = gcsKeys.exportPdf(orgId, notebookId, "latest");
-    const latestObj = await storage.getObject(latestKey);
-    if (latestObj) return { key: latestKey, exportId: "latest" };
+    if (await storage.exists(latestKey)) return { key: latestKey, exportId: "latest" };
 
     const nb = await store.get(notebookPath(orgId, notebookId));
     const latestSavedId = nb?.latestExportId as string | undefined;
     if (latestSavedId) id = latestSavedId;
   }
   const key = gcsKeys.exportPdf(orgId, notebookId, id);
-  const exists = await storage.getObject(key);
-  if (exists) return { key, exportId: id };
+  if (await storage.exists(key)) return { key, exportId: id };
   if (id !== "latest") {
     const legacy = gcsKeys.exportPdf(orgId, notebookId, "latest");
-    const legacyObj = await storage.getObject(legacy);
-    if (legacyObj) return { key: legacy, exportId: "latest" };
+    if (await storage.exists(legacy)) return { key: legacy, exportId: "latest" };
   }
   return null;
 }

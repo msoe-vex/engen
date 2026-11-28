@@ -7,7 +7,7 @@ import {
   generatePhasesLatex,
   generateTeamLatex,
   latexPhaseRef,
-} from "./latex.js";
+} from "@engineering-notebook/shared";
 import {
   sortedForCompile,
   type EntryMetadata,

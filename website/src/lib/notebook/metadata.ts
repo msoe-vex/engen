@@ -1,7 +1,7 @@
 import { validateEntryMetadataFields } from "@engineering-notebook/shared";
 import { ASSETS_DIR, ASSETS_COMPRESSED_DIR, ASSETS_ORIGINAL_DIR, TYPE_LABELS, NOTEBOOK_VERSION } from "@/lib/constants";
 import { generateUUID } from "@/lib/utils";
-import { normalizeNotebookMetadata, mergeRecordById, parseAuthors, formatAuthors, entriesEqualForMerge } from "./notebookSchema";
+import { normalizeNotebookMetadata, mergeRecordById, parseAuthors, entriesEqualForMerge } from "./notebookSchema";
 
 export { NOTEBOOK_VERSION };
 export {
@@ -34,7 +34,6 @@ export { getLocalDateString } from "@/lib/utils";
 
 /** Local cache of Account → Preferences → default authors (synced via PATCH /users/me). */
 const DEFAULT_AUTHORS_KEY = "nb-pref-default-authors";
-/** @deprecated legacy keys — read once for migration, never write */
 const LEGACY_LAST_AUTHORS_KEY = "nb-last-authors";
 const LEGACY_LAST_AUTHOR_KEY = "nb-last-author";
 
@@ -83,9 +82,7 @@ export function writeDefaultAuthors(authors: string[]): void {
   localStorage.removeItem(LEGACY_LAST_AUTHOR_KEY);
 }
 
-/** @deprecated use readDefaultAuthors */
 export const readLastAuthors = readDefaultAuthors;
-/** @deprecated use writeDefaultAuthors */
 export const writeLastAuthors = writeDefaultAuthors;
 
 /**

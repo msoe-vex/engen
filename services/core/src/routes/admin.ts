@@ -1,13 +1,13 @@
 import type { FastifyInstance } from "fastify";
-import { userPath, type UserGrants, type UserProfile } from "@engineering-notebook/shared";
-import { getMetadataStore } from "../db/metadataStore.js";
+import { profilePath, userPath, type UserGrants, type UserProfile } from "@engineering-notebook/shared";
+import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 import { requireServiceAdmin } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
 import { getMetrics } from "../metrics/store.js";
 
 export async function registerAdminRoutes(app: FastifyInstance) {
-  app.get("/api/admin/metrics", async (request) => {
+  app.get("/admin/metrics", async (request) => {
     requireServiceAdmin(getUser(request));
     const snapshot = getMetrics();
     const avgLatencyMs =
@@ -18,28 +18,74 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get("/api/admin/user", async (request) => {
+  app.get("/admin/users", async (request) => {
     requireServiceAdmin(getUser(request));
-    const rows = await getMetadataStore().query("user", { limit: 200 });
-    return rows.map((d) => {
-      const { id, name, ...rest } = d;
-      return {
-        uid: id,
-        displayName: (d.displayName as string | undefined) || (name as string | undefined),
-        ...rest,
-      };
-    });
+    const q = request.query as { limit?: string; cursor?: string };
+    const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
+    const [profileRows, authUserRows] = await Promise.all([
+      getDocumentStore().query("profile", {
+        orderBy: { field: "createdAt", direction: "desc" },
+        limit,
+        ...(q.cursor ? { startAfter: q.cursor } : {}),
+      }),
+      getDocumentStore().query("user", {
+        orderBy: { field: "createdAt", direction: "desc" },
+        limit,
+        ...(q.cursor ? { startAfter: q.cursor } : {}),
+      }),
+    ]);
+    const authByUid = new Map(authUserRows.map((u) => [String(u.id), u]));
+    const seen = new Set<string>();
+    const combined: Array<Record<string, unknown>> = [];
+
+    for (const p of profileRows) {
+      const uid = String(p.id);
+      seen.add(uid);
+      const authUser = authByUid.get(uid);
+      combined.push({
+        uid,
+        email: (p.email as string | undefined) ?? (authUser?.email as string | undefined),
+        displayName:
+          (p.displayName as string | undefined) ??
+          (authUser?.name as string | undefined),
+        ...p,
+      });
+    }
+
+    for (const u of authUserRows) {
+      const uid = String(u.id);
+      if (seen.has(uid)) continue;
+      combined.push({
+        uid,
+        email: u.email,
+        displayName: u.name,
+        emailVerified: u.emailVerified,
+        createdAt: u.createdAt,
+        updatedAt: u.updatedAt,
+      });
+    }
+
+    return combined;
   });
 
-  app.get("/api/admin/user/:uid", async (request, reply) => {
+  app.get("/admin/users/:uid", async (request, reply) => {
     requireServiceAdmin(getUser(request));
     const { uid } = request.params as { uid: string };
-    const data = await getMetadataStore().get(userPath(uid));
-    if (!data) return reply.code(404).send({ error: "not found" });
-    return { uid, ...data };
+    const [profile, authUser] = await Promise.all([
+      getDocumentStore().get(profilePath(uid)),
+      getDocumentStore().get(userPath(uid)),
+    ]);
+    if (!profile && !authUser) return reply.code(404).send({ error: "not found" });
+    return {
+      uid,
+      email: (profile?.email as string | undefined) ?? (authUser?.email as string | undefined),
+      displayName:
+        (profile?.displayName as string | undefined) ?? (authUser?.name as string | undefined),
+      ...(profile ?? {}),
+    };
   });
 
-  app.patch("/api/admin/user/:uid", async (request, reply) => {
+  app.patch("/admin/users/:uid", async (request, reply) => {
     const caller = getUser(request);
     requireServiceAdmin(caller);
     const { uid } = request.params as { uid: string };
@@ -54,7 +100,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: "Cannot demote yourself from service admin" });
     }
 
-    const existing = ((await getMetadataStore().get(userPath(uid))) ?? {}) as Partial<UserProfile>;
+    const existing = ((await getDocumentStore().get(profilePath(uid))) ?? {}) as Partial<UserProfile>;
     const updated: Record<string, unknown> = {
       ...existing,
       uid,
@@ -72,13 +118,13 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       updated.grants = body.grants;
     }
 
-    await getMetadataStore().set(userPath(uid), updated, {
-      merge: false,
+    await getDocumentStore().set(profilePath(uid), updated, {
+      merge: true,
     });
     return updated;
   });
 
-  app.delete("/api/admin/user/:uid", async (request, reply) => {
+  app.delete("/admin/users/:uid", async (request, reply) => {
     const caller = getUser(request);
     requireServiceAdmin(caller);
     const { uid } = request.params as { uid: string };
@@ -94,19 +140,28 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return reply.code(403).send({ error: "User deletion is only available in development mode" });
     }
 
-    await getMetadataStore().delete(userPath(uid));
+    await Promise.all([
+      getDocumentStore().delete(profilePath(uid)),
+      getDocumentStore().delete(userPath(uid)),
+    ]);
     return { status: "deleted", uid };
   });
 
-  app.get("/api/admin/org", async (request) => {
+  app.get("/admin/orgs", async (request) => {
     requireServiceAdmin(getUser(request));
-    const orgRows = await getMetadataStore().query("org", { limit: 100 });
+    const q = request.query as { limit?: string; cursor?: string };
+    const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
+    const orgRows = await getDocumentStore().query("org", {
+      orderBy: { field: "createdAt", direction: "desc" },
+      limit,
+      ...(q.cursor ? { startAfter: q.cursor } : {}),
+    });
     return Promise.all(
       orgRows.map(async (row) => {
         const orgId = String(row.id);
         const [membersCount, notebooksCount] = await Promise.all([
-          getMetadataStore().count?.(`org/${orgId}/member`) ?? 0,
-          getMetadataStore().count?.(`org/${orgId}/notebook`) ?? 0,
+          getDocumentStore().count?.(`org/${orgId}/member`) ?? 0,
+          getDocumentStore().count?.(`org/${orgId}/notebook`) ?? 0,
         ]).catch(() => [0, 0]);
         return {
           ...row,

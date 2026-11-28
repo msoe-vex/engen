@@ -11,7 +11,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import type { Doc as YDoc } from "yjs";
-import { workspaceState } from "@/lib/cloud/workspaceState";
+import { workspaceState } from "@/lib/workspace/workspaceState";
 import { useCloudWorkspace } from "@/hooks/useCloudWorkspace";
 import { events, EventNames } from "@/lib/events";
 import { TableRow } from "@tiptap/extension-table-row";

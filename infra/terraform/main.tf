@@ -76,6 +76,23 @@ resource "google_artifact_registry_repository" "repo" {
   repository_id = "engineering-notebook"
   format        = "DOCKER"
   depends_on    = [google_project_service.apis]
+
+  cleanup_policies {
+    id     = "delete-untagged"
+    action = "DELETE"
+    condition {
+      tag_state  = "UNTAGGED"
+      older_than = "604800s" # 7 days
+    }
+  }
+
+  cleanup_policies {
+    id     = "keep-recent-tagged"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 5
+    }
+  }
 }
 
 resource "google_storage_bucket" "notebook_assets" {
@@ -83,6 +100,22 @@ resource "google_storage_bucket" "notebook_assets" {
   location                    = var.region
   uniform_bucket_level_access = true
   depends_on                  = [google_project_service.apis]
+
+  lifecycle_rule {
+    condition {
+      age = 1
+    }
+    action {
+      type = "AbortIncompleteMultipartUpload"
+    }
+  }
+
+  cors {
+    origin          = var.app_domain != "" ? ["https://${var.app_domain}", "http://localhost:3000"] : ["http://localhost:3000"]
+    method          = ["GET", "PUT", "HEAD", "OPTIONS"]
+    response_header = ["Content-Type", "Content-Length", "ETag"]
+    max_age_seconds = 3600
+  }
 }
 
 resource "google_secret_manager_secret" "secrets" {
@@ -118,15 +151,27 @@ resource "google_pubsub_topic" "judge_jobs" {
 }
 
 resource "google_pubsub_subscription" "compile_jobs" {
-  name  = "notebook-jobs-compile-worker"
-  topic = google_pubsub_topic.compile_jobs.name
+  name                 = "notebook-jobs-compile-worker"
+  topic                = google_pubsub_topic.compile_jobs.name
   ack_deadline_seconds = 600
+  push_config {
+    push_endpoint = "${google_cloud_run_v2_service.compile.uri}/pubsub"
+    oidc_token {
+      service_account_email = "${data.google_project.project.number}-compute@developer.gserviceaccount.com"
+    }
+  }
 }
 
 resource "google_pubsub_subscription" "judge_jobs" {
-  name  = "notebook-jobs-judge-worker"
-  topic = google_pubsub_topic.judge_jobs.name
+  name                 = "notebook-jobs-judge-worker"
+  topic                = google_pubsub_topic.judge_jobs.name
   ack_deadline_seconds = 600
+  push_config {
+    push_endpoint = "${google_cloud_run_v2_service.judge.uri}/pubsub"
+    oidc_token {
+      service_account_email = "${data.google_project.project.number}-compute@developer.gserviceaccount.com"
+    }
+  }
 }
 
 resource "google_pubsub_subscription_iam_member" "compile_subscriber" {
@@ -178,10 +223,6 @@ resource "google_cloud_run_v2_service" "core" {
         value = var.project_id
       }
       env {
-        name  = "AUTH_PROVIDER"
-        value = "better-auth"
-      }
-      env {
         name = "BETTER_AUTH_SECRET"
         value_source {
           secret_key_ref {
@@ -192,7 +233,7 @@ resource "google_cloud_run_v2_service" "core" {
       }
       env {
         name  = "CORS_ORIGIN"
-        value = var.app_url != "" ? "${var.app_url},http://localhost:3000" : "http://localhost:3000"
+        value = var.app_domain != "" ? "https://${var.app_domain},http://localhost:3000" : "http://localhost:3000"
       }
       env {
         name = "INTERNAL_SERVICE_SECRET"
@@ -234,7 +275,7 @@ resource "google_cloud_run_v2_service" "collab" {
       }
       env {
         name  = "CORS_ORIGIN"
-        value = var.app_url != "" ? "${var.app_url},http://localhost:3000" : "http://localhost:3000"
+        value = var.app_domain != "" ? "https://${var.app_domain},http://localhost:3000" : "http://localhost:3000"
       }
       env {
         name = "INTERNAL_SERVICE_SECRET"
@@ -358,7 +399,7 @@ resource "google_cloud_run_v2_service" "website" {
       ports { container_port = 3000 }
       env {
         name  = "NEXT_PUBLIC_APP_URL"
-        value = var.app_url
+        value = var.app_domain != "" ? "https://${var.app_domain}" : ""
       }
       env {
         name  = "FIREBASE_PROJECT_ID"
@@ -370,7 +411,7 @@ resource "google_cloud_run_v2_service" "website" {
       }
       env {
         name  = "BETTER_AUTH_URL"
-        value = var.app_url
+        value = var.app_domain != "" ? "https://${var.app_domain}" : ""
       }
       env {
         name  = "NEXT_PUBLIC_CORE_API_URL"
@@ -494,9 +535,9 @@ resource "google_cloud_run_v2_service_iam_member" "collab_public" {
 }
 
 resource "google_cloud_run_domain_mapping" "website_domain" {
-  count    = var.app_url != "" && !endswith(var.app_url, ".run.app") ? 1 : 0
+  count    = var.app_domain != "" && !endswith(var.app_domain, ".run.app") ? 1 : 0
   location = var.region
-  name     = replace(replace(var.app_url, "https://", ""), "http://", "")
+  name     = var.app_domain
 
   metadata {
     namespace = var.project_id
@@ -504,6 +545,34 @@ resource "google_cloud_run_domain_mapping" "website_domain" {
 
   spec {
     route_name = google_cloud_run_v2_service.website.name
+  }
+}
+
+resource "google_cloud_run_domain_mapping" "core_domain" {
+  count    = var.core_domain != "" ? 1 : 0
+  location = var.region
+  name     = var.core_domain
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.core.name
+  }
+}
+
+resource "google_cloud_run_domain_mapping" "collab_domain" {
+  count    = var.collab_domain != "" ? 1 : 0
+  location = var.region
+  name     = var.collab_domain
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.collab.name
   }
 }
 

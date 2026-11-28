@@ -24,7 +24,7 @@ import { fetchGenAIModels } from "@/lib/genai/client";
 import {
   hydratePreferencesFromServer,
   schedulePreferencesSync,
-} from "@/lib/cloud/userPreferences";
+} from "@/lib/workspace/userPreferences";
 import { useCloudWorkspace } from "@/hooks/useCloudWorkspace";
 import AuthorsInput from "@/components/editor/ui/AuthorsInput";
 

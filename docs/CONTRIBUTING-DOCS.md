@@ -1,16 +1,24 @@
 # Contributing to docs
 
+## Agent & PR Workflow
+
+For any non-trivial feature or architecture change:
+1. **Plan first:** Outline a short plan of action (files to touch, API/schema impact, and which docs need updates).
+2. **Implement & verify:** Build and run tests for affected workspaces.
+3. **Update docs:** Update the matching docs below before finishing so docs stay 1:1 with shipped code.
+
 ## Where to write
 
 | Change type | Update |
 | --- | --- |
-| User-visible behavior | Matching `01-requirements/features/FR-*.md` (acceptance criteria) |
-| Security / privacy / reliability bar | Matching `01-requirements/quality/NFR-*.md` |
-| Irreversible technical choice | New ADR under `02-architecture/decisions/` |
-| Service topology / how systems talk | `02-architecture/diagrams.md` (+ short pointer in `overview.md`) |
-| HTTP / WSS / Firestore shape | `03-reference/api-contracts.md` or `schema.md` |
-| How to run / deploy | `04-guides/` |
-| Incidents | `05-ops/runbooks/` |
+| User-visible behavior | Matching `specs/features/FR-*.md` (acceptance criteria) |
+| Security / privacy / reliability bar | Matching `specs/quality/NFR-*.md` |
+| Irreversible technical choice | New ADR under `architecture/decisions/` |
+| Service topology / how systems talk | `architecture/diagrams.md` (+ short pointer in `overview.md`) |
+| HTTP / WSS / Firestore / env contracts | `reference/api-contracts.md`, `reference/schema.md`, or `reference/env-vars.md` |
+| How to run / deploy | `guides/` |
+| Incidents & runbooks | `ops/runbooks/` |
+| Legal (Privacy / TOS) | `website/src/content/legal/` (linked from `legal/`) |
 
 ## IDs
 
@@ -20,12 +28,6 @@
 ## PR checklist
 
 - [ ] FR acceptance criteria still accurate (or updated)
-- [ ] API/schema updated if contracts changed
+- [ ] API/schema/env-vars updated if contracts changed
 - [ ] ADR added if a new non-goal or platform choice landed
-- [ ] No second copy of the same fact in product + architecture
-
-## Templates
-
-- [01-requirements/\_templates/FR.md](./01-requirements/_templates/FR.md)
-- [01-requirements/\_templates/NFR.md](./01-requirements/_templates/NFR.md)
-- ADR style: copy an existing file under `02-architecture/decisions/`
+- [ ] No second copy of the same fact across `specs/` and `architecture/`

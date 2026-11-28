@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { GITHUB_ISSUES_URL } from "@/lib/constants";
 import { Button } from "@/components/ui";
-import { requestOnboardingReplay } from "@/lib/cloud/onboarding";
+import { requestOnboardingReplay } from "@/lib/workspace/onboarding";
 
 interface HelpPageProps {
   path: string;

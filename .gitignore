@@ -12,3 +12,5 @@ infra/emulator-data/
 # Local metadata and cache
 .data/
 website/.data/
+# Build outputs
+**/dist/

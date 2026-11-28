@@ -7,7 +7,7 @@ import { Building2, BookOpen, Mail, Plus, ArrowRight, Edit2, Share2, Trash2, Use
 import Logo from "@/components/icons/Logo";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
-import { ShareNotebookDialog } from "@/components/cloud/ShareNotebookDialog";
+import { ShareNotebookDialog } from "@/components/notebook/ShareNotebookDialog";
 import {
   Alert,
   Button,
@@ -18,8 +18,8 @@ import {
   Skeleton,
   type MenuItem,
 } from "@/components/ui";
-import { cloudApi, type CloudNotebookSummary, type OrgSummary } from "@/lib/cloud/api";
-import { isOrgAdminRole, orgRoleLabel } from "@/lib/cloud/roles";
+import { cloudApi, type CloudNotebookSummary, type OrgSummary } from "@/lib/api/api";
+import { isOrgAdminRole, orgRoleLabel } from "@/lib/workspace/roles";
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 import { GITHUB_ISSUES_URL } from "@/lib/constants";
@@ -34,7 +34,7 @@ function HomeInner() {
   const [recent, setRecent] = useState<RecentNotebook[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [authed, setAuthed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [, setBusy] = useState(false);
   const [listReady, setListReady] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -326,7 +326,7 @@ function HomeInner() {
             .acceptInvite(id)
             .then((res) => {
               refresh();
-              if (res.orgId) window.location.href = `/org/${res.orgId}`;
+              if (res.orgId) router.push(`/org/${res.orgId}`);
             })
             .catch((err) => setError((err as Error).message))
             .finally(() => setBusy(false));

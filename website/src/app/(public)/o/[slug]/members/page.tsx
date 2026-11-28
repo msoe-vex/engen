@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PublicOrgChrome, type PublicNavSections } from "@/components/public/PublicOrgChrome";
-import { cloudApi } from "@/lib/cloud/api";
+import { cloudApi } from "@/lib/api/api";
 import { LoadingBlock } from "@/components/ui";
 import { Alert } from "@/components/ui/Alert";
 

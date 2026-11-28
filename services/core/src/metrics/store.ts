@@ -1,4 +1,4 @@
-import { getMetadataStore } from "../db/metadataStore.js";
+import { getDocumentStore } from "../db/documentStore.js";
 
 export type MetricsSnapshot = {
   totalRequests: number;
@@ -44,12 +44,12 @@ export function getMetrics(): MetricsSnapshot {
   return { ...metrics };
 }
 
-/** Load counters from MetadataStore once at boot (best-effort). */
+/** Load counters from DocumentStore once at boot (best-effort). */
 export async function loadPersistedMetrics(): Promise<void> {
   if (loaded) return;
   loaded = true;
   try {
-    const doc = await getMetadataStore().get(METRICS_PATH);
+    const doc = await getDocumentStore().get(METRICS_PATH);
     if (!doc) return;
     metrics.totalRequests = Number(doc.totalRequests) || 0;
     metrics.status2xx = Number(doc.status2xx) || 0;
@@ -75,7 +75,7 @@ export async function persistMetrics(): Promise<void> {
     persistedAt: ts,
   };
   try {
-    await getMetadataStore().set(METRICS_PATH, payload, { merge: true });
+    await getDocumentStore().set(METRICS_PATH, payload, { merge: true });
     metrics.persistedAt = ts;
     dirty = false;
   } catch (err) {

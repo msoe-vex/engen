@@ -113,6 +113,13 @@ export async function createStorage(): Promise<StoragePort> {
       const [buf] = await file.download();
       return buf;
     },
+    async exists(key) {
+      const [exists] = await bucket.file(key).exists();
+      return exists;
+    },
+    async copyObject(srcKey, dstKey) {
+      await bucket.file(srcKey).copy(bucket.file(dstKey));
+    },
     async deleteObject(key) {
       const file = bucket.file(key);
       try {
@@ -123,7 +130,7 @@ export async function createStorage(): Promise<StoragePort> {
         if (exists) throw err;
       }
     },
-    async getSignedUrl(key, action, expiresMs = 3600_000) {
+    async getSignedUrl(key, action, expiresMs = 3600_000, contentType) {
       if (apiEndpoint) {
         // Prefer host-reachable base (localhost) over Docker DNS (gcs:4443).
         if (publicBase) {
@@ -135,6 +142,7 @@ export async function createStorage(): Promise<StoragePort> {
         version: "v4",
         action: action === "write" ? "write" : "read",
         expires: Date.now() + expiresMs,
+        ...(action === "write" && contentType ? { contentType } : {}),
       });
       return url;
     },

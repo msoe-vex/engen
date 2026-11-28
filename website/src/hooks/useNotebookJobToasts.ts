@@ -3,11 +3,11 @@
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { showNotification } from "@/components/overlays/Notification";
-import { cloudApi } from "@/lib/cloud/api";
+import { cloudApi } from "@/lib/api/api";
 import {
   subscribeNotebookEvents,
   type NotebookRealtimeEvent,
-} from "@/lib/cloud/notebookEvents";
+} from "@/lib/api/notebookEvents";
 
 type PendingJobToast = {
   jobId: string;

@@ -3,9 +3,9 @@
 import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import CalendarView from "@/components/pages/CalendarView";
-import { CalendarPageSkeleton } from "@/components/cloud/notebookPageSkeletons";
-import { useNotebookWorkspace } from "@/components/cloud/NotebookWorkspaceContext";
-import { workspaceState } from "@/lib/cloud/workspaceState";
+import { CalendarPageSkeleton } from "@/components/shell/notebookPageSkeletons";
+import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
+import { workspaceState } from "@/lib/workspace/workspaceState";
 import { getLocalDateString } from "@/lib/utils";
 
 function SchedulePageInner() {

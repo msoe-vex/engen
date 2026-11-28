@@ -14,7 +14,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { extractResources, NotebookMetadata, EntryMetadata } from "@/lib/notebook/metadata";
-import { workspaceState } from "@/lib/cloud/workspaceState";
+import { workspaceState } from "@/lib/workspace/workspaceState";
 import type { TiptapEditor } from "@/lib/types";
 
 interface ResourceOption {

@@ -63,7 +63,6 @@ export type OrgPublicPage = {
    * Legacy field name `mission` kept for stored docs; prefer writing `about`.
    */
   about?: string;
-  /** @deprecated Prefer `about` — still read for older documents. */
   mission?: string;
   /** Org logo for public header (org-scoped asset id). */
   logoAssetId?: string;
@@ -236,10 +235,6 @@ export function defaultNotebookAccess(): NotebookAccess {
   return { mode: "org", teamIds: [], userIds: [] };
 }
 
-/**
- * @deprecated Prefer `NotebookSummary.contributorUids` (org member uids only).
- * Legacy roster docs may still exist until purged.
- */
 export type NotebookMember = {
   id: string;
   name: string;
@@ -307,7 +302,7 @@ export type EntryMetadata = {
   commentCount?: number;
 };
 
-/** Entry comment thread body (MetadataStore). Anchor lives in TipTap as `commentAnchor` mark. */
+/** Entry comment thread body (DocumentStore). Anchor lives in TipTap as `commentAnchor` mark. */
 export type EntryComment = {
   id: string;
   entryId: string;

@@ -1,0 +1,588 @@
+import type { FastifyInstance } from "fastify";
+import { randomUUID } from "node:crypto";
+import {
+  NOTEBOOK_SCHEMA_VERSION,
+  defaultNotebookAccess,
+  memberPath,
+  membersCollection,
+  orgMembershipPath,
+  orgMembershipsCollection,
+  notebooksCollection,
+  notebookPath,
+  notebookMemberPath,
+  notebookMembersCollection,
+  orgPath,
+  orgSlugPath,
+  publicNotebookKeyPath,
+  publicNotebookKeysCollection,
+  userPath,
+  invitePath,
+  donorsCollection,
+  projectsCollection,
+  eventsCollection,
+  socialLinksCollection,
+  entriesCollection,
+  entryPath,
+  entryCommentPath,
+  entryCommentsCollection,
+  assetsCollection,
+  assetPath,
+  orgAssetsCollection,
+  orgAssetPath,
+  judgmentsCollection,
+  rubricsCollection,
+  jobsCollection,
+  notebookShareLinksCollection,
+  teamPath,
+  teamsCollection,
+  teamMemberPath,
+  teamMembersCollection,
+  gcsKeys,
+  mergeMetadataValidationErrors,
+  validateEntryMetadataFields,
+  type Organization,
+  type OrgMember,
+  type OrgRole,
+  type NotebookSummary,
+  type NotebookAccess,
+  type NotebookMember,
+  type Team,
+  type TeamMembership,
+  type EntryMetadata,
+  type EntryComment,
+  type AssetMetadata,
+  type Invite,
+  type InviteStatus,
+  type NotebookFolder,
+  compileExportPath,
+  compileExportsCollection,
+} from "@engineering-notebook/shared";
+import { getDocumentStore, type DocumentBatchOp } from "../db/documentStore.js";
+import {
+  deleteCompileExport,
+  recordCompileExport,
+  recordCompilePreview,
+  saveCurrentPreviewAsVersion,
+  resolveExportPdfKey,
+} from "../compile/recordCompileExport.js";
+import {
+  createShareLink,
+  listShareLinks,
+  revokeShareLink,
+  updateShareLink,
+} from "../compile/shareLinks.js";
+import { omitUndefined } from "../db/sanitize.js";
+import {
+  requireOrgMember,
+  requireOrgReader,
+  requireNotebookAccess,
+  canAccessNotebook,
+  isServiceAdmin,
+  assertNotebookNotArchived,
+} from "../rbac.js";
+
+import { getUser } from "../http/authPlugin.js";
+import type { StoragePort } from "../storage/storagePort.js";
+import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
+import { createJobDispatch } from "../jobs/createJobDispatch.js";
+import { enqueueNotebookJob } from "../jobs/enqueueJob.js";
+import { getJob } from "../jobs/jobStore.js";
+import {
+  limitInviteSend,
+  rateLimitReply,
+} from "../http/rateLimit.js";
+import {
+  entryCreateSchema,
+  entryPatchSchema,
+  inviteCreateSchema,
+  parseBody,
+} from "../http/validate.js";
+import type { NotificationPort } from "../notifications/notificationPort.js";
+
+import {
+  store, nowIso, withoutId, deleteCollectionDocs, safeDeletePath, safeDeleteObject,
+  purgeNotebookStorage, syncAssetUsedBy, assertNotebookAccess, assertNotebookWritable,
+  jobDispatch,
+} from "./orgHelpers.js";
+
+export async function registerExportsRoutes(app: FastifyInstance, storage: StoragePort, notifications: NotificationPort) {
+  app.get("/org/:orgId/notebook/:notebookId/exports", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
+    await assertNotebookAccess(user, orgId, notebookId);
+    const rows = await store().query(compileExportsCollection(orgId, notebookId));
+    const exports = rows
+      .map((d) => {
+        const { id, ...rest } = d;
+        return { id: String(id), ...(rest as Record<string, unknown>) } as {
+          id: string;
+          createdAt?: string;
+          createdBy?: string;
+          byteSize?: number;
+          label?: string;
+        };
+      })
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    const nb = await store().get(notebookPath(orgId, notebookId));
+    return {
+      exports,
+      latestExportId: nb?.latestExportId ?? null,
+      publicExportId: nb?.publicExportId ?? null,
+      publicAccess: nb?.publicAccess ?? "off",
+      publicKey: nb?.publicKey ?? null,
+    };
+  });
+
+  app.put("/org/:orgId/notebook/:notebookId/exports/:exportId/content", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, exportId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      exportId: string;
+    };
+    await assertNotebookAccess(user, orgId, notebookId);
+    const body = request.body as NodeJS.ReadableStream | Uint8Array | Buffer | undefined;
+    let pdf: Buffer;
+    if (body && typeof (body as NodeJS.ReadableStream).pipe === "function") {
+      const chunks: Buffer[] = [];
+      for await (const chunk of body as AsyncIterable<Buffer | Uint8Array | string>) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      pdf = Buffer.concat(chunks);
+    } else if (body instanceof Uint8Array || Buffer.isBuffer(body)) {
+      pdf = Buffer.from(body);
+    } else {
+      return reply.code(400).send({ error: "expected binary body stream" });
+    }
+    let recorded: Awaited<ReturnType<typeof recordCompilePreview>>;
+    try {
+      recorded = await recordCompilePreview({
+        orgId,
+        notebookId,
+        storage,
+        pdf,
+        createdBy: user.uid,
+      });
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode || 500;
+      const message = err instanceof Error ? err.message : String(err);
+      return reply.code(status).send({
+        error: message,
+        code: (err as { code?: string }).code,
+      });
+    }
+    publishNotebookEvent(orgId, notebookId, {
+      type: "notebook.updated",
+      notebook: {
+        id: notebookId,
+        updatedAt: recorded.createdAt,
+      },
+      at: recorded.createdAt,
+    });
+    return {
+      ok: true,
+      exportId: recorded.exportId,
+      gcsPath: gcsKeys.exportPdf(orgId, notebookId, recorded.exportId),
+      createdAt: recorded.createdAt,
+      byteSize: recorded.byteSize,
+    };
+  });
+
+  app.post("/org/:orgId/notebook/:notebookId/exports/save", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as {
+      orgId: string;
+      notebookId: string;
+    };
+    await assertNotebookWritable(user, orgId, notebookId);
+    const body = (request.body as { label?: string | null } | undefined) ?? {};
+    try {
+      const saved = await saveCurrentPreviewAsVersion({
+        orgId,
+        notebookId,
+        storage,
+        createdBy: user.uid,
+        label: body.label,
+      });
+      publishNotebookEvent(orgId, notebookId, {
+        type: "notebook.updated",
+        notebook: {
+          id: notebookId,
+          latestExportId: saved.exportId,
+          updatedAt: saved.createdAt,
+        },
+        at: saved.createdAt,
+      });
+      return {
+        ok: true,
+        export: saved.exportMeta,
+      };
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode || 500;
+      const message = err instanceof Error ? err.message : String(err);
+      return reply.code(status).send({
+        error: message,
+        code: (err as { code?: string }).code,
+      });
+    }
+  });
+
+  app.get("/org/:orgId/notebook/:notebookId/exports/:exportId/pdf", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, exportId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      exportId: string;
+    };
+    await assertNotebookAccess(user, orgId, notebookId);
+    const resolved = await resolveExportPdfKey(orgId, notebookId, exportId, storage);
+    if (!resolved) return reply.code(404).send({ error: "export not found" });
+
+    const bytes = await storage.getObject(resolved.key);
+    if (!bytes) return reply.code(404).send({ error: "export bytes not found" });
+
+    const nbSnap = await store().get(notebookPath(orgId, notebookId));
+    const nb = nbSnap as NotebookSummary | null;
+    const filename = `${(nb?.title || nb?.name || "notebook").replace(/[^\w.-]+/g, "_")}.pdf`;
+
+    return reply
+      .header("Content-Type", "application/pdf")
+      .header("Content-Disposition", `inline; filename="${filename}"`)
+      .header("Cache-Control", "private, no-cache")
+      .header("Content-Length", String(bytes.byteLength))
+      .send(bytes);
+  });
+
+  app.get("/org/:orgId/notebook/:notebookId/exports/:exportId/url", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, exportId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      exportId: string;
+    };
+    await assertNotebookAccess(user, orgId, notebookId);
+    const resolved = await resolveExportPdfKey(orgId, notebookId, exportId, storage);
+    if (!resolved) return reply.code(404).send({ error: "export not found" });
+    const url = await storage.getSignedUrl(resolved.key, "read");
+    return { url, exportId: resolved.exportId, gcsPath: resolved.key };
+  });
+
+  app.delete("/org/:orgId/notebook/:notebookId/exports/:exportId", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, exportId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      exportId: string;
+    };
+    await assertNotebookWritable(user, orgId, notebookId);
+    try {
+      const result = await deleteCompileExport({ orgId, notebookId, exportId, storage });
+      publishNotebookEvent(orgId, notebookId, {
+        type: "notebook.updated",
+        notebook: {
+          id: notebookId,
+          latestExportId: result.latestExportId,
+          publicExportId: result.publicExportId,
+          publicAccess: result.publicAccess,
+          updatedAt: new Date().toISOString(),
+        },
+        at: new Date().toISOString(),
+      });
+      return result;
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode || 500;
+      return reply.code(status).send({ error: (err as Error).message });
+    }
+  });
+
+  /**
+   * Generic notebook job enqueue. Compile shortcut below uses type "compile".
+   * Progress/done/failed arrive on notebook SSE as job.*.
+   */
+  app.post("/org/:orgId/notebook/:notebookId/jobs", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
+    await assertNotebookWritable(user, orgId, notebookId);
+
+    const body = (request.body || {}) as {
+      type?: string;
+      resourceKey?: string;
+      payload?: Record<string, unknown>;
+    };
+    const type = body.type?.trim();
+    if (!type) return reply.code(400).send({ error: "type required" });
+
+    const resourceKey =
+      body.resourceKey?.trim() ||
+      (type === "compile" ? "notebook" : type);
+
+    const result = await enqueueNotebookJob({
+      orgId,
+      notebookId,
+      type,
+      resourceKey,
+      payload: body.payload || {},
+      createdBy: user.uid,
+      dispatch: jobDispatch,
+    });
+
+    if (result.ok) {
+      return reply.code(202).send({ ok: true, jobId: result.job.jobId, job: result.job });
+    }
+    if (result.status === 409) {
+      return reply.code(409).send({
+        error: "job_in_flight",
+        jobId: result.job.jobId,
+        job: result.job,
+      });
+    }
+    if (result.status === 503) {
+      return reply.code(503).send({
+        error: result.code,
+        message: result.error,
+      });
+    }
+    return reply.code(502).send({
+      error: result.code,
+      jobId: result.jobId,
+      message: result.error,
+      detail: result.detail,
+    });
+  });
+
+  app.get("/org/:orgId/notebook/:notebookId/jobs/:jobId", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, jobId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      jobId: string;
+    };
+    await assertNotebookAccess(user, orgId, notebookId);
+    const job = await getJob(orgId, notebookId, jobId);
+    if (!job) return reply.code(404).send({ error: "job not found" });
+    return { job };
+  });
+
+  /**
+   * Shortcut: enqueue type=compile (XeLaTeX worker).
+   * Returns 202 + jobId; 409 if compile already in flight; 503 if no worker.
+   */
+  app.post("/org/:orgId/notebook/:notebookId/compile", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
+    await assertNotebookWritable(user, orgId, notebookId);
+
+    const result = await enqueueNotebookJob({
+      orgId,
+      notebookId,
+      type: "compile",
+      resourceKey: "notebook",
+      payload: {},
+      createdBy: user.uid,
+      dispatch: jobDispatch,
+    });
+
+    if (result.ok) {
+      return reply.code(202).send({ ok: true, jobId: result.job.jobId });
+    }
+    if (result.status === 409) {
+      return reply.code(409).send({
+        error: "job_in_flight",
+        jobId: result.job.jobId,
+      });
+    }
+    if (result.status === 503) {
+      return reply.code(503).send({
+        error: "compile_service_unavailable",
+        message: result.error,
+      });
+    }
+    return reply.code(502).send({
+      error: "compile_worker_error",
+      jobId: result.jobId,
+      message: result.error,
+      detail: result.detail,
+    });
+  });
+
+  // ── Compile export labels ───────────────────────────────────────────────
+
+  app.patch("/org/:orgId/notebook/:notebookId/exports/:exportId", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, exportId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      exportId: string;
+    };
+    await assertNotebookWritable(user, orgId, notebookId);
+    if (!exportId || exportId === "latest") {
+      return reply.code(400).send({ error: "cannot rename latest alias" });
+    }
+    const body = request.body as { label?: string | null };
+    const refPath = compileExportPath(orgId, notebookId, exportId);
+    const snap = await store().get(refPath);
+    if (!snap) return reply.code(404).send({ error: "export not found" });
+    const label =
+      body.label === null || body.label === undefined
+        ? null
+        : String(body.label).trim().slice(0, 80) || null;
+    await store().update(refPath, omitUndefined({ label, updatedAt: nowIso() }));
+    const { id: _id, ...rest } = { ...withoutId(snap), id: exportId, label: label || undefined };
+    void _id;
+    return { id: exportId, ...rest, label: label || undefined };
+  });
+
+  // ── Explicit PDF share links ────────────────────────────────────────────
+
+  app.get("/org/:orgId/notebook/:notebookId/share-links", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
+    await assertNotebookAccess(user, orgId, notebookId);
+    const includeRevoked =
+      String((request.query as { includeRevoked?: string }).includeRevoked || "") === "1";
+    const links = await listShareLinks(orgId, notebookId, { includeRevoked });
+    return { links };
+  });
+
+  app.post("/org/:orgId/notebook/:notebookId/share-links", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
+    const nbSnap = await store().get(notebookPath(orgId, notebookId));
+    if (!nbSnap) return reply.code(404).send({ error: "not found" });
+    const callerRole = await requireNotebookAccess(
+      user,
+      orgId,
+      withoutId(nbSnap) as NotebookSummary
+    );
+    if (callerRole !== "owner" && callerRole !== "admin" && !isServiceAdmin(user)) {
+      return reply.code(403).send({ error: "Only admins and owners can create share links" });
+    }
+    await assertNotebookNotArchived(nbSnap as NotebookSummary);
+    const body = request.body as { name?: string; exportId?: string; visibility?: "unlisted" | "public" };
+    try {
+      const link = await createShareLink({
+        orgId,
+        notebookId,
+        name: String(body.name || "Share link"),
+        exportId: String(body.exportId || ""),
+        visibility: body.visibility,
+        createdBy: user.uid,
+      });
+      return reply.code(201).send(link);
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode || 500;
+      return reply.code(status).send({ error: (err as Error).message });
+    }
+  });
+
+  app.patch("/org/:orgId/notebook/:notebookId/share-links/:linkId", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, linkId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      linkId: string;
+    };
+    const nbSnap = await store().get(notebookPath(orgId, notebookId));
+    if (!nbSnap) return reply.code(404).send({ error: "not found" });
+    const callerRole = await requireNotebookAccess(
+      user,
+      orgId,
+      withoutId(nbSnap) as NotebookSummary
+    );
+    if (callerRole !== "owner" && callerRole !== "admin" && !isServiceAdmin(user)) {
+      return reply.code(403).send({ error: "Only admins and owners can edit share links" });
+    }
+    await assertNotebookNotArchived(nbSnap as NotebookSummary);
+    const body = request.body as { name?: string; exportId?: string; visibility?: "unlisted" | "public" };
+    try {
+      const link = await updateShareLink({
+        orgId,
+        notebookId,
+        linkId,
+        name: body.name,
+        exportId: body.exportId,
+        visibility: body.visibility,
+      });
+      return link;
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode || 500;
+      return reply.code(status).send({ error: (err as Error).message });
+    }
+  });
+
+  app.delete("/org/:orgId/notebook/:notebookId/share-links/:linkId", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, linkId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      linkId: string;
+    };
+    const nbSnap = await store().get(notebookPath(orgId, notebookId));
+    if (!nbSnap) return reply.code(404).send({ error: "not found" });
+    const callerRole = await requireNotebookAccess(
+      user,
+      orgId,
+      withoutId(nbSnap) as NotebookSummary
+    );
+    if (callerRole !== "owner" && callerRole !== "admin" && !isServiceAdmin(user)) {
+      return reply.code(403).send({ error: "Only admins and owners can revoke share links" });
+    }
+    try {
+      const link = await revokeShareLink({ orgId, notebookId, linkId });
+      return { ok: true, link };
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode || 500;
+      return reply.code(status).send({ error: (err as Error).message });
+    }
+  });
+
+  // ── Org catalogs (donors / projects / events / social-links) ───────────
+  const catalogCollections = {
+    donors: donorsCollection,
+    projects: projectsCollection,
+    events: eventsCollection,
+    "social-links": socialLinksCollection,
+  } as const;
+
+  type CatalogSection = keyof typeof catalogCollections;
+
+  function normalizeCatalogBody(body: Record<string, unknown>) {
+    const next = { ...body };
+    if (next.public === undefined) next.public = true;
+    else next.public = next.public === false ? false : true;
+    return next;
+  }
+
+  for (const section of Object.keys(catalogCollections) as CatalogSection[]) {
+    const coll = catalogCollections[section];
+
+    app.get(`/org/:orgId/${section}`, async (request, reply) => {
+      const user = getUser(request);
+      const { orgId } = request.params as { orgId: string };
+      await requireOrgMember(user, orgId, "admin");
+      const snap = await store().query(coll(orgId));
+      return snap
+        .map((d) => ({ ...withoutId(d), id: d.id }))
+        .sort((a, b) => Number((a as { order?: number }).order ?? 0) - Number((b as { order?: number }).order ?? 0));
+    });
+
+    app.put(`/org/:orgId/${section}/:itemId`, async (request, reply) => {
+      const user = getUser(request);
+      const { orgId, itemId } = request.params as { orgId: string; itemId: string };
+      await requireOrgMember(user, orgId, "admin");
+      const body = normalizeCatalogBody((request.body || {}) as Record<string, unknown>);
+      const id = itemId === "new" ? randomUUID() : itemId;
+      const doc = omitUndefined({ ...body, id, updatedAt: nowIso() });
+      await store().set(`${coll(orgId)}/${id}`, doc as Record<string, unknown>, { merge: true });
+      return { id, ...doc };
+    });
+
+    app.delete(`/org/:orgId/${section}/:itemId`, async (request, reply) => {
+      const user = getUser(request);
+      const { orgId, itemId } = request.params as { orgId: string; itemId: string };
+      await requireOrgMember(user, orgId, "admin");
+      await store().delete(`${coll(orgId)}/${itemId}`);
+      return { ok: true };
+    });
+  }
+}
