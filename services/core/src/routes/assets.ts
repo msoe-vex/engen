@@ -1,0 +1,301 @@
+import type { FastifyInstance } from "fastify";
+import { randomUUID } from "node:crypto";
+import {
+  NOTEBOOK_SCHEMA_VERSION,
+  defaultNotebookAccess,
+  memberPath,
+  membersCollection,
+  orgMembershipPath,
+  orgMembershipsCollection,
+  notebooksCollection,
+  notebookPath,
+  notebookMemberPath,
+  notebookMembersCollection,
+  orgPath,
+  orgSlugPath,
+  publicNotebookKeyPath,
+  publicNotebookKeysCollection,
+  userPath,
+  invitePath,
+  donorsCollection,
+  projectsCollection,
+  eventsCollection,
+  socialLinksCollection,
+  publicMembersCollection,
+  entriesCollection,
+  entryPath,
+  entryCommentPath,
+  entryCommentsCollection,
+  assetsCollection,
+  assetPath,
+  orgAssetsCollection,
+  orgAssetPath,
+  judgmentsCollection,
+  rubricsCollection,
+  jobsCollection,
+  notebookShareLinksCollection,
+  teamPath,
+  teamsCollection,
+  teamMemberPath,
+  teamMembersCollection,
+  gcsKeys,
+  mergeMetadataValidationErrors,
+  validateEntryMetadataFields,
+  type Organization,
+  type OrgMember,
+  type OrgRole,
+  type NotebookSummary,
+  type NotebookAccess,
+  type NotebookMember,
+  type Team,
+  type TeamMembership,
+  type EntryMetadata,
+  type EntryComment,
+  type AssetMetadata,
+  type Invite,
+  type InviteStatus,
+  type NotebookFolder,
+  compileExportPath,
+  compileExportsCollection,
+} from "@engineering-notebook/shared";
+import { getDocumentStore, type DocumentBatchOp } from "../db/documentStore.js";
+import {
+  deleteCompileExport,
+  recordCompileExport,
+  recordCompilePreview,
+  saveCurrentPreviewAsVersion,
+  resolveExportPdfKey,
+} from "../compile/recordCompileExport.js";
+import {
+  createShareLink,
+  listShareLinks,
+  revokeShareLink,
+  updateShareLink,
+} from "../compile/shareLinks.js";
+import { omitUndefined } from "../db/sanitize.js";
+import {
+  requireOrgMember,
+  requireOrgReader,
+  requireNotebookAccess,
+  canAccessNotebook,
+  isServiceAdmin,
+  assertNotebookNotArchived,
+} from "../rbac.js";
+
+import { getUser } from "../http/authPlugin.js";
+import type { StoragePort } from "../storage/storagePort.js";
+import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
+import { createJobDispatch } from "../jobs/createJobDispatch.js";
+import { enqueueNotebookJob } from "../jobs/enqueueJob.js";
+import { getJob } from "../jobs/jobStore.js";
+import {
+  limitInviteSend,
+  rateLimitReply,
+} from "../http/rateLimit.js";
+import {
+  entryCreateSchema,
+  entryPatchSchema,
+  inviteCreateSchema,
+  parseBody,
+} from "../http/validate.js";
+import type { NotificationPort } from "../notifications/notificationPort.js";
+
+import {
+  store, nowIso, withoutId, deleteCollectionDocs, safeDeletePath, safeDeleteObject,
+  purgeNotebookStorage, syncAssetUsedBy, assertNotebookAccess, assertNotebookWritable,
+} from "./orgHelpers.js";
+
+export async function registerAssetsRoutes(app: FastifyInstance, storage: StoragePort, notifications: NotificationPort) {
+  app.post("/org/:orgId/assets", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId } = request.params as { orgId: string };
+    await requireOrgMember(user, orgId, "admin");
+    const body = request.body as { contentType?: string; byteSize?: number };
+    const id = randomUUID();
+    const gcsPath = gcsKeys.orgAsset(orgId, id, "compressed");
+    const asset: AssetMetadata = {
+      id,
+      contentType: body.contentType || "application/octet-stream",
+      byteSize: body.byteSize ?? 0,
+      gcsPath,
+      createdBy: user.uid,
+      createdAt: nowIso(),
+      usedBy: [],
+    };
+    await store().set(orgAssetPath(orgId, id), omitUndefined({ ...asset }) as Record<string, unknown>);
+    const uploadPath = `/org/${orgId}/assets/${id}/content`;
+    return { asset, uploadPath, uploadUrl: uploadPath };
+  });
+
+  app.put("/org/:orgId/assets/:assetId/content", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, assetId } = request.params as { orgId: string; assetId: string };
+    await requireOrgMember(user, orgId, "admin");
+    const refPath = orgAssetPath(orgId, assetId);
+    const snap = await store().get(refPath);
+    if (!snap) return reply.code(404).send({ error: "not found" });
+    const asset = withoutId(snap) as AssetMetadata;
+    const contentType =
+      (typeof request.headers["content-type"] === "string"
+        ? request.headers["content-type"].split(";")[0].trim()
+        : null) || asset.contentType;
+    const body = request.body as NodeJS.ReadableStream | Uint8Array | Buffer | undefined;
+    let byteSize: number;
+    if (body && typeof (body as NodeJS.ReadableStream).pipe === "function") {
+      const result = await storage.putObjectStream(
+        asset.gcsPath,
+        body as import("node:stream").Readable,
+        contentType
+      );
+      byteSize = result.byteSize;
+    } else if (body instanceof Uint8Array || Buffer.isBuffer(body)) {
+      const data = Buffer.from(body);
+      await storage.putObject(asset.gcsPath, data, contentType);
+      byteSize = data.byteLength;
+    } else {
+      return reply.code(400).send({ error: "expected binary body stream" });
+    }
+    await store().update(refPath, { byteSize, contentType });
+    return { ok: true, byteSize };
+  });
+
+  app.get("/org/:orgId/assets", async (request) => {
+    const user = getUser(request);
+    const { orgId } = request.params as { orgId: string };
+    await requireOrgMember(user, orgId);
+    const snap = await store().query(orgAssetsCollection(orgId));
+    return snap.map((d) => withoutId(d));
+  });
+
+  app.get("/org/:orgId/assets/:assetId/url", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, assetId } = request.params as { orgId: string; assetId: string };
+    await requireOrgMember(user, orgId);
+    const snap = await store().get(orgAssetPath(orgId, assetId));
+    if (!snap) return reply.code(404).send({ error: "not found" });
+    const asset = withoutId(snap) as AssetMetadata;
+    const url = await storage.getSignedUrl(asset.gcsPath, "read");
+    return { url, asset };
+  });
+
+  app.delete("/org/:orgId/assets/:assetId", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, assetId } = request.params as { orgId: string; assetId: string };
+    await requireOrgMember(user, orgId, "admin");
+    const refPath = orgAssetPath(orgId, assetId);
+    const snap = await store().get(refPath);
+    if (!snap) return reply.code(404).send({ error: "not found" });
+    const asset = withoutId(snap) as AssetMetadata;
+    await safeDeleteObject(storage, asset.gcsPath);
+    await safeDeleteObject(storage, asset.gcsPathOriginal);
+    await store().delete(refPath);
+    return { ok: true };
+  });
+
+  app.post("/org/:orgId/notebook/:notebookId/assets", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
+    await assertNotebookWritable(user, orgId, notebookId);
+    const body = request.body as {
+      contentType?: string;
+      byteSize?: number;
+      usedByEntryId?: string;
+    };
+    const id = randomUUID();
+    const gcsPath = gcsKeys.asset(orgId, notebookId, id, "compressed");
+    const usedBy = body.usedByEntryId ? [body.usedByEntryId] : [];
+    const asset: AssetMetadata = {
+      id,
+      contentType: body.contentType || "application/octet-stream",
+      byteSize: body.byteSize ?? 0,
+      gcsPath,
+      createdBy: user.uid,
+      createdAt: nowIso(),
+      usedBy,
+    };
+    await store().set(assetPath(orgId, notebookId, id), omitUndefined({ ...asset }) as Record<string, unknown>);
+    // Relative path the website uploads to with Bearer auth (not a GCS signed URL).
+    const uploadPath = `/org/${orgId}/notebook/${notebookId}/assets/${id}/content`;
+    return { asset, uploadPath, uploadUrl: uploadPath };
+  });
+
+  app.put("/org/:orgId/notebook/:notebookId/assets/:assetId/content", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, assetId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      assetId: string;
+    };
+    await assertNotebookWritable(user, orgId, notebookId);
+    const refPath = assetPath(orgId, notebookId, assetId);
+    const snap = await store().get(refPath);
+    if (!snap) return reply.code(404).send({ error: "not found" });
+    const asset = withoutId(snap) as AssetMetadata;
+    const contentType =
+      (typeof request.headers["content-type"] === "string"
+        ? request.headers["content-type"].split(";")[0].trim()
+        : null) || asset.contentType;
+    const body = request.body as NodeJS.ReadableStream | Uint8Array | Buffer | undefined;
+    let byteSize: number;
+    if (body && typeof (body as NodeJS.ReadableStream).pipe === "function") {
+      const result = await storage.putObjectStream(
+        asset.gcsPath,
+        body as import("node:stream").Readable,
+        contentType
+      );
+      byteSize = result.byteSize;
+    } else if (body instanceof Uint8Array || Buffer.isBuffer(body)) {
+      const data = Buffer.from(body);
+      await storage.putObject(asset.gcsPath, data, contentType);
+      byteSize = data.byteLength;
+    } else {
+      return reply.code(400).send({ error: "expected binary body stream" });
+    }
+    await store().update(refPath, { byteSize, contentType });
+    return { ok: true, byteSize };
+  });
+
+  app.get("/org/:orgId/notebook/:notebookId/assets", async (request) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
+    await assertNotebookAccess(user, orgId, notebookId);
+    const snap = await store().query(assetsCollection(orgId, notebookId));
+    return snap.map((d) => withoutId(d));
+  });
+
+  app.get("/org/:orgId/notebook/:notebookId/assets/:assetId/url", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, assetId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      assetId: string;
+    };
+    await assertNotebookAccess(user, orgId, notebookId);
+    const snap = await store().get(assetPath(orgId, notebookId, assetId));
+    if (!snap) return reply.code(404).send({ error: "not found" });
+    const asset = withoutId(snap) as AssetMetadata;
+    const url = await storage.getSignedUrl(asset.gcsPath, "read");
+    return { url, asset };
+  });
+
+  app.delete("/org/:orgId/notebook/:notebookId/assets/:assetId", async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, assetId } = request.params as {
+      orgId: string;
+      notebookId: string;
+      assetId: string;
+    };
+    await assertNotebookWritable(user, orgId, notebookId);
+    const refPath = assetPath(orgId, notebookId, assetId);
+    const snap = await store().get(refPath);
+    if (!snap) return reply.code(404).send({ error: "not found" });
+    const asset = withoutId(snap) as AssetMetadata;
+    await safeDeleteObject(storage, asset.gcsPath);
+    await safeDeleteObject(storage, asset.gcsPathOriginal);
+    await store().delete(refPath);
+    return { ok: true };
+  });
+
+  // ── Compiled PDF exports (versioned) ─────────────────────────────────────
+
+}
