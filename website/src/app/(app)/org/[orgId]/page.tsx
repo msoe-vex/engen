@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, Edit2, Plus, Settings, Share2, Trash2 } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
-import { useOrgWorkspace } from "@/components/cloud/OrgWorkspaceContext";
-import { CreateNotebookDialog } from "@/components/cloud/CreateNotebookDialog";
-import { ShareNotebookDialog } from "@/components/cloud/ShareNotebookDialog";
+import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
+import { CreateNotebookDialog } from "@/components/org/CreateNotebookDialog";
+import { ShareNotebookDialog } from "@/components/notebook/ShareNotebookDialog";
 import {
   Button,
   ContextMenu,
@@ -18,7 +18,7 @@ import {
   Skeleton,
   type MenuItem,
 } from "@/components/ui";
-import { cloudApi, type CloudNotebookSummary } from "@/lib/cloud/api";
+import { cloudApi, type CloudNotebookSummary } from "@/lib/api/api";
 
 export default function OrgNotebooksPage() {
   const router = useRouter();

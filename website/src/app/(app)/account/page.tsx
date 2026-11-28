@@ -14,7 +14,7 @@ import {
   LinkedInIcon,
   Skeleton,
 } from "@/components/ui";
-import { cloudApi } from "@/lib/cloud/api";
+import { cloudApi } from "@/lib/api/api";
 import { linkSocial, authClient, getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 import { showNotification } from "@/components/overlays/Notification";

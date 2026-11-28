@@ -3,7 +3,7 @@
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Camera, Check, Copy, KeyRound, Mail, Shield, Trash2, UserPlus, Users } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
-import { useOrgWorkspace } from "@/components/cloud/OrgWorkspaceContext";
+import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
 import {
   Alert,
   Button,
@@ -16,10 +16,10 @@ import {
   TextField,
   type MenuItem,
 } from "@/components/ui";
-import { cloudApi, type InviteSummary, type MemberSummary } from "@/lib/cloud/api";
+import { cloudApi, type InviteSummary, type MemberSummary } from "@/lib/api/api";
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
-import { orgRoleLabel } from "@/lib/cloud/roles";
+import { orgRoleLabel } from "@/lib/workspace/roles";
 import { showNotification } from "@/components/overlays/Notification";
 import type { OrgRole } from "@engineering-notebook/shared";
 

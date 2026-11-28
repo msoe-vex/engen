@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { events, EventNames } from "@/lib/events";
-import { workspaceState } from "@/lib/cloud/workspaceState";
+import { workspaceState } from "@/lib/workspace/workspaceState";
 import type { NotebookMetadata, ProjectPhase, TeamMetadata } from "@/lib/notebook/metadata";
 
 /** Subscribe to densified notebook metadata + calendar UI state for cloud routes. */

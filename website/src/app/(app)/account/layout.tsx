@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AccountShell } from "@/components/cloud/AccountShell";
+import { AccountShell } from "@/components/shell/AccountShell";
 
 export default function AccountLayout({ children }: { children: ReactNode }) {
   return <AccountShell>{children}</AccountShell>;

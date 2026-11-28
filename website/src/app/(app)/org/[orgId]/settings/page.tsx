@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, ExternalLink, Trash2 } from "lucide-react";
-import { useOrgWorkspace } from "@/components/cloud/OrgWorkspaceContext";
-import { OrgCatalogManager } from "@/components/cloud/OrgCatalogManager";
+import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
+import { OrgCatalogManager } from "@/components/org/OrgCatalogManager";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { showNotification } from "@/components/overlays/Notification";
 import {
@@ -16,8 +16,8 @@ import {
   TabNav,
   TextField,
 } from "@/components/ui";
-import { cloudApi } from "@/lib/cloud/api";
-import { orgRoleLabel } from "@/lib/cloud/roles";
+import { cloudApi } from "@/lib/api/api";
+import { orgRoleLabel } from "@/lib/workspace/roles";
 
 type SettingsTab = "general" | "public" | "social" | "danger";
 

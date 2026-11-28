@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useOrgWorkspace } from "@/components/cloud/OrgWorkspaceContext";
+import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
 import { LoadingBlock } from "@/components/ui";
 
 /** Public CMS moved into Settings + Donors/Projects/Events tabs. */

@@ -2,7 +2,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { Extension } from "@tiptap/react";
 import Prism from "prismjs";
-import { workspaceState } from "@/lib/cloud/workspaceState";
+import { workspaceState } from "@/lib/workspace/workspaceState";
 
 // Ensure common languages are loaded
 import "prismjs/components/prism-latex";

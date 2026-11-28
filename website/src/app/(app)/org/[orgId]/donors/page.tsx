@@ -1,7 +1,7 @@
 "use client";
 
-import { OrgCatalogManager } from "@/components/cloud/OrgCatalogManager";
-import { useOrgWorkspace } from "@/components/cloud/OrgWorkspaceContext";
+import { OrgCatalogManager } from "@/components/org/OrgCatalogManager";
+import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
 
 export default function OrgDonorsPage() {
   const { orgId, canManage, setError } = useOrgWorkspace();

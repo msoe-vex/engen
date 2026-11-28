@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { metadataStoreAdapter } from "./metadataStoreAdapter";
-import { getWebsiteDocumentStore } from "../cloud/httpDocumentStore";
+import { getWebsiteDocumentStore } from "../api/httpDocumentStore";
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
 if (process.env.NODE_ENV === "production" && !authSecret) {

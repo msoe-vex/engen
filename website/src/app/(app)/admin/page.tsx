@@ -32,8 +32,8 @@ import {
   TextField,
 } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
-import { cloudApi } from "@/lib/cloud/api";
-import { platformRoleLabel } from "@/lib/cloud/roles";
+import { cloudApi } from "@/lib/api/api";
+import { platformRoleLabel } from "@/lib/workspace/roles";
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 

@@ -14,12 +14,12 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, UserRound, X } from "lucide-react";
-import { useNotebookWorkspace } from "@/components/cloud/NotebookWorkspaceContext";
-import { OrgPeopleSearchPanel } from "@/components/cloud/OrgPeopleSearchPanel";
+import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
+import { OrgPeopleSearchPanel } from "@/components/org/OrgPeopleSearchPanel";
 import { showNotification } from "@/components/overlays/Notification";
-import { ContributorsPageSkeleton } from "@/components/cloud/notebookPageSkeletons";
+import { ContributorsPageSkeleton } from "@/components/shell/notebookPageSkeletons";
 import { Button, EmptyState } from "@/components/ui";
-import { cloudApi, type MemberSummary } from "@/lib/cloud/api";
+import { cloudApi, type MemberSummary } from "@/lib/api/api";
 import { useAppDndSensors } from "@/lib/dnd/dndSensors";
 
 type ContributorRow = {

@@ -4,8 +4,8 @@ import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Edit2, Plus, Trash2, Users } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
-import { useOrgWorkspace } from "@/components/cloud/OrgWorkspaceContext";
-import { OrgPeopleSearchPanel } from "@/components/cloud/OrgPeopleSearchPanel";
+import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
+import { OrgPeopleSearchPanel } from "@/components/org/OrgPeopleSearchPanel";
 import {
   Button,
   ContextMenu,
@@ -14,7 +14,7 @@ import {
   ListRow,
   type MenuItem,
 } from "@/components/ui";
-import { cloudApi, type TeamSummary } from "@/lib/cloud/api";
+import { cloudApi, type TeamSummary } from "@/lib/api/api";
 
 export default function OrgTeamsPage() {
   const { orgId, teams, members, canManage, busy, setBusy, refresh, setError } =
