@@ -237,6 +237,10 @@ resource "google_cloud_run_v2_service" "core" {
         value = var.app_domain != "" ? "https://${var.app_domain},http://localhost:3000" : "http://localhost:3000"
       }
       env {
+        name  = "PUBLIC_APP_URL"
+        value = var.app_domain != "" ? "https://${var.app_domain}" : "http://localhost:3000"
+      }
+      env {
         name  = "NOTIFICATION_PROVIDER"
         value = "resend"
       }
@@ -294,6 +298,10 @@ resource "google_cloud_run_v2_service" "collab" {
       env {
         name  = "CORS_ORIGIN"
         value = var.app_domain != "" ? "https://${var.app_domain},http://localhost:3000" : "http://localhost:3000"
+      }
+      env {
+        name  = "PUBLIC_APP_URL"
+        value = var.app_domain != "" ? "https://${var.app_domain}" : "http://localhost:3000"
       }
       env {
         name  = "NOTIFICATION_PROVIDER"
