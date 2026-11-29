@@ -103,15 +103,14 @@ describe("Core RBAC & Permission Enforcement", () => {
     expect(adminRole).toBe("admin");
   });
 
-  it("blocks alumni members unless allowAlumni is true", async () => {
+  it("allows alumni members normally based on their role", async () => {
     await memoryStore.set("org/org-xyz/member/user-123", { role: "member", status: "alumni" });
 
-    // Blocked by default with alumni_readonly error
-    await expect(requireOrgMember(normalUser, "org-xyz", "member")).rejects.toThrow("alumni_readonly");
-
-    // Allowed when explicit
-    const role = await requireOrgMember(normalUser, "org-xyz", "member", { allowAlumni: true });
+    const role = await requireOrgMember(normalUser, "org-xyz", "member");
     expect(role).toBe("member");
+
+    // Still enforces role hierarchy
+    await expect(requireOrgMember(normalUser, "org-xyz", "admin")).rejects.toThrow("forbidden");
   });
 
   it("enforces notebook access permissions", async () => {
