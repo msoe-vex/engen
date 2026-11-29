@@ -49,3 +49,13 @@
   - Add unit/route tests covering cascade behavior and edge cases.
   - **Invite acceptance idempotency:** Ensure accepting an invite to an org where the user is already a member/owner never demotes their role or overwrites/resets existing membership fields (`uid`, `title`, `imageAssetId`, `status`, `joinedAt`, etc.).
   - **Secondary email uniqueness:** Prevent adding a secondary email if an account with that email already exists (primary or verified secondary on another user).
+
+---
+
+## Phase: Revisit Notebook & Org RBAC
+- **Goal:** Review and tighten permissions across orgs and notebooks so roles and capabilities are clear and intentional.
+- **Open design questions to decide:**
+  - **Notebook creation & settings:** Should only org owners/admins be able to create notebooks and edit notebook settings, or can regular org members create notebooks?
+  - **Per-notebook roles:** Should each notebook have its own `admin` / `member` (and/or `viewer`) levels, rather than relying only on org-level roles + access lists?
+  - **Fine-grained capabilities:** Should running **Judge** and **Compile** (or publishing/sharing) require specific roles or permissions (e.g. notebook admin vs. any notebook member)?
+  - **Docs & tests:** Document the final RBAC matrix in `docs/` and add unit/route tests for every role and boundary.
