@@ -150,7 +150,7 @@ await registerInternalCompileRoutes(app, storage);
 await registerJudgeInternalRoutes(app, storage);
 
 app.post("/internal/notify", async (request, reply) => {
-  if (!assertInternalSecret(request, reply)) return;
+  assertInternalSecret(request, reply);
   const body = (request.body || {}) as {
     to?: string;
     template?: string;
