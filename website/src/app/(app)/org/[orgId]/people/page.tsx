@@ -405,6 +405,23 @@ export default function OrgPeoplePage() {
                   </div>
                 </div>
 
+                {(m.uid === currentUid || (canManage && (isOwner || !isTargetOwner))) && (
+                  <input
+                    className="w-32 rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface-low px-2 py-1.5 text-nb-label"
+                    placeholder="Display name"
+                    defaultValue={m.displayName || ""}
+                    title="Organization display name"
+                    onBlur={(e) => {
+                      const next = e.target.value.trim();
+                      if (next === (m.displayName || "")) return;
+                      void cloudApi
+                        .patchMember(orgId, m.uid, { displayName: next })
+                        .then(refresh)
+                        .catch((err) => setError((err as Error).message));
+                    }}
+                  />
+                )}
+
                 {canManage && (isOwner || !isTargetOwner) && (
                   <>
                     <input
