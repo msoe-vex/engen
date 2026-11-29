@@ -127,6 +127,7 @@ jobs:
           sync_secret "github-client-secret" "${{ secrets.OAUTH_GITHUB_CLIENT_SECRET }}"
           sync_secret "discord-client-secret" "${{ secrets.DISCORD_CLIENT_SECRET }}"
           sync_secret "linkedin-client-secret" "${{ secrets.LINKEDIN_CLIENT_SECRET }}"
+          sync_secret "resend-api-key" "${{ secrets.RESEND_API_KEY }}"
 
       - uses: hashicorp/setup-terraform@v3
 
@@ -134,7 +135,7 @@ jobs:
         working-directory: infra/terraform
         run: |
           terraform init -backend-config="bucket=${{ env.GCP_PROJECT_ID }}-tfstate" -backend-config="prefix=terraform/state"
-          for s in better-auth-secret internal-service-secret google-client-secret github-client-secret discord-client-secret linkedin-client-secret; do
+          for s in better-auth-secret internal-service-secret google-client-secret github-client-secret discord-client-secret linkedin-client-secret resend-api-key; do
             terraform import \
               -var="project_id=${{ env.GCP_PROJECT_ID }}" \
               -var="region=${{ env.GCP_REGION }}" \

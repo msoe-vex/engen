@@ -178,3 +178,15 @@ flowchart TD
 1. **`prep-registry`**: Initializes the Terraform state bucket in GCS and ensures Artifact Registry exists.
 2. **`build-images`**: Runs 5 parallel runners using `docker/build-push-action` with GitHub Actions cache (`type=gha`), speeding up builds from ~15 minutes to under 2 minutes.
 3. **`deploy`**: Syncs secrets to Secret Manager, mounts IAM permissions, and runs `terraform apply` to provision or update services.
+
+
+## Email (Resend)
+
+Transactional emails (organization invites, email verification, and 2FA OTP codes) are sent from `ENGen <engen@msoevex.com>` via [Resend](https://resend.com).
+
+1. **Create a Resend API key** in the Resend dashboard and add it as a GitHub Actions secret named `RESEND_API_KEY` (synced to GCP Secret Manager as `resend-api-key` by `deploy.yml`).
+2. **Verify `msoevex.com` in Resend** by adding the DNS records Resend provides (DKIM `TXT` / `CNAME`, SPF `TXT`, and `MX` for bounce handling) in Squarespace Domains → DNS Settings.
+3. **Runtime env vars** (set by `infra/terraform/main.tf`):
+   - `NOTIFICATION_PROVIDER=resend` (`core`)
+   - `RESEND_FROM="ENGen <engen@msoevex.com>"` (`core` and `website`)
+   - `RESEND_API_KEY` (from Secret Manager)
