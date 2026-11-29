@@ -461,19 +461,6 @@ resource "google_cloud_run_v2_service" "website" {
         value = var.collab_domain != "" ? "wss://${var.collab_domain}" : replace(google_cloud_run_v2_service.collab.uri, "https://", "wss://")
       }
       env {
-        name  = "RESEND_FROM"
-        value = "ENGen <engen@msoevex.com>"
-      }
-      env {
-        name = "RESEND_API_KEY"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["resend-api-key"].secret_id
-            version = "latest"
-          }
-        }
-      }
-      env {
         name = "BETTER_AUTH_SECRET"
         value_source {
           secret_key_ref {

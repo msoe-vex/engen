@@ -15,6 +15,27 @@ if (
   throw new Error("BETTER_AUTH_SECRET must be set in production");
 }
 
+async function sendCoreNotification(opts: {
+  to: string;
+  template: "email_verification" | "two_factor_otp";
+  data: Record<string, unknown>;
+}) {
+  const coreUrl = (
+    process.env.CORE_API_INTERNAL_URL ||
+    process.env.CORE_API_URL ||
+    "http://127.0.0.1:8080"
+  ).replace(/\/$/, "");
+  const secret = process.env.INTERNAL_SERVICE_SECRET || "local-dev-secret";
+  await fetch(`${coreUrl}/internal/notify`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-internal-secret": secret,
+    },
+    body: JSON.stringify(opts),
+  });
+}
+
 export const auth = betterAuth({
   database: documentStoreAdapter(getWebsiteDocumentStore()),
   secret: authSecret || "dev-better-auth-secret-key-min-32-chars-long",
@@ -63,6 +84,17 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    async sendVerificationEmail({ user, url }) {
+      await sendCoreNotification({
+        to: user.email,
+        template: "email_verification",
+        data: { verifyUrl: url },
+      });
+    },
+  },
   user: {
     additionalFields: {
       needsEmailOnboarding: {
@@ -88,25 +120,10 @@ export const auth = betterAuth({
       issuer: "Engineering Notebook",
       otpOptions: {
         async sendOTP({ user, otp }) {
-          const apiKey = process.env.RESEND_API_KEY?.trim();
-          const from = process.env.RESEND_FROM?.trim() || "ENGen <engen@msoevex.com>";
-          if (!apiKey) {
-            console.log(`[2FA OTP] ${user.email}: ${otp}`);
-            return;
-          }
-          await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: {
-              authorization: `Bearer ${apiKey}`,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({
-              from,
-              to: [user.email],
-              subject: "Your ENGen verification code",
-              text: `Your ENGen two-factor verification code is: ${otp}\n\nThis code expires shortly. If you didn't request it, you can ignore this email.`,
-              html: `<!DOCTYPE html><html><body style="margin:0;padding:32px 16px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827"><div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden"><div style="height:4px;background:#d9282f"></div><div style="padding:20px 24px;border-bottom:1px solid #e5e7eb"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#d9282f">ENGen</div><h1 style="margin:2px 0 0;font-size:18px;color:#111827">Verification code</h1></div><div style="padding:24px"><p style="margin:0 0 16px">Use this code to complete sign-in:</p><div style="font-size:28px;font-weight:700;letter-spacing:0.2em;padding:12px 16px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;text-align:center;color:#111827">${otp}</div><p style="margin:16px 0 0;font-size:13px;color:#6b7280">If you didn't request this code, you can safely ignore this email.</p></div></div></body></html>`,
-            }),
+          await sendCoreNotification({
+            to: user.email,
+            template: "two_factor_otp",
+            data: { otp },
           });
         },
       },
