@@ -1,0 +1,39 @@
+# Future Phases
+
+## Phase: Dedicated Import / Export & Backup Service (`services/backup`)
+- **Goal:** Keep `services/compile` focused solely on XeLaTeX/PDF compilation and move large async ZIP imports/exports and 3rd-party backups (GitHub, S3, GCS) into a lightweight `services/backup` worker.
+- **Why separate from `services/compile`:**
+  1. **Lightweight image:** Node/TS only (~150 MB) without TeX Live, giving fast cold starts and `$0/mo` idle cost (`min_instance_count = 0`).
+  2. **Security isolation:** Keeps 3rd-party backup credentials (GitHub tokens, S3 keys) out of the `xelatex` execution container.
+- **Implementation:**
+  1. Add `services/backup` as a Pub/Sub-triggered Cloud Run worker reusing the same pattern as `compile` and `judge` (Pub/Sub job + `core` `/internal/*` snapshot/storage endpoints).
+  2. Define a `BackupTargetPort` supporting:
+     - Async server-side ZIP export/import via GCS signed URLs.
+     - GitHub repository push / sync.
+     - S3-compatible bucket sync.
+  3. Keep client-side `zipV5.ts` for small/immediate local backups until async server-side jobs are needed.
+
+---
+
+## Phase: Frontend Optimization & Mutation UX Audit
+- **Goal:** Eliminate full-page reloads, stale `defaultValue` inputs, and `onBlur`-only mutations across all `website/src/app/(app)/` pages.
+- **Immediate bugs to fix:**
+  - **Org People page (`website/src/app/(app)/org/[orgId]/people/page.tsx`):**
+    - Uncontrolled `defaultValue` on member `Display name` / `Title` inputs keeps showing the old value after saving and only triggers on `onBlur`, followed by a full `refresh()`.
+    - Replace inline `onBlur` text inputs with controlled state + explicit **Save** button or an **Edit member** modal, and update local state optimistically / from the `PATCH` response instead of reloading the whole page.
+    - Role changes and status toggles should update the member row in-place from the API response without triggering a full-page reload.
+- **Repo-wide frontend audit:**
+  1. Audit all pages under `website/src/app/(app)/` and `website/src/components/{shell,org,notebook,judge}/` for:
+     - Uncontrolled `defaultValue` inputs that go stale after mutations.
+     - `onBlur`-only saves where an explicit **Save** button or modal is clearer and less error-prone.
+     - Unnecessary full-list/full-page `refresh()` calls after single-item `PATCH` / `POST` / `DELETE` mutations — prefer updating state in-place from the mutation response.
+  2. Standardize loading/saving indicators per row/modal so mutations feel instant and don't flash skeletons.
+
+---
+
+## Phase: Remove Entry Content Search (Metadata-Only Filtering)
+- **Goal:** Remove full-content search from the notebook entry list/search UI so searching never triggers extra storage/Firestore reads for entry bodies.
+- **Scope:**
+  - Keep filtering scoped to already-loaded entry metadata (`title`, `authors`, `phase`, `date`).
+  - Remove any code paths that fetch/scan full entry TipTap JSON documents for search.
+- **Docs:** Record this as a feature decision in `docs/` (why content search was removed to avoid N+1 storage reads, and that full-text search would require a dedicated index/endpoint in the future).

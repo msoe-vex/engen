@@ -512,9 +512,42 @@ export default function OrgPeoplePage() {
                       <span className="ml-2 text-nb-caption text-nb-on-surface-variant">Alumni</span>
                     </div>
                     <div className="text-nb-caption text-nb-on-surface-variant">
-                      {orgRoleLabel(m.role)} (read-only)
+                      {m.title ? `${m.title} · ` : ""}
+                      {orgRoleLabel(m.role)}
                     </div>
                   </div>
+                  {(m.uid === currentUid || (canManage && (isOwner || m.role !== "owner"))) && (
+                    <input
+                      className="w-32 rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface-low px-2 py-1.5 text-nb-label"
+                      placeholder="Display name"
+                      defaultValue={m.displayName || ""}
+                      title="Organization display name"
+                      onBlur={(e) => {
+                        const next = e.target.value.trim();
+                        if (next === (m.displayName || "")) return;
+                        void cloudApi
+                          .patchMember(orgId, m.uid, { displayName: next })
+                          .then(refresh)
+                          .catch((err) => setError((err as Error).message));
+                      }}
+                    />
+                  )}
+                  {canManage && (isOwner || m.role !== "owner") && (
+                    <input
+                      className="w-28 rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface-low px-2 py-1.5 text-nb-label"
+                      placeholder="Title"
+                      defaultValue={m.title || ""}
+                      title="Credits / public title"
+                      onBlur={(e) => {
+                        const next = e.target.value.trim();
+                        if (next === (m.title || "")) return;
+                        void cloudApi
+                          .patchMember(orgId, m.uid, { title: next || null })
+                          .then(refresh)
+                          .catch((err) => setError((err as Error).message));
+                      }}
+                    />
+                  )}
                   {canManage && <DropdownMenu items={memberMenuItems(m)} />}
                 </li>
               );
