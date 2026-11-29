@@ -148,6 +148,30 @@ await registerInternalJobRoutes(app);
 await registerInternalMetadataRoutes(app);
 await registerInternalCompileRoutes(app, storage);
 await registerJudgeInternalRoutes(app, storage);
+
+app.post("/internal/notify", async (request, reply) => {
+  if (!assertInternalSecret(request, reply)) return;
+  const body = (request.body || {}) as {
+    to?: string;
+    template?: string;
+    data?: Record<string, unknown>;
+    subject?: string;
+    text?: string;
+    html?: string;
+  };
+  if (!body.to) {
+    return reply.code(400).send({ error: "to required" });
+  }
+  await notifications.send({
+    to: body.to,
+    template: body.template,
+    data: body.data,
+    subject: body.subject,
+    text: body.text,
+    html: body.html,
+  });
+  return { ok: true };
+});
 await registerInternalAiRoutes(app);
 
 app.post("/internal/collab/connections", async (request, reply) => {

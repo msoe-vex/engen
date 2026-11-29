@@ -2,7 +2,9 @@ export type NotificationTemplateId =
   | "org_invite"
   | "secondary_email_verify"
   | "comment_mention"
-  | "primary_email_verify";
+  | "primary_email_verify"
+  | "email_verification"
+  | "two_factor_otp";
 
 export type ResolvedNotification = {
   subject: string;
@@ -90,6 +92,38 @@ export function resolveNotificationTemplate(
           "Verify secondary email",
           `<p>Confirm this email for your ENGen account.</p>
            <p><a href="${esc(verifyUrl)}">Verify email</a></p>`
+        );
+      break;
+    }
+    case "email_verification": {
+      const verifyUrl = String(d.verifyUrl || "");
+      subject = subject || "Verify your ENGen email address";
+      text = text || `Verify your email address for ENGen:\n\n${verifyUrl}\n`;
+      html =
+        html ||
+        wrapHtml(
+          "Verify your email",
+          `<p style="margin:0 0 20px">Confirm your email address to finish setting up your ENGen account.</p>
+           <a href="${esc(verifyUrl)}" style="display:inline-block;padding:10px 20px;background:#d9282f;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px">Verify email address</a>
+           <p style="margin:20px 0 0;font-size:12px;color:#6b7280;word-break:break-all">Or paste this link into your browser: ${esc(verifyUrl)}</p>`,
+          site
+        );
+      break;
+    }
+    case "two_factor_otp": {
+      const otp = String(d.otp || "");
+      subject = subject || "Your ENGen verification code";
+      text =
+        text ||
+        `Your ENGen two-factor verification code is: ${otp}\n\nThis code expires shortly. If you didn't request it, you can ignore this email.`;
+      html =
+        html ||
+        wrapHtml(
+          "Verification code",
+          `<p style="margin:0 0 16px">Use this code to complete sign-in:</p>
+           <div style="font-size:28px;font-weight:700;letter-spacing:0.2em;padding:12px 16px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;text-align:center;color:#111827">${esc(otp)}</div>
+           <p style="margin:16px 0 0;font-size:13px;color:#6b7280">If you didn't request this code, you can safely ignore this email.</p>`,
+          site
         );
       break;
     }
