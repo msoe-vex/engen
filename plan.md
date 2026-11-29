@@ -37,3 +37,14 @@
   - Keep filtering scoped to already-loaded entry metadata (`title`, `authors`, `phase`, `date`).
   - Remove any code paths that fetch/scan full entry TipTap JSON documents for search.
 - **Docs:** Record this as a feature decision in `docs/` (why content search was removed to avoid N+1 storage reads, and that full-text search would require a dedicated index/endpoint in the future).
+
+
+---
+
+## Phase: Consolidate Metadata Edits, Deletes, and Cascade Helpers
+- **Goal:** Centralize and harden metadata mutations and cascading deletes in `services/core` so related records never go stale or become orphaned.
+- **Scope:**
+  - Audit all delete and metadata-update paths (users, orgs, org members, notebooks, entries, folders, teams, invites) and extract shared helpers for common operations.
+  - Ensure cascading deletes/updates propagate cleanly across denormalized records (e.g., deleting a user cleans up all org memberships/alumni records, `users/{uid}/orgMemberships/*`, and related references; deleting/renaming an org or notebook updates all membership/summary indexes).
+  - Add unit/route tests covering cascade behavior and edge cases.
+  - **Invite acceptance idempotency:** Ensure accepting an invite to an org where the user is already a member/owner never demotes their role or overwrites/resets existing membership fields (`uid`, `title`, `imageAssetId`, `status`, `joinedAt`, etc.).
