@@ -48,3 +48,4 @@
   - Ensure cascading deletes/updates propagate cleanly across denormalized records (e.g., deleting a user cleans up all org memberships/alumni records, `users/{uid}/orgMemberships/*`, and related references; deleting/renaming an org or notebook updates all membership/summary indexes).
   - Add unit/route tests covering cascade behavior and edge cases.
   - **Invite acceptance idempotency:** Ensure accepting an invite to an org where the user is already a member/owner never demotes their role or overwrites/resets existing membership fields (`uid`, `title`, `imageAssetId`, `status`, `joinedAt`, etc.).
+  - **Secondary email uniqueness:** Prevent adding a secondary email if an account with that email already exists (primary or verified secondary on another user).
