@@ -51,12 +51,6 @@ export async function requireOrgMember(
     (err as Error & { statusCode: number }).statusCode = 403;
     throw err;
   }
-  if (membership.status === "alumni" && !opts?.allowAlumni) {
-    const err = new Error("alumni_readonly");
-    (err as Error & { statusCode: number; code?: string }).statusCode = 403;
-    (err as Error & { code?: string }).code = "alumni_readonly";
-    throw err;
-  }
   return membership.role;
 }
 
