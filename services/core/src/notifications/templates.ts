@@ -18,12 +18,30 @@ function esc(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function wrapHtml(title: string, bodyHtml: string): string {
-  return `<!DOCTYPE html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#111">
-  <h1 style="font-size:1.25rem">${esc(title)}</h1>
-  ${bodyHtml}
-  <p style="color:#666;font-size:0.85rem;margin-top:2rem">ENGen</p>
-</body></html>`;
+function wrapHtml(title: string, bodyHtml: string, siteUrl = "https://engen.msoevex.com"): string {
+  const logoUrl = `${siteUrl.replace(/\/$/, "")}/logo.svg`;
+  return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:32px 16px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6;color:#111827">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden">
+    <div style="height:4px;background:#d9282f"></div>
+    <div style="padding:20px 24px;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:12px">
+      <img src="${esc(logoUrl)}" alt="ENGen" width="28" height="28" style="display:block;border-radius:6px" />
+      <div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#d9282f">ENGen</div>
+        <h1 style="margin:2px 0 0;font-size:18px;font-weight:700;color:#111827">${esc(title)}</h1>
+      </div>
+    </div>
+    <div style="padding:24px;font-size:15px">
+      ${bodyHtml}
+    </div>
+    <div style="padding:16px 24px;border-top:1px solid #f3f4f6;background:#f9fafb;color:#6b7280;font-size:12px">
+      Sent by <a href="${esc(siteUrl)}" style="color:#d9282f;text-decoration:none;font-weight:600">ENGen</a> · Engineering Notebook Generator
+    </div>
+  </div>
+</body>
+</html>`;
 }
 
 export function resolveNotificationTemplate(
