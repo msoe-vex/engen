@@ -459,7 +459,6 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
   app.patch("/org/:orgId/members/:uid", async (request, reply) => {
     const user = getUser(request);
     const { orgId, uid } = request.params as { orgId: string; uid: string };
-    const callerRole = await requireOrgMember(user, orgId, "admin");
     const body = request.body as {
       role?: OrgRole;
       status?: "active" | "alumni";
@@ -468,6 +467,16 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       title?: string | null;
       public?: boolean | null;
     };
+    const isSelfProfileOnly =
+      user.uid === uid &&
+      body.role === undefined &&
+      body.status === undefined &&
+      body.public === undefined;
+    const callerRole = await requireOrgMember(
+      user,
+      orgId,
+      isSelfProfileOnly ? "member" : "admin"
+    );
     const path = memberPath(orgId, uid);
     const snap = await store().get(path);
     if (!snap) return reply.code(404).send({ error: "not found" });
@@ -707,6 +716,17 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       joinedAt,
     }) as OrgMember;
     await store().set(memberPath(invite.orgId, user.uid), member as Record<string, unknown>);
+    const orgSnap = await store().get(orgPath(invite.orgId));
+    const orgData = orgSnap ? (withoutId(orgSnap) as { name?: string; slug?: string }) : null;
+    const ts = nowIso();
+    await store().set(orgMembershipPath(user.uid, invite.orgId), omitUndefined({
+      orgId: invite.orgId,
+      name: orgData?.name || invite.orgId,
+      slug: orgData?.slug,
+      role: finalRole,
+      createdAt: joinedAt,
+      updatedAt: ts,
+    }) as Record<string, unknown>);
     return { orgId: invite.orgId, member };
   });
 

@@ -967,6 +967,30 @@ export function NotebookShell({ children }: { children: ReactNode }) {
               <LoadingBlock label="Loading notebook…" />
             </div>
           )}
+          {!notebookUnavailable && (
+            <nav
+              aria-label="Notebook sections"
+              className="flex md:hidden items-center gap-1 overflow-x-auto border-b border-nb-outline-variant/30 bg-nb-surface-low px-2 py-1.5 shrink-0"
+            >
+              {navItems.map((item) => {
+                const active = item.id === activeNav;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => router.push(item.href)}
+                    className={`shrink-0 rounded-nb-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      active
+                        ? "bg-nb-primary text-white"
+                        : "text-nb-on-surface-variant hover:bg-nb-surface-mid"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
           {!notebookUnavailable && showEntryList && narrow ? (
             activeEntryId ? (
               <>
