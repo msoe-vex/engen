@@ -65,3 +65,18 @@
 ## Phase: Remove BusyTeX & Simplify `notebook/` Submodule
 - **Goal:** Clean up the codebase and slim down `website` by removing the untested in-browser BusyTeX compile fallback (`texlyre-busytex`, `website/public/busytex/*`, `busytex.ts`, `compileCloudNotebook.ts`, and `runBusyTexEscape()` in `CloudNotebookCompiler.tsx`).
 - **Submodule cleanup:** Revisit the `notebook/` LaTeX template submodule to see what can be simplified or removed now that compilation is handled by `services/compile`.
+
+---
+
+## Phase: Bug Fixes
+- **Demote platform admin:** Demoting a platform admin (`service_admin` → regular user) currently doesn't work — investigate and fix both the backend route and `/admin` UI, and add a test case.
+- **Mobile notebook page view:** The notebook page view is currently broken on mobile — audit layout, editor toolbar, side rail, and entry viewports on narrow screens and fix responsive behavior.
+
+---
+
+## Phase: Mobile & Narrow-Screen Optimization
+- **Goal:** Make all pages and components usable on mobile and narrow viewports without cramped layouts or unreadable truncation.
+- **Scope:**
+  - Ensure containers, toolbars, tables, and sidebars scroll horizontally/vertically where needed instead of squeezing sibling content.
+  - Fix aggressive text truncation (`truncate` / `min-w-0` issues) where labels/titles get cut off after a few characters (e.g. `AB...`).
+  - Audit all `website/src/app/(app)/` and `website/src/app/(public)/` pages at mobile breakpoints (`375px`–`640px`).
