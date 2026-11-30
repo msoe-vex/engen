@@ -19,5 +19,14 @@ Client filters; BusyTeX status callbacks; `workspaceState.assetCache` for sessio
 
 ## Gaps
 
-- No published p95 latency targets for Core list APIs
 - Server search / pagination for very large notebooks — [backlog](../backlog.md)
+
+## Latency Targets (p95)
+
+- **Health & lightweight API reads (`GET /health`, `GET /org`):** `p95 < 200ms`
+- **Standard Firestore-backed CRUD:** `p95 < 500ms`
+- **WebSocket handshake (`wss://collab`):** `p95 < 300ms`
+- **Cold start (scale-from-zero):** `p95 < 2,000ms`
+- **Async workers (`compile` / `judge`):** `p95 < 30s`
+
+Verified via `k6` load testing ([load-testing.md](../../guides/load-testing.md), latest report: [load-report.md](../../../scripts/load-report.md)).

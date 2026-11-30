@@ -1,3 +1,2 @@
 .env
-k6-summary.json
-load-report.md
+.venv/

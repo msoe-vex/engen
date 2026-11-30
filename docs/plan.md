@@ -59,3 +59,9 @@
   - **Per-notebook roles:** Should each notebook have its own `admin` / `member` (and/or `viewer`) levels, rather than relying only on org-level roles + access lists?
   - **Fine-grained capabilities:** Should running **Judge** and **Compile** (or publishing/sharing) require specific roles or permissions (e.g. notebook admin vs. any notebook member)?
   - **Docs & tests:** Document the final RBAC matrix in `docs/` and add unit/route tests for every role and boundary.
+
+---
+
+## Phase: Remove BusyTeX & Simplify `notebook/` Submodule
+- **Goal:** Clean up the codebase and slim down `website` by removing the untested in-browser BusyTeX compile fallback (`texlyre-busytex`, `website/public/busytex/*`, `busytex.ts`, `compileCloudNotebook.ts`, and `runBusyTexEscape()` in `CloudNotebookCompiler.tsx`).
+- **Submodule cleanup:** Revisit the `notebook/` LaTeX template submodule to see what can be simplified or removed now that compilation is handled by `services/compile`.
