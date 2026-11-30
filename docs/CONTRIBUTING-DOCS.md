@@ -31,3 +31,5 @@ For any non-trivial feature or architecture change:
 - [ ] API/schema/env-vars updated if contracts changed
 - [ ] ADR added if a new non-goal or platform choice landed
 - [ ] No second copy of the same fact across `specs/` and `architecture/`
+
+Always create or update test cases to verify every new feature and bug fix.

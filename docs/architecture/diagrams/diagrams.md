@@ -2,6 +2,16 @@
 
 Canonical pictures of how services talk. Contracts stay in [api-contracts](../03-reference/api-contracts.md); decisions in [ADRs](./decisions/). Related narrative: [overview](./overview.md), [realtime](./realtime.md), [tenancy-acl](./tenancy-acl.md).
 
+## Cloud & Legacy Overview
+
+Source: [overview.drawio](./overview.drawio)
+
+### Cloud Architecture
+![ENGen Cloud Architecture Overview](./cloud_overview.jpg)
+
+### Legacy Architecture (SPA + GitHub)
+![ENGen Legacy Architecture Overview](./legacy_overview.jpg)
+
 ## System context
 
 Browser clients talk to **Core** (REST + SSE) and **Collab** (Yjs WSS). Workers never accept browser traffic — Core dispatches jobs over the internal network.

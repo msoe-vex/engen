@@ -1,63 +1,88 @@
-# Engineering Notebook Editor
+# Engineering Notebook Editor (ENGen)
 
-Cloud-native engineering notebook: **Firebase Auth**, **Firestore + GCS** storage, and **Hocuspocus/Yjs** realtime collaboration on Google Cloud Run.
+Cloud-native collaborative engineering notebook built with a microservices architecture on **Google Cloud Run**: **Next.js + Better Auth** (`website`), **Fastify REST/SSE API** (`core`), **Hocuspocus/Yjs WebSocket** (`collab`), **XeLaTeX PDF worker** (`compile`), and **AI Rubric Judge worker** (`judge`), backed by **Firestore**, **Cloud Storage**, **Cloud Pub/Sub**, and **Resend**.
 
-There is **one live storage path** (GCP). GitHub / local FS / S3 are **not** sync backends. Portable backup is **ZIP download/upload** (last-write-wins on import). Optional LWW push/pull adapters can be added later once cloud is hardened.
+Live deployment: **https://engen.msoevex.com**
 
 ---
 
 ## Documentation map
 
-Full index (by audience): **[docs/README.md](docs/README.md)** · Agent steerage: **[AGENTS.md](AGENTS.md)**
+Full index: **[docs/README.md](docs/README.md)** · Agent & contributing guide: **[AGENTS.md](AGENTS.md)**
 
 | Doc | Purpose |
 | --- | --- |
-| **[docs/04-guides/local-development.md](docs/04-guides/local-development.md)** | Local stack: Docker APIs + host website, Firebase emulator |
-| [docs/00-product/vision.md](docs/00-product/vision.md) | Product vision & non-goals |
-| [docs/01-requirements/](docs/01-requirements/) | Features (FR-\*) & quality (NFR-\*) |
-| [docs/02-architecture/overview.md](docs/02-architecture/overview.md) | Service boundaries and data stores |
-| [docs/03-reference/api-contracts.md](docs/03-reference/api-contracts.md) | REST / WSS routes |
-| [docs/03-reference/schema.md](docs/03-reference/schema.md) | Firestore / GCS model |
-| [website/README.md](website/README.md) | Frontend env and Cloud Run image notes |
-| [website/LEGACY.md](website/LEGACY.md) | Legacy archive pointer |
-| [services/core/README.md](services/core/README.md) | Core API |
-| [services/collab/README.md](services/collab/README.md) | Realtime collab |
-| [notebook/README.md](notebook/README.md) | LaTeX template submodule |
-| [infra/terraform/](infra/terraform/) | Terraform infrastructure & Cloud Run provisioning |
-| [infra/docker-compose.yml](infra/docker-compose.yml) | Local full stack |
-| [infra/docker-compose.dev.yml](infra/docker-compose.dev.yml) | Hot-reload overlay (`tsx watch` for APIs) |
+| **[docs/architecture/diagrams/diagrams.md](docs/architecture/diagrams/diagrams.md)** | System architecture & flow diagrams (Cloud + Legacy) |
+| **[docs/guides/local-development.md](docs/guides/local-development.md)** | Local stack: Docker APIs + host website |
+| **[docs/guides/external-services-setup.md](docs/guides/external-services-setup.md)** | OAuth, Resend, AI providers, and GCP setup |
+| **[docs/reference/api-contracts.md](docs/reference/api-contracts.md)** | REST & WebSocket API routes |
+| **[docs/reference/schema.md](docs/reference/schema.md)** | Firestore & GCS data model |
+| **[infra/terraform/](infra/terraform/)** | Terraform infrastructure & Cloud Run provisioning |
 
 ---
 
 ## Repository layout
 
-```
-website/           # Next.js — cloud UI at /  (+ archive/legacy/ for old shell)
-services/core/     # Auth, orgs, notebooks, entries, assets, rubrics/judgments, Vertex /ai/complete, BusyTeX
-services/collab/   # Hocuspocus / Yjs
-packages/shared/   # v5 types, nested paths, ZIP migrate
-infra/             # compose, emulators, Cloud Run, BusyTeX upload
-docs/              # product · FR/NFR · architecture · reference · guides · ops
-loadtest/          # k6 smoke
-notebook/          # LaTeX templates
+```text
+website/           # Next.js SSR + Better Auth UI
+services/core/     # Fastify API, RBAC, usage stats, /internal/*
+services/collab/   # Hocuspocus / Yjs realtime collaboration (WSS)
+services/compile/  # Pub/Sub-triggered XeLaTeX PDF worker
+services/judge/    # Pub/Sub-triggered AI rubric judge worker
+packages/shared/   # Shared types, schemas, and LaTeX generators
+infra/             # Docker Compose + Terraform Cloud Run config
+scripts/           # k6 load tests & Markdown performance report generator
+docs/              # Architecture, requirements, reference, guides
 ```
 
 ---
 
-## How to test locally
+## Installation & local development
 
-APIs in Docker (watch) + website on the host. Full steps: **[docs/04-guides/local-development.md](docs/04-guides/local-development.md)**.
+Full steps: **[docs/guides/local-development.md](docs/guides/local-development.md)**.
 
 ```bash
-# Terminal 1
+# Terminal 1 — start emulators & backend services
 cd infra
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build firebase gcs core collab
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
-# Terminal 2
+# Terminal 2 — start Next.js website
 cd website && npm install && npm run dev
 ```
 
-1. Open **http://localhost:3000**
+Open **http://localhost:3000**.
+
+---
+
+## API documentation & simple use cases
+
+Full route reference: **[docs/reference/api-contracts.md](docs/reference/api-contracts.md)**.
+
+- **Health check:**
+  ```bash
+  curl https://api.engen.msoevex.com/health
+  ```
+- **List your organizations (authenticated):**
+  ```bash
+  curl -H "Authorization: Bearer <token>" https://api.engen.msoevex.com/org
+  ```
+- **Create an organization:**
+  ```bash
+  curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+    -d '{"name":"MSOE VEX"}' https://api.engen.msoevex.com/org
+  ```
+- **Endpoint usage statistics (admin-only):**
+  Available in-app at `/admin` and via the administrative endpoint in `services/core`.
+
+---
+
+## Load testing & performance report
+
+Run the `k6` load test (ramping up to 100 VUs across REST + WebSockets) and generate [scripts/load-report.md](scripts/load-report.md):
+
+```bash
+python3 scripts/run-load-report.py
+```
 2. Dev token `service-admin` (or email via Auth emulator)
 3. Create org → notebook → entry
 4. Firebase Emulator UI: **http://localhost:4000**
@@ -119,23 +144,6 @@ Backend highlights: `AUTH_FALLBACK=true`, `FIRESTORE_EMULATOR_HOST`, `STORAGE_BA
 Deployments to GCP Cloud Run are fully automated on git push via **GitHub Actions** (`.github/workflows/deploy.yml`) and **Terraform** (`infra/terraform/`), deploying `website`, `core`, `collab`, `compile`, and `judge` with scale-to-zero (`min-instances: 0`).
 
 See the setup guide: [docs/04-guides/external-services-setup.md](docs/04-guides/external-services-setup.md).
-
----
-
-## BusyTeX assets
-
-No host TeX install required for in-browser compile.
-
-```bash
-cd website && npm run download:busytex && npm run bundle:template
-# optional: harvest host .sty files into public/latex (needs XeLaTeX on PATH)
-# BUNDLE_HOST_LATEX=1 npm run bundle:template
-GCS_BUCKET=your-bucket ASSETS_APP_VERSION=latest npx tsx infra/scripts/upload-busytex-assets.ts
-```
-
-- `download:busytex` → WASM engine + TeX Live packages (`public/busytex`, gitignored)
-- `bundle:template` → `notebook.sty`, fonts, template into `public/notebook-template`
-- Local: `website/public/…`. Compose/prod: `NEXT_PUBLIC_ASSETS_BASE_URL` → Core `/static/busytex/*`.
 
 ---
 
