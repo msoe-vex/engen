@@ -22,13 +22,13 @@ Audit auth/sessions, RBAC/tenant isolation, internal auth, XSS/SSRF/LaTeX sandbo
 | S5 | Medium | XSS/CSP/TipTap | **Audited** — [xss-csp-tiptap-audit.md](../../ops/xss-csp-tiptap-audit.md); CSP deferred; residual accepted for v1. |
 | S6 | Medium | LaTeX shell-escape | **Fixed** — `-no-shell-escape`. |
 | S7 | Medium | SSRF / outbound URL | **Hardened** — `assertSafeOutboundUrl` on BYOK `baseUrl`; code comments forbid future arbitrary URL fetch without the guard. |
-| S8 | Low | Pub/Sub no DLQ | **Defer** — see below; TF comments mark the gap. |
+| S8 | Low | Pub/Sub no DLQ | **Fixed** — DLQ topics + push to Core `/internal/jobs/dead-letter` → `failJob` (no re-dispatch). |
 | S9 | Low | Doc path drift | **Fixed**. |
 | S10 | Info | Restricted ACL team N+1 | **Optimized** — `requireNotebookAccess` uses denormalized `member.teamIds` (same as list); no per-team gets. |
 
 ### What is S8?
 
-**Pub/Sub dead-letter queue (DLQ).** Compile/judge wake via **push** subscriptions. If the worker returns errors (or is down), Pub/Sub **retries** the push. Without a DLQ, poison messages can retry for a long time, repeatedly waking Cloud Run (cost + noise). A DLQ topic + `dead_letter_policy` after N attempts parks those messages for inspection. **Deferred** — document/ops follow-up; not required to close the High findings.
+**Pub/Sub dead-letter queue (DLQ).** After 5 failed worker push attempts, messages go to `notebook-jobs-*-dlq` and Pub/Sub pushes to Core `POST /internal/jobs/dead-letter`, which calls `failJob` (terminal + SSE). **Never** re-enqueues onto compile/judge topics.
 
 ### What is S10?
 
@@ -59,4 +59,4 @@ Audit auth/sessions, RBAC/tenant isolation, internal auth, XSS/SSRF/LaTeX sandbo
 - [x] S5 audit doc written
 - [x] S7 outbound URL guard + future-proof comments
 - [x] S8 / S10 explained and deferred/accepted
-- [ ] Optional later: CSP enforce, Pub/Sub DLQ, public/private isolation contract tests
+- [ ] Optional later: CSP enforce, public/private isolation contract tests

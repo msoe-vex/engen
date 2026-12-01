@@ -89,3 +89,11 @@ resource "google_cloud_run_v2_service_iam_member" "judge_pubsub_invoker" {
   role     = "roles/run.invoker"
   member   = "serviceAccount:${google_service_account.run["pubsub_push"].email}"
 }
+
+# DLQ push targets Core (#47 S8). allUsers also exists on Core (S4); OIDC still used for app auth.
+resource "google_cloud_run_v2_service_iam_member" "core_pubsub_invoker" {
+  name     = google_cloud_run_v2_service.core.name
+  location = google_cloud_run_v2_service.core.location
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.run["pubsub_push"].email}"
+}

@@ -132,11 +132,37 @@ resource "google_pubsub_topic" "judge_jobs" {
   depends_on = [google_project_service.apis]
 }
 
+# #47 S8 — dead-letter topics (terminal). Push to Core fails the job; never re-dispatch.
+resource "google_pubsub_topic" "compile_jobs_dlq" {
+  name       = "notebook-jobs-compile-dlq"
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_pubsub_topic" "judge_jobs_dlq" {
+  name       = "notebook-jobs-judge-dlq"
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_pubsub_topic_iam_member" "compile_dlq_pubsub_publisher" {
+  topic  = google_pubsub_topic.compile_jobs_dlq.name
+  role   = "roles/pubsub.publisher"
+  member = local.pubsub_service_agent
+}
+
+resource "google_pubsub_topic_iam_member" "judge_dlq_pubsub_publisher" {
+  topic  = google_pubsub_topic.judge_jobs_dlq.name
+  role   = "roles/pubsub.publisher"
+  member = local.pubsub_service_agent
+}
+
 resource "google_pubsub_subscription" "compile_jobs" {
   name                 = "notebook-jobs-compile-worker"
   topic                = google_pubsub_topic.compile_jobs.name
   ack_deadline_seconds = 600
-  # #47 S8: no DLQ yet — failed pushes retry and can re-wake workers; see issue #47.
+  dead_letter_policy {
+    dead_letter_topic     = google_pubsub_topic.compile_jobs_dlq.id
+    max_delivery_attempts = 5
+  }
   push_config {
     push_endpoint = "${google_cloud_run_v2_service.compile.uri}/pubsub"
     oidc_token {
@@ -149,11 +175,53 @@ resource "google_pubsub_subscription" "judge_jobs" {
   name                 = "notebook-jobs-judge-worker"
   topic                = google_pubsub_topic.judge_jobs.name
   ack_deadline_seconds = 600
-  # #47 S8: no DLQ yet — failed pushes retry and can re-wake workers; see issue #47.
+  dead_letter_policy {
+    dead_letter_topic     = google_pubsub_topic.judge_jobs_dlq.id
+    max_delivery_attempts = 5
+  }
   push_config {
     push_endpoint = "${google_cloud_run_v2_service.judge.uri}/pubsub"
     oidc_token {
       service_account_email = google_service_account.run["pubsub_push"].email
+    }
+  }
+}
+
+# Pub/Sub forwarder must subscribe to the primary subscription to move messages to DLQ.
+resource "google_pubsub_subscription_iam_member" "compile_forwarder_subscriber" {
+  subscription = google_pubsub_subscription.compile_jobs.name
+  role         = "roles/pubsub.subscriber"
+  member       = local.pubsub_service_agent
+}
+
+resource "google_pubsub_subscription_iam_member" "judge_forwarder_subscriber" {
+  subscription = google_pubsub_subscription.judge_jobs.name
+  role         = "roles/pubsub.subscriber"
+  member       = local.pubsub_service_agent
+}
+
+resource "google_pubsub_subscription" "compile_jobs_dlq" {
+  name                 = "notebook-jobs-compile-dlq-core"
+  topic                = google_pubsub_topic.compile_jobs_dlq.name
+  ack_deadline_seconds = 60
+  push_config {
+    push_endpoint = "${google_cloud_run_v2_service.core.uri}/internal/jobs/dead-letter"
+    oidc_token {
+      service_account_email = google_service_account.run["pubsub_push"].email
+      audience              = "engen-core-dead-letter"
+    }
+  }
+}
+
+resource "google_pubsub_subscription" "judge_jobs_dlq" {
+  name                 = "notebook-jobs-judge-dlq-core"
+  topic                = google_pubsub_topic.judge_jobs_dlq.name
+  ack_deadline_seconds = 60
+  push_config {
+    push_endpoint = "${google_cloud_run_v2_service.core.uri}/internal/jobs/dead-letter"
+    oidc_token {
+      service_account_email = google_service_account.run["pubsub_push"].email
+      audience              = "engen-core-dead-letter"
     }
   }
 }
@@ -198,6 +266,15 @@ resource "google_cloud_run_v2_service" "core" {
       env {
         name  = "RESEND_FROM"
         value = "ENGen <engen@msoevex.com>"
+      }
+      env {
+        name  = "PUBSUB_PUSH_SERVICE_ACCOUNT"
+        value = google_service_account.run["pubsub_push"].email
+      }
+      env {
+        # Must match oidc_token.audience on DLQ push subscriptions (#47 S8).
+        name  = "PUBSUB_OIDC_AUDIENCE"
+        value = "engen-core-dead-letter"
       }
       env {
         name = "APP_SECRETS_JSON"

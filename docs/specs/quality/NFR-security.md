@@ -29,7 +29,7 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 - Finer per-entry ACLs not required yet
 - In-memory rate limits are per Core instance (Cloud Run multi-instance is best-effort) — #47 S2 deferred
 - CSP not yet deployed — #47 S5 audited ([xss-csp-tiptap-audit](../../ops/xss-csp-tiptap-audit.md)); enforce later
-- Pub/Sub DLQ — #47 S8 deferred (retry storms if workers fail)
+- ~~Pub/Sub DLQ~~ — #47 S8 fixed (DLQ → Core failJob, no re-dispatch)
 
 ## Hardening (current)
 

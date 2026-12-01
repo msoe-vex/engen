@@ -31,6 +31,7 @@ Fail closed unless `NODE_ENV=development|test` **and** `ALLOW_INSECURE_INTERNAL=
 | Surface | Notes |
 | --- | --- |
 | `/internal/jobs/*` | worker progress/complete/fail |
+| `POST /internal/jobs/dead-letter` | Pub/Sub DLQ push (OIDC push SA **or** `X-Internal-Secret`); marks job failed — **no** re-dispatch (#47 S8) |
 | `/internal/compile/*` | snapshot / export / progress |
 | `/internal/metadata/*` | MetadataStore proxy |
 | `/internal/judge/*` | rubric + score callbacks |
