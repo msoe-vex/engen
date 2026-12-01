@@ -18,15 +18,6 @@ data "google_project" "project" {}
 
 locals {
   registry = "${var.region}-docker.pkg.dev/${var.project_id}/engineering-notebook"
-  secrets = toset([
-    "better-auth-secret",
-    "internal-service-secret",
-    "google-client-secret",
-    "github-client-secret",
-    "discord-client-secret",
-    "linkedin-client-secret",
-    "resend-api-key",
-  ])
 }
 
 resource "google_project_service" "apis" {
@@ -119,9 +110,10 @@ resource "google_storage_bucket" "notebook_assets" {
   }
 }
 
-resource "google_secret_manager_secret" "secrets" {
-  for_each  = local.secrets
-  secret_id = each.key
+# Values are written by scripts/sync-engen-app-secrets.sh (CI) — Terraform owns
+# the secret shell, IAM, and Cloud Run APP_SECRETS_JSON mounts only.
+resource "google_secret_manager_secret" "app_secrets" {
+  secret_id = "engen-app-secrets"
   replication {
     auto {}
   }
@@ -129,8 +121,7 @@ resource "google_secret_manager_secret" "secrets" {
 }
 
 resource "google_secret_manager_secret_iam_member" "cloud_run_secret_accessor" {
-  for_each  = google_secret_manager_secret.secrets
-  secret_id = each.value.secret_id
+  secret_id = google_secret_manager_secret.app_secrets.secret_id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
 }
@@ -224,15 +215,6 @@ resource "google_cloud_run_v2_service" "core" {
         value = var.project_id
       }
       env {
-        name = "BETTER_AUTH_SECRET"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["better-auth-secret"].secret_id
-            version = "latest"
-          }
-        }
-      }
-      env {
         name  = "CORS_ORIGIN"
         value = var.app_domain != "" ? "https://${var.app_domain},http://localhost:3000" : "http://localhost:3000"
       }
@@ -249,19 +231,10 @@ resource "google_cloud_run_v2_service" "core" {
         value = "ENGen <engen@msoevex.com>"
       }
       env {
-        name = "RESEND_API_KEY"
+        name = "APP_SECRETS_JSON"
         value_source {
           secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["resend-api-key"].secret_id
-            version = "latest"
-          }
-        }
-      }
-      env {
-        name = "INTERNAL_SERVICE_SECRET"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["internal-service-secret"].secret_id
+            secret  = google_secret_manager_secret.app_secrets.secret_id
             version = "latest"
           }
         }
@@ -304,27 +277,10 @@ resource "google_cloud_run_v2_service" "collab" {
         value = var.app_domain != "" ? "https://${var.app_domain}" : "http://localhost:3000"
       }
       env {
-        name  = "NOTIFICATION_PROVIDER"
-        value = "resend"
-      }
-      env {
-        name  = "RESEND_FROM"
-        value = "ENGen <engen@msoevex.com>"
-      }
-      env {
-        name = "RESEND_API_KEY"
+        name = "APP_SECRETS_JSON"
         value_source {
           secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["resend-api-key"].secret_id
-            version = "latest"
-          }
-        }
-      }
-      env {
-        name = "INTERNAL_SERVICE_SECRET"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["internal-service-secret"].secret_id
+            secret  = google_secret_manager_secret.app_secrets.secret_id
             version = "latest"
           }
         }
@@ -370,10 +326,10 @@ resource "google_cloud_run_v2_service" "compile" {
         value = "server"
       }
       env {
-        name = "INTERNAL_SERVICE_SECRET"
+        name = "APP_SECRETS_JSON"
         value_source {
           secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["internal-service-secret"].secret_id
+            secret  = google_secret_manager_secret.app_secrets.secret_id
             version = "latest"
           }
         }
@@ -415,10 +371,10 @@ resource "google_cloud_run_v2_service" "judge" {
         value = "notebook-jobs-judge-worker"
       }
       env {
-        name = "INTERNAL_SERVICE_SECRET"
+        name = "APP_SECRETS_JSON"
         value_source {
           secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["internal-service-secret"].secret_id
+            secret  = google_secret_manager_secret.app_secrets.secret_id
             version = "latest"
           }
         }
@@ -469,71 +425,26 @@ resource "google_cloud_run_v2_service" "website" {
         value = var.collab_domain != "" ? "wss://${var.collab_domain}" : replace(google_cloud_run_v2_service.collab.uri, "https://", "wss://")
       }
       env {
-        name = "BETTER_AUTH_SECRET"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["better-auth-secret"].secret_id
-            version = "latest"
-          }
-        }
-      }
-      env {
-        name = "INTERNAL_SERVICE_SECRET"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["internal-service-secret"].secret_id
-            version = "latest"
-          }
-        }
-      }
-      env {
         name  = "GOOGLE_CLIENT_ID"
         value = var.google_client_id
-      }
-      env {
-        name = "GOOGLE_CLIENT_SECRET"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["google-client-secret"].secret_id
-            version = "latest"
-          }
-        }
       }
       env {
         name  = "GITHUB_CLIENT_ID"
         value = var.github_client_id
       }
       env {
-        name = "GITHUB_CLIENT_SECRET"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["github-client-secret"].secret_id
-            version = "latest"
-          }
-        }
-      }
-      env {
         name  = "DISCORD_CLIENT_ID"
         value = var.discord_client_id
-      }
-      env {
-        name = "DISCORD_CLIENT_SECRET"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["discord-client-secret"].secret_id
-            version = "latest"
-          }
-        }
       }
       env {
         name  = "LINKEDIN_CLIENT_ID"
         value = var.linkedin_client_id
       }
       env {
-        name = "LINKEDIN_CLIENT_SECRET"
+        name = "APP_SECRETS_JSON"
         value_source {
           secret_key_ref {
-            secret  = google_secret_manager_secret.secrets["linkedin-client-secret"].secret_id
+            secret  = google_secret_manager_secret.app_secrets.secret_id
             version = "latest"
           }
         }

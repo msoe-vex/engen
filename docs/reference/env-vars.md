@@ -43,5 +43,21 @@ See [`website/.env.example`](../../website/.env.example).
 | `ALLOW_INSECURE_INTERNAL` | unset | `1` only for local smoke without a secret — never in prod |
 | `CORS_ORIGIN` | unset → allow all in non-prod | Comma-separated browser origins; production without it denies browser CORS |
 | `REQUIRE_INTERNAL_SECRET` | — | Legacy alias intent covered by fail-closed + `ALLOW_INSECURE_INTERNAL` |
+| `APP_SECRETS_JSON` | unset locally | **Cloud Run only.** Full JSON payload from Secret Manager `engen-app-secrets`, mounted as one env var. Runtime loaders expand keys into discrete env vars (see below). Leave unset for Compose / `.env`. |
 
-Deploy wiring: [external-services-setup.md](../04-guides/external-services-setup.md).
+### Cloud Run: `APP_SECRETS_JSON`
+
+Cloud Run cannot project JSON fields into separate env vars. Each service mounts Secret Manager `engen-app-secrets` as `APP_SECRETS_JSON` and expands it at process start via `loadAppSecretsFromEnv` (Node, `@engineering-notebook/shared`) or `load_app_secrets_from_env` (Python judge).
+
+JSON keys match the discrete env names apps already use:
+
+| JSON key | Used by |
+| --- | --- |
+| `BETTER_AUTH_SECRET` | website, core |
+| `INTERNAL_SERVICE_SECRET` | website, core, collab, compile, judge |
+| `GOOGLE_CLIENT_SECRET` / `GITHUB_CLIENT_SECRET` / `DISCORD_CLIENT_SECRET` / `LINKEDIN_CLIENT_SECRET` | website |
+| `RESEND_API_KEY` | core |
+
+Local Compose continues to set those discrete vars directly; without `APP_SECRETS_JSON` the loaders no-op. Explicit non-empty process env always wins over JSON.
+
+Deploy wiring: [external-services-setup.md](../guides/external-services-setup.md).

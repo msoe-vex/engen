@@ -21,6 +21,7 @@
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#55](https://github.com/msoe-vex/engen/issues/55) | Collapse GCP Secret Manager into one JSON secret | [55-collapse-gcp-secret-manager-json.md](./issues/55-collapse-gcp-secret-manager-json.md) |
 | [#46](https://github.com/msoe-vex/engen/issues/46) | Revisit Notebook & Org RBAC | [46-revisit-notebook-org-rbac.md](./issues/46-revisit-notebook-org-rbac.md) |
 | [#47](https://github.com/msoe-vex/engen/issues/47) | Full security audit | [47-full-security-audit.md](./issues/47-full-security-audit.md) |
 | [#48](https://github.com/msoe-vex/engen/issues/48) | Full privacy, legal & compliance audit | [48-full-privacy-legal-compliance-audit.md](./issues/48-full-privacy-legal-compliance-audit.md) |

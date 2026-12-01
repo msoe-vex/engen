@@ -1,9 +1,12 @@
 import { betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
+import { loadAppSecretsFromEnv } from "@engineering-notebook/shared";
 import { documentStoreAdapter } from "./documentStoreAdapter";
 import { getWebsiteDocumentStore } from "../api/httpDocumentStore";
 import { buildPasskeyPluginOptions, normalizeAuthBaseUrl } from "./passkeyConfig";
+
+loadAppSecretsFromEnv();
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
 // Skip secret validation during `next build` — secrets aren't injected at build time.

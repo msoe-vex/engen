@@ -11,7 +11,10 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from google.cloud import pubsub_v1
 
+from app.app_secrets import load_app_secrets_from_env
 from app.run_job import run_judge_job_safe
+
+load_app_secrets_from_env()
 
 app = FastAPI(title="notebook-judge", version="2.0.0")
 

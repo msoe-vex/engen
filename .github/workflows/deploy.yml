@@ -111,23 +111,16 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Sync secrets to GCP Secret Manager
-        run: |
-          sync_secret() {
-            local name="$1"
-            local val="$2"
-            if [ -n "$val" ]; then
-              gcloud secrets create "$name" --replication-policy="automatic" 2>/dev/null || true
-              printf '%s' "$val" | gcloud secrets versions add "$name" --data-file=-
-            fi
-          }
-          sync_secret "better-auth-secret" "${{ secrets.BETTER_AUTH_SECRET }}"
-          sync_secret "internal-service-secret" "${{ secrets.INTERNAL_SERVICE_SECRET }}"
-          sync_secret "google-client-secret" "${{ secrets.GOOGLE_CLIENT_SECRET }}"
-          sync_secret "github-client-secret" "${{ secrets.OAUTH_GITHUB_CLIENT_SECRET }}"
-          sync_secret "discord-client-secret" "${{ secrets.DISCORD_CLIENT_SECRET }}"
-          sync_secret "linkedin-client-secret" "${{ secrets.LINKEDIN_CLIENT_SECRET }}"
-          sync_secret "resend-api-key" "${{ secrets.RESEND_API_KEY }}"
+      - name: Sync engen-app-secrets
+        env:
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          INTERNAL_SERVICE_SECRET: ${{ secrets.INTERNAL_SERVICE_SECRET }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          OAUTH_GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_GITHUB_CLIENT_SECRET }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          LINKEDIN_CLIENT_SECRET: ${{ secrets.LINKEDIN_CLIENT_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: bash ./scripts/sync-engen-app-secrets.sh
 
       - uses: hashicorp/setup-terraform@v3
 
@@ -135,14 +128,14 @@ jobs:
         working-directory: infra/terraform
         run: |
           terraform init -backend-config="bucket=${{ env.GCP_PROJECT_ID }}-tfstate" -backend-config="prefix=terraform/state"
-          for s in better-auth-secret internal-service-secret google-client-secret github-client-secret discord-client-secret linkedin-client-secret resend-api-key; do
-            terraform import \
-              -var="project_id=${{ env.GCP_PROJECT_ID }}" \
-              -var="region=${{ env.GCP_REGION }}" \
-              -var="app_domain=${{ vars.APP_DOMAIN }}" \
-              "google_secret_manager_secret.secrets[\"$s\"]" \
-              "projects/${{ env.GCP_PROJECT_ID }}/secrets/$s" 2>/dev/null || true
-          done
+          # Import the new JSON secret (created by sync script). Legacy
+          # google_secret_manager_secret.secrets[*] stay in state so apply destroys them.
+          terraform import \
+            -var="project_id=${{ env.GCP_PROJECT_ID }}" \
+            -var="region=${{ env.GCP_REGION }}" \
+            -var="app_domain=${{ vars.APP_DOMAIN }}" \
+            google_secret_manager_secret.app_secrets \
+            "projects/${{ env.GCP_PROJECT_ID }}/secrets/engen-app-secrets" 2>/dev/null || true
           terraform import \
             -var="project_id=${{ env.GCP_PROJECT_ID }}" \
             -var="region=${{ env.GCP_REGION }}" \
