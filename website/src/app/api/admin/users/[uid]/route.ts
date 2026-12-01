@@ -21,7 +21,9 @@ export async function DELETE(
 
   try {
     const ctx = await auth.$context;
-    // Delete user and cascade delete their accounts and sessions in Better Auth
+    // Better Auth sessions/accounts only. Org memberships + profile cascade live in
+    // Core `DELETE /admin/users/:uid` (`cascadeDeleteUser`) — call that as well in
+    // the admin UI (either order is OK; Core owns metadata, this owns BA).
     await ctx.internalAdapter.deleteUser(uid);
     return NextResponse.json({ status: "deleted", uid });
   } catch (error) {

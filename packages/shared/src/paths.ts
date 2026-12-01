@@ -8,6 +8,19 @@ export function profilePath(uid: string): string {
   return `profile/${uid}`;
 }
 
+/** Normalize emails for uniqueness claims / invite matching. */
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/**
+ * Global email → uid uniqueness index (`emailClaim/{normalizedEmail}`).
+ * Primary and verified secondary emails must claim before use.
+ */
+export function emailClaimPath(email: string): string {
+  return `emailClaim/${normalizeEmail(email)}`;
+}
+
 export function orgMembershipPath(uid: string, orgId: string): string {
   return `profile/${uid}/orgMembership/${orgId}`;
 }

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import {
+  normalizeEmail,
   profilePath,
   type SecondaryEmail,
   type UserPreferences,
@@ -20,6 +21,7 @@ import {
   secondaryEmailVerifySchema,
 } from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
+import { claimEmail, releaseEmailClaim, type HttpishError } from "./cascades.js";
 
 function publicSecondaryEmails(list: SecondaryEmail[] | undefined) {
   return (list || []).map(({ email, verified, verifiedAt, addedAt }) => ({
@@ -123,6 +125,13 @@ export async function registerUserRoutes(
       updatedAt: ts,
     }) as UserProfile;
     await store().set(path, profile as unknown as Record<string, unknown>);
+    if (profile.email) {
+      try {
+        await claimEmail(profile.email, user.uid, "primary");
+      } catch {
+        // Best-effort claim on bootstrap; conflicts surface on secondary-email add.
+      }
+    }
     return profile;
   });
 
@@ -157,14 +166,23 @@ export async function registerUserRoutes(
     if (!profile) return reply.code(404).send({ error: "bootstrap required" });
     const body = parseBody(secondaryEmailSchema, request.body, reply);
     if (!body) return;
-    const email = body.email.trim().toLowerCase();
-    const primary = (user.email || profile.email || "").trim().toLowerCase();
+    const email = normalizeEmail(body.email);
+    const primary = normalizeEmail(user.email || profile.email || "");
     if (email === primary) {
       return reply.code(400).send({ error: "email is already your primary" });
     }
     const existing = profile.secondaryEmails || [];
     if (existing.some((e) => e.email === email)) {
       return reply.code(400).send({ error: "email already added" });
+    }
+    try {
+      await claimEmail(email, user.uid, "secondary");
+    } catch (err) {
+      const e = err as HttpishError;
+      if (e.statusCode === 409 || e.code === "email_taken") {
+        return reply.code(409).send({ error: "email_taken" });
+      }
+      throw err;
     }
     const verifyToken = randomUUID();
     const entry: SecondaryEmail = {
@@ -233,9 +251,9 @@ export async function registerUserRoutes(
     const path = profilePath(user.uid);
     const profile = (await store().get(path)) as UserProfile | null;
     if (!profile) return reply.code(404).send({ error: "bootstrap required" });
-    const email = decodeURIComponent((request.params as { email: string }).email)
-      .trim()
-      .toLowerCase();
+    const email = normalizeEmail(
+      decodeURIComponent((request.params as { email: string }).email)
+    );
     const next = (profile.secondaryEmails || []).filter((e) => e.email !== email);
     await store().set(
       path,
@@ -245,6 +263,7 @@ export async function registerUserRoutes(
       >,
       { merge: true }
     );
+    await releaseEmailClaim(email, user.uid);
     return { secondaryEmails: publicSecondaryEmails(next) };
   });
 

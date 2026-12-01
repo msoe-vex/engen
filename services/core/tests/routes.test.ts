@@ -253,4 +253,177 @@ describe("Core API routes", () => {
     expect(rmTeamMember.statusCode).toBe(200);
     expect(await store.get(`org/${orgId}/member/u1`)).toMatchObject({ teamIds: [] });
   });
+
+  it("invite re-accept merges member fields and never demotes role", async () => {
+    await store.set("org/o1", { name: "Org", slug: "org", createdAt: "2026-01-01T00:00:00Z" });
+    await store.set("org/o1/member/u1", {
+      uid: "u1",
+      role: "admin",
+      displayName: "Custom Name",
+      title: "Captain",
+      imageAssetId: "img1",
+      status: "alumni",
+      alumniAt: "2026-02-01T00:00:00Z",
+      public: false,
+      joinedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set("profile/u1/orgMembership/o1", {
+      orgId: "o1",
+      name: "Org",
+      slug: "org",
+      role: "admin",
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set("invite/inv1", {
+      id: "inv1",
+      orgId: "o1",
+      role: "member",
+      status: "pending",
+      createdBy: "a1",
+      createdAt: "2026-03-01T00:00:00Z",
+      expiresAt: "2099-01-01T00:00:00Z",
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/invites/inv1/accept",
+      headers: { authorization: "Bearer user-tok" },
+    });
+    expect(res.statusCode).toBe(200);
+    const member = await store.get("org/o1/member/u1");
+    expect(member).toMatchObject({
+      role: "admin",
+      displayName: "Custom Name",
+      title: "Captain",
+      imageAssetId: "img1",
+      status: "alumni",
+      alumniAt: "2026-02-01T00:00:00Z",
+      public: false,
+    });
+  });
+
+  it("DELETE member and DELETE org clear reverse orgMembership indexes", async () => {
+    await store.set("profile/a1", {
+      uid: "a1",
+      email: "a1@example.com",
+      platformRole: "service_admin",
+      grants: {},
+    });
+    const createOrg = await app.inject({
+      method: "POST",
+      url: "/org",
+      headers: { authorization: "Bearer user-tok" },
+      payload: { name: "Cascade Org" },
+    });
+    const orgId = createOrg.json().id as string;
+    await store.set(`org/${orgId}/member/u2`, {
+      uid: "u2",
+      role: "member",
+      joinedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set(`profile/u2/orgMembership/${orgId}`, {
+      orgId,
+      name: "Cascade Org",
+      role: "member",
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    });
+
+    const rm = await app.inject({
+      method: "DELETE",
+      url: `/org/${orgId}/members/u2`,
+      headers: { authorization: "Bearer user-tok" },
+    });
+    expect(rm.statusCode).toBe(200);
+    expect(await store.get(`org/${orgId}/member/u2`)).toBeNull();
+    expect(await store.get(`profile/u2/orgMembership/${orgId}`)).toBeNull();
+
+    const delOrg = await app.inject({
+      method: "DELETE",
+      url: `/org/${orgId}`,
+      headers: { authorization: "Bearer user-tok" },
+    });
+    expect(delOrg.statusCode).toBe(200);
+    expect(await store.get(`profile/u1/orgMembership/${orgId}`)).toBeNull();
+  });
+
+  it("PATCH org name refreshes membership summaries", async () => {
+    const createOrg = await app.inject({
+      method: "POST",
+      url: "/org",
+      headers: { authorization: "Bearer user-tok" },
+      payload: { name: "Old Name" },
+    });
+    const orgId = createOrg.json().id as string;
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/org/${orgId}`,
+      headers: { authorization: "Bearer user-tok" },
+      payload: { name: "New Name" },
+    });
+    expect(patch.statusCode).toBe(200);
+    expect(await store.get(`profile/u1/orgMembership/${orgId}`)).toMatchObject({
+      name: "New Name",
+      role: "owner",
+    });
+  });
+
+  it("DELETE /admin/users cascades memberships", async () => {
+    process.env.DEV_ADMIN_DELETE = "true";
+    await store.set("profile/u1", { uid: "u1", email: "u1@example.com", grants: {} });
+    await store.set("user/u1", { id: "u1", email: "u1@example.com" });
+    await store.set("org/o9", { name: "Z", createdAt: "2026-01-01T00:00:00Z" });
+    await store.set("org/o9/member/u1", { uid: "u1", role: "member", joinedAt: "2026-01-01T00:00:00Z" });
+    await store.set("profile/u1/orgMembership/o9", {
+      orgId: "o9",
+      name: "Z",
+      role: "member",
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    });
+
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/admin/users/u1",
+      headers: { authorization: "Bearer admin-tok" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(await store.get("org/o9/member/u1")).toBeNull();
+    expect(await store.get("profile/u1/orgMembership/o9")).toBeNull();
+    expect(await store.get("profile/u1")).toBeNull();
+    expect(await store.get("user/u1")).toBeNull();
+  });
+
+  it("POST secondary-emails rejects another account primary/verified secondary", async () => {
+    await store.set("profile/u1", {
+      uid: "u1",
+      email: "u1@example.com",
+      grants: {},
+      secondaryEmails: [],
+    });
+    await store.set("profile/other", {
+      uid: "other",
+      email: "taken@example.com",
+      grants: {},
+      secondaryEmails: [{ email: "alt@example.com", verified: true, addedAt: "2026-01-01T00:00:00Z" }],
+    });
+
+    const primaryClash = await app.inject({
+      method: "POST",
+      url: "/user/me/secondary-emails",
+      headers: { authorization: "Bearer user-tok" },
+      payload: { email: "taken@example.com" },
+    });
+    expect(primaryClash.statusCode).toBe(409);
+    expect(primaryClash.json().error).toBe("email_taken");
+
+    const secondaryClash = await app.inject({
+      method: "POST",
+      url: "/user/me/secondary-emails",
+      headers: { authorization: "Bearer user-tok" },
+      payload: { email: "alt@example.com" },
+    });
+    expect(secondaryClash.statusCode).toBe(409);
+  });
 });

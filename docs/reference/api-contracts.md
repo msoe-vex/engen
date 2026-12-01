@@ -56,18 +56,18 @@ Auth: `Authorization: Bearer <Firebase ID token | local uid>`
 - `GET /users/me` — includes `secondaryEmails[]` (no verify tokens)
 - `PATCH /users/me` — `{ displayName?, preferences? }`
   Preferences (non-secret): `theme`, `defaultAuthors`, `genai.{enabled,provider,models,baseUrls}`, `lastOrgId`, `explorerSort`. **Never store API keys.**
-- `POST /users/me/secondary-emails` `{ email }` — sends verify via `NotificationPort`
+- `POST /users/me/secondary-emails` `{ email }` — rejects **409 `email_taken`** if the address is another account’s primary or verified secondary (or already claimed); sends verify via `NotificationPort`
 - `POST /users/me/secondary-emails/verify` `{ token }`
-- `DELETE /users/me/secondary-emails/:email`
+- `DELETE /users/me/secondary-emails/:email` — releases the email uniqueness claim
 
 ### Organizations
 
 - `GET/POST /orgs`
-- `GET/PATCH/DELETE /orgs/:orgId` — PATCH may include `name`, `slug` (unique), `publicPage` (`visibility`, `about` / legacy `mission`, `logoAssetId`, announcement, cta, `sections`)
-- `GET/POST /orgs/:orgId/members`, `PATCH/DELETE /orgs/:orgId/members/:uid` — PATCH `{ role?, status?: active|alumni, imageAssetId?, displayName?, title?, public? }`; alumni cannot mutate (403)
+- `GET/PATCH/DELETE /orgs/:orgId` — PATCH may include `name`, `slug` (unique), `publicPage` (`visibility`, `about` / legacy `mission`, `logoAssetId`, announcement, cta, `sections`). Name/slug changes refresh `profile/*/orgMembership/{orgId}` summaries. DELETE clears member reverse indexes.
+- `GET/POST /orgs/:orgId/members`, `PATCH/DELETE /orgs/:orgId/members/:uid` — PATCH `{ role?, status?: active|alumni, imageAssetId?, displayName?, title?, public? }`; alumni cannot mutate (403). DELETE also removes `profile/{uid}/orgMembership/{orgId}` (+ team memberships).
 - `GET/PUT/DELETE /orgs/:orgId/donors|projects|events|social-links[/:itemId]` — org catalogs; each item has `public?: boolean` (default true). Site chrome + section gates via `PATCH /orgs/:orgId`.
 - `GET/POST /orgs/:orgId/invites`, `DELETE /orgs/:orgId/invites/:inviteId` — create may send email via `NotificationPort`; `status`: `pending`\|`accepted`\|`revoked` (DELETE soft-revokes pending invites)
-- `POST /invites/:inviteId/accept` — rejects expired/revoked/accepted invites; optional email match when invite has an email  
+- `POST /invites/:inviteId/accept` — rejects expired/revoked invites; optional email match when invite has an email. **Merge-on-accept:** if already a member, preserves `title` / `imageAssetId` / `status` / `alumniAt` / `public` / custom `displayName` and never demotes role; refreshes email + membership index only.
   Create sets `expiresAt` (default 14 days, `INVITE_TTL_DAYS` / body `expiresInDays`)
 
 ### Public (no auth)
@@ -174,7 +174,7 @@ Over-limit bodies return **413**. Clients should preflight with `assertUploadSiz
 - `GET /admin/metrics`
 - `GET /admin/users`, `GET /admin/users/:uid`
 - `PATCH /admin/users/:uid` — body may include `platformRole` (`"service_admin"` | `null`), `grants`, `displayName`. `null` clears the role (full document replace). Rejects self-demote and demoting the last `service_admin`.
-- `DELETE /admin/users/:uid` — development / `DEV_ADMIN_DELETE` only
+- `DELETE /admin/users/:uid` — development / `DEV_ADMIN_DELETE` only; cascades org members, `orgMembership` indexes, team memberships, contributor scrub, email claims, invites, then `profile` + `user` docs. Pair with website `DELETE /api/admin/users/:uid` for Better Auth sessions/accounts.
 - `GET /admin/orgs`
 
 ### Internal (collab)

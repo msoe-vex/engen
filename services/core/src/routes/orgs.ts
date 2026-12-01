@@ -103,6 +103,13 @@ import {
   purgeNotebookStorage, syncAssetUsedBy, assertNotebookAccess, assertNotebookWritable,
   generateUniqueOrgSlug, normalizeOrgSlug, RESERVED_SLUGS, resolveInviteStatus,
 } from "./orgHelpers.js";
+import {
+  clearOrgMembershipIndexesForOrg,
+  refreshOrgMembershipSummaries,
+  removeOrgMember,
+  syncOrgMembershipIndex,
+  upsertOrgMember,
+} from "./cascades.js";
 
 export async function registerOrgsRoutes(app: FastifyInstance, storage: StoragePort, notifications: NotificationPort) {
 
@@ -139,24 +146,19 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       createdAt: ts,
       updatedAt: ts,
     };
-    const member = omitUndefined({
-      uid: user.uid,
-      role: "owner" as const,
-      email: user.email,
-      displayName: user.displayName,
-      joinedAt: ts,
-    }) as OrgMember;
     await store().set(orgPath(id), org as unknown as Record<string, unknown>);
     await store().set(orgSlugPath(slug), { orgId: id, updatedAt: ts });
-    await store().set(memberPath(id, user.uid), member as unknown as Record<string, unknown>);
-    await store().set(orgMembershipPath(user.uid, id), {
-      orgId: id,
-      name: org.name,
-      slug: org.slug,
-      role: member.role,
-      createdAt: ts,
-      updatedAt: ts,
-    });
+    await upsertOrgMember(
+      id,
+      user.uid,
+      {
+        role: "owner",
+        email: user.email,
+        displayName: user.displayName,
+        joinedAt: ts,
+      },
+      { mode: "create" }
+    );
     return org;
   });
 
@@ -217,6 +219,12 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       return reply.code(400).send({ error: "no fields to update" });
     }
     await store().update(path, omitUndefined(patch));
+    if (patch.name !== undefined || patch.slug !== undefined) {
+      await refreshOrgMembershipSummaries(orgId, {
+        name: typeof patch.name === "string" ? patch.name : undefined,
+        slug: typeof patch.slug === "string" ? patch.slug : undefined,
+      });
+    }
     const { id: _ignoreId, ...existingRest } = existing as Organization & { id?: string };
     return { id: orgId, ...existingRest, ...patch };
   });
@@ -241,6 +249,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       await deleteCollectionDocs(teamMembersCollection(orgId, teamId));
       await store().delete(teamPath(orgId, teamId));
     }
+    await clearOrgMembershipIndexesForOrg(orgId);
     await deleteCollectionDocs(membersCollection(orgId));
 
     // Org catalogs + legacy publicMembers + notebook public keys
@@ -526,6 +535,15 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     }
 
     await store().update(path, omitUndefined(patch));
+    if (patch.role !== undefined) {
+      const orgSnap = await store().get(orgPath(orgId));
+      const orgData = orgSnap ? (withoutId(orgSnap) as unknown as Organization) : null;
+      await syncOrgMembershipIndex(uid, orgId, {
+        role: patch.role as OrgRole,
+        name: orgData?.name || orgId,
+        slug: orgData?.slug,
+      });
+    }
     return { ...targetMember, ...patch };
   });
 
@@ -547,7 +565,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       }
     }
 
-    await store().delete(memberPath(orgId, uid));
+    await removeOrgMember(orgId, uid);
     return { ok: true };
   });
 
@@ -693,40 +711,29 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       }
     }
     const existingSnap = await store().get(memberPath(invite.orgId, user.uid));
-    let finalRole: OrgRole = invite.role;
-    let joinedAt = nowIso();
-    if (existingSnap) {
-      const existing = withoutId(existingSnap) as unknown as OrgMember;
-      const roleRank: Record<OrgRole, number> = { owner: 3, admin: 2, member: 1 };
-      const currentRank = roleRank[existing.role] || 0;
-      const inviteRank = roleRank[invite.role] || 0;
-      // Never downgrade an existing member's role upon accepting an invite
-      if (currentRank >= inviteRank) {
-        finalRole = existing.role;
-      }
-      if (existing.joinedAt) {
-        joinedAt = existing.joinedAt;
-      }
-    }
-    const member = omitUndefined({
-      uid: user.uid,
-      role: finalRole,
-      email: user.email ?? invite.email,
-      displayName: user.displayName,
-      joinedAt,
-    }) as OrgMember;
-    await store().set(memberPath(invite.orgId, user.uid), member as Record<string, unknown>);
-    const orgSnap = await store().get(orgPath(invite.orgId));
-    const orgData = orgSnap ? (withoutId(orgSnap) as { name?: string; slug?: string }) : null;
-    const ts = nowIso();
-    await store().set(orgMembershipPath(user.uid, invite.orgId), omitUndefined({
-      orgId: invite.orgId,
-      name: orgData?.name || invite.orgId,
-      slug: orgData?.slug,
-      role: finalRole,
-      createdAt: joinedAt,
-      updatedAt: ts,
-    }) as Record<string, unknown>);
+    // Merge-on-accept: preserve title/image/status/alumniAt/public/custom displayName;
+    // never demote role. New members get profile displayName as a starting default.
+    const member = existingSnap
+      ? await upsertOrgMember(
+          invite.orgId,
+          user.uid,
+          {
+            role: invite.role,
+            email: user.email ?? invite.email,
+          },
+          { mode: "merge" }
+        )
+      : await upsertOrgMember(
+          invite.orgId,
+          user.uid,
+          {
+            role: invite.role,
+            email: user.email ?? invite.email,
+            displayName: user.displayName,
+            joinedAt: nowIso(),
+          },
+          { mode: "create" }
+        );
     return { orgId: invite.orgId, member };
   });
 

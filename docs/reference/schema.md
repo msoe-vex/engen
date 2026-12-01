@@ -193,8 +193,17 @@ URL: **`/o/:orgSlug/n/:key`** serves that link’s PDF via website → Core prox
 
 | Field | Notes |
 | --- | --- |
-| `user/{uid}.secondaryEmails[]` | `{ email, verified, verifiedAt? }` — invite matching when verified |
+| `profile/{uid}.secondaryEmails[]` | `{ email, verified, verifiedAt? }` — invite matching when verified |
+| `emailClaim/{normalizedEmail}` | Global uniqueness index → `{ uid, kind: primary\|secondary }` (#33) |
+| `profile/{uid}/orgMembership/{orgId}` | Reverse index of org membership (name/slug/role); kept in lockstep with `org/.../member` |
 | `user/{uid}.linkedProviders[]` | provider ids from IdP (informational; source of truth is IdP) |
+
+### Cascade invariants (#33)
+
+- **Invite accept** merges into an existing member (never full-replaces). Preserves `title`, `imageAssetId`, `status`, `alumniAt`, `public`, custom `displayName`; never demotes `role`.
+- **Remove member / delete org / delete user** clear `profile/{uid}/orgMembership/{orgId}` (and team memberships / contributor uids where applicable).
+- **Org rename/slug** refreshes denormalized fields on all membership summaries.
+- **User delete (dev/admin):** Core `cascadeDeleteUser` then website Better Auth `deleteUser` (sessions/accounts). Order either way is OK if both run; Core owns metadata, website owns BA.
 
 ### Notifications
 
