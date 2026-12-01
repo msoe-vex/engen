@@ -32,54 +32,47 @@ export {
 
 export { getLocalDateString } from "@/lib/utils";
 
-/** Local cache of Account → Preferences → default authors (synced via PATCH /users/me). */
+/**
+ * Local cache of Account → Preferences → default authors.
+ * Synced only via `userPreferences.ts` → PATCH /users/me (#41).
+ * Legacy keys `nb-last-authors` / `nb-last-author` are scrubbed (break/reset; no migration).
+ */
 const DEFAULT_AUTHORS_KEY = "nb-pref-default-authors";
-const LEGACY_LAST_AUTHORS_KEY = "nb-last-authors";
-const LEGACY_LAST_AUTHOR_KEY = "nb-last-author";
 
 export function readDefaultAuthors(): string[] {
   if (typeof window === "undefined") return [];
+  try {
+    localStorage.removeItem("nb-last-authors");
+    localStorage.removeItem("nb-last-author");
+  } catch {
+    /* ignore */
+  }
   try {
     const raw = localStorage.getItem(DEFAULT_AUTHORS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parseAuthors(parsed);
     }
-  } catch { /* ignore */ }
-  // One-shot migrate from old "last used on entry" keys.
-  try {
-    const legacyArr = localStorage.getItem(LEGACY_LAST_AUTHORS_KEY);
-    if (legacyArr) {
-      const parsed = JSON.parse(legacyArr);
-      if (Array.isArray(parsed)) {
-        const clean = parseAuthors(parsed);
-        if (clean.length) writeDefaultAuthors(clean);
-        localStorage.removeItem(LEGACY_LAST_AUTHORS_KEY);
-        localStorage.removeItem(LEGACY_LAST_AUTHOR_KEY);
-        return clean;
-      }
-    }
-  } catch { /* ignore */ }
-  const legacyOne = parseAuthors(localStorage.getItem(LEGACY_LAST_AUTHOR_KEY));
-  if (legacyOne.length) {
-    writeDefaultAuthors(legacyOne);
-    localStorage.removeItem(LEGACY_LAST_AUTHOR_KEY);
+  } catch {
+    /* ignore */
   }
-  return legacyOne;
+  return [];
 }
 
 export function writeDefaultAuthors(authors: string[]): void {
   if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem("nb-last-authors");
+    localStorage.removeItem("nb-last-author");
+  } catch {
+    /* ignore */
+  }
   const clean = parseAuthors(authors);
   if (clean.length === 0) {
     localStorage.removeItem(DEFAULT_AUTHORS_KEY);
-    localStorage.removeItem(LEGACY_LAST_AUTHORS_KEY);
-    localStorage.removeItem(LEGACY_LAST_AUTHOR_KEY);
     return;
   }
   localStorage.setItem(DEFAULT_AUTHORS_KEY, JSON.stringify(clean));
-  localStorage.removeItem(LEGACY_LAST_AUTHORS_KEY);
-  localStorage.removeItem(LEGACY_LAST_AUTHOR_KEY);
 }
 
 export const readLastAuthors = readDefaultAuthors;

@@ -487,6 +487,10 @@ export default function OrgPeoplePage() {
                   </>
                 )}
 
+                {!canManage && m.uid === currentUid && (
+                  <DropdownMenu items={memberMenuItems(m)} />
+                )}
+
                 {canManage && !isOwner && isTargetOwner && (
                   <span className="rounded-nb-md bg-nb-surface-low px-2 py-1 text-nb-caption font-medium text-nb-on-surface-variant">
                     Owner

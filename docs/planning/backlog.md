@@ -10,11 +10,9 @@
 | — | *(none open)* | — |
 
 ## P1 — Consolidation, Simplification & Data Integrity
-Implementation order (locked): **#35 → #34 → #33 → #42 → #41**. Work on `microservices` (no feature branches).
-
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#41](https://github.com/msoe-vex/engen/issues/41) | Standardize & consolidate user preferences | [41-standardize-consolidate-user-preferences.md](./issues/41-standardize-consolidate-user-preferences.md) |
+| — | *(none open)* | — |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
