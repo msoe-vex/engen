@@ -42,5 +42,5 @@ Fail closed unless `NODE_ENV=development|test` **and** `ALLOW_INSECURE_INTERNAL=
 1. Without secret (and without `ALLOW_INSECURE_INTERNAL`): `POST /internal/collab/connections` → 403 `internal_secret_required` or `internal_secret_invalid`.
 2. With wrong secret → 403.
 3. Restricted notebook as non-allowlisted member → 403 / omitted from list.
-4. Alumni write → 403 `alumni_readonly`.
+4. Alumni status is cosmetic (#61) — write access follows `role` / notebook ACL, not `status`.
 5. Public slug read OK when org visibility public.

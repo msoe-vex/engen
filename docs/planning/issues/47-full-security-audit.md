@@ -19,7 +19,7 @@ Audit auth/sessions, RBAC/tenant isolation, internal auth, XSS/SSRF/LaTeX sandbo
 | Theme | Snapshot | Severity lean |
 | --- | --- | --- |
 | **Auth / sessions** | Better Auth on website + Core `AuthPort` / bearer (FR-auth, NFR-security). Passkeys/MFA/OAuth documented. Session rate limit in-memory per instance. | Medium (multi-instance rate-limit gap) |
-| **RBAC / tenant isolation** | Central `rbac.ts`; restricted notebooks; service_admin bypass. **Alumni status not enforced** in `requireOrgMember` despite checklist. Public routes gated on `publicPage.visibility` / share links — needs systematic tests. | **High** (alumni write hole if status used in prod); Medium (isolation test debt) |
+| **RBAC / tenant isolation** | Central `rbac.ts`; restricted notebooks; service_admin bypass. Alumni is cosmetic (#61) — not an ACL gate. Public routes gated on `publicPage.visibility` / share links — needs systematic tests. | Medium (isolation test debt) |
 | **Internal auth** | `assertInternalSecret` fail-closed; prod boot requires `INTERNAL_SERVICE_SECRET`; insecure escape only `NODE_ENV=development\|test` + `ALLOW_INSECURE_INTERNAL=1`. | Low if prod secret always set; confirm env in deploy |
 | **XSS** | TipTap HTML rendering client-side; security headers on Core (`X-Content-Type-Options`, `X-Frame-Options`, etc.). Dedicated CSP / sanitizer review not completed this pass. | Medium (needs deeper review) |
 | **SSRF** | No full fetch-by-URL attack surface audit this pass; Judge/AI and any URL-ingest paths need explicit review later. | Medium (unverified) |
@@ -32,7 +32,7 @@ Audit auth/sessions, RBAC/tenant isolation, internal auth, XSS/SSRF/LaTeX sandbo
 
 | ID | Severity | Finding | Evidence | Recommended fix (later) |
 | --- | --- | --- | --- | --- |
-| S1 | **High** | Alumni `status` ignored by `requireOrgMember`; `allowAlumni` unused in body | `services/core/src/rbac.ts`; checklist claims `alumni_readonly` | Enforce status; return 403 on write; add tests |
+| S1 | **Resolved (#61)** | Alumni was mis-documented as read-only; product lock is cosmetic-only | `rbac.ts` + docs | Keep status out of ACL; do not reintroduce `alumni_readonly` |
 | S2 | Medium | In-memory rate limits ineffective across Cloud Run instances | `rateLimit.ts`, NFR-security Gaps | Shared store (Memorystore/Firestore) or edge limits for sensitive routes |
 | S3 | Medium | Default compute SA shared across services + token creator self-binding | `infra/terraform/main.tf` | Per-service SAs + least-privilege roles |
 | S4 | Medium | `allUsers` invoker on Core/Collab — security depends entirely on app auth | TF IAM members | Keep only if intentional; ensure no unauthenticated mutating routes; consider Cloud Armor / IAP later |
@@ -56,18 +56,18 @@ Audit auth/sessions, RBAC/tenant isolation, internal auth, XSS/SSRF/LaTeX sandbo
 ## Decisions (locked for this tranche)
 
 1. **Audit-only** — document findings; **no must-fix** in this step.
-2. Depends on #46 product locks for final “RBAC pass/fail”; alumni gap is valid **now** regardless.
-3. Critical/High disposition for later: file follow-ups or fix in a dedicated implementation tranche after Andrew prioritizes.
+2. Depends on #46 product locks for final “RBAC pass/fail”.
+3. **S1 alumni** dispositioned by #61 (cosmetic only — not a security hole).
+4. Remaining Critical/High disposition for later: file follow-ups or fix in a dedicated implementation tranche after Andrew prioritizes.
 
 ---
 
 ## Recommended next steps
 
-1. Fix **S1 alumni** promptly (shared with #46) even if full RBAC redesign waits.
-2. After #46 matrix lock, re-verify tenant isolation chapter and add contract tests.
-3. Schedule deeper XSS/SSRF/LaTeX reviews (S5–S7) as separate spikes if needed.
-4. Plan least-privilege SA split (S3) as infra follow-up — still no must-fix here.
-5. Update NFR-security Gaps + security-route-checklist when fixes land.
+1. After #46 matrix lock, re-verify tenant isolation chapter and add contract tests.
+2. Schedule deeper XSS/SSRF/LaTeX reviews (S5–S7) as separate spikes if needed.
+3. Plan least-privilege SA split (S3) as infra follow-up — still no must-fix here.
+4. Update NFR-security Gaps + security-route-checklist when fixes land.
 
 ---
 
@@ -75,6 +75,6 @@ Audit auth/sessions, RBAC/tenant isolation, internal auth, XSS/SSRF/LaTeX sandbo
 
 - [ ] Ranked findings dispositioned (fix / defer / accept risk) with owners.
 - [ ] Auth/session, RBAC/tenancy, internal auth, XSS/SSRF/LaTeX, TF/IAM each covered or N/A with evidence.
-- [ ] Alumni write actually 403 in automated tests.
+- [x] Alumni dispositioned: cosmetic only (#61); tests assert role ACL unchanged.
 - [ ] NFR-security + route checklist updated to match reality.
 - [ ] No silent close of High findings without disposition.

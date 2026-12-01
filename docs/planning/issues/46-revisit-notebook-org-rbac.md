@@ -24,7 +24,7 @@ Decide notebook creation/settings permissions, per-notebook roles, Judge/Compile
 
 Platform `service_admin` bypasses to owner-equivalent in `rbac.ts`.
 
-Membership status: `active` \| `alumni` stored on `members/{uid}`. Docs/checklist claim alumni are read-only.
+Membership status: `active` \| `alumni` on `members/{uid}` is **cosmetic only** (locked by #61) — not part of ACL.
 
 ### Notebook ACL (implemented)
 
@@ -39,7 +39,7 @@ Membership status: `active` \| `alumni` stored on `members/{uid}`. Docs/checklis
 
 | Action | Gate today |
 | --- | --- |
-| Create notebook `POST /org/:orgId/notebooks` | `requireOrgMember(user, orgId)` — **any active-looking member** (see alumni bug) |
+| Create notebook `POST /org/:orgId/notebooks` | `requireOrgMember(user, orgId)` — any org member by **role** (alumni label ignored — #61) |
 | List / get notebook | `canAccessNotebook` / `requireNotebookAccess` |
 | Patch notebook settings / ACL | `requireNotebookAccess`; archive via patch also role-checks admin/owner |
 | Archive / unarchive dedicated routes | Admin/owner (or service_admin) |
@@ -48,14 +48,9 @@ Membership status: `active` \| `alumni` stored on `members/{uid}`. Docs/checklis
 | Org settings / public page | Admin+ |
 | Public org page / public notebook PDF links | `publicPage.visibility` / share-link visibility on public routes |
 
-### Critical finding — alumni enforcement gap
+### Alumni (resolved — #61)
 
-`requireOrgMember` accepts `opts.allowAlumni` and `requireNotebookAccess` passes `allowAlumni: opts?.write === false`, but **`requireOrgMember` never reads `membership.status`**. Alumni are therefore **not** blocked from writes by the central helper, despite:
-
-- Checklist item: “Alumni write → 403 `alumni_readonly`”
-- FR/schema language that alumni cannot mutate
-
-This is shared with #47 and should be fixed in a later implementation step (likely before or as part of RBAC redesign).
+Product lock: alumni is **cosmetic only**. Dead `allowAlumni` opts removed from `rbac.ts`; docs/checklist no longer claim `alumni_readonly`. Do **not** reintroduce status-based ACL in the RBAC redesign.
 
 ### Private vs public isolation (survey snapshot)
 
@@ -82,10 +77,10 @@ Use this sequence when Andrew is ready to implement:
    - Who may edit **settings / ACL / branding / archive**
    - Whether **per-notebook roles** are **in** or **out** (recommend **out** unless a concrete coach/mentor workflow needs them)
    - Who may enqueue **Compile** and **Judge** (any notebook accessor vs admin+)
-   - **Alumni**: read-only vs soft-remove; which routes
+   - **Alumni**: locked cosmetic (#61) — out of ACL workshop scope
    - **Public isolation**: which org sections/assets appear only when public page / share link enabled
-2. **Encode in one place** — extend `rbac.ts` helpers (fix alumni check; avoid scattered route ifs). Prefer consolidate & simplify.
-3. **Tests** — contract tests for create/settings/judge/compile/alumni/public isolation (checklist smoke + automated).
+2. **Encode in one place** — extend `rbac.ts` helpers (avoid scattered route ifs). Prefer consolidate & simplify.
+3. **Tests** — contract tests for create/settings/judge/compile/public isolation (checklist smoke + automated).
 4. **Docs** — update `tenancy-acl.md`, FR-orgs, FR-notebooks, FR-compile, FR-genai-judge, FR-org-public-page, api-contracts, schema if fields change.
 5. **Only then** close #46 or split “implement matrix” follow-ups; feed locked matrix into #47 tenancy pass.
 
@@ -96,7 +91,7 @@ Use this sequence when Andrew is ready to implement:
 | Create notebook | Admin+ **or** keep member (product call) |
 | Settings / ACL / archive | Admin+ (or notebook “managers” if roles ever added) |
 | Compile / Judge enqueue | Any user with notebook access (current) **or** admin+ for Judge |
-| Alumni | Enforce read-only in `requireOrgMember` when `allowAlumni` false / write paths |
+| Alumni | Cosmetic label only (#61) — no ACL effect |
 | Per-notebook roles | **Out** unless workshop finds a must-have |
 | Public assets | Fail closed unless public page section or share link says otherwise |
 
@@ -105,16 +100,15 @@ Use this sequence when Andrew is ready to implement:
 ## Recommended next steps
 
 1. Run the redesign workshop and write the locked matrix into this file + `tenancy-acl.md`.
-2. Fix alumni enforcement in `rbac.ts` (+ tests) even if the broader redesign waits — shared #47 finding.
-3. Add isolation contract tests for public vs private assets.
+2. Add isolation contract tests for public vs private assets.
 4. Defer schema/UI for per-notebook roles unless explicitly locked **in**.
 
 ---
 
 ## Acceptance for later implementation
 
-- [ ] Product permission matrix locked (create, settings, compile/judge, alumni, public isolation).
+- [ ] Product permission matrix locked (create, settings, compile/judge, public isolation).
 - [ ] Per-notebook roles explicitly **in** or **out**.
-- [ ] Code + tests match matrix (including alumni + private asset/org detail isolation).
+- [ ] Code + tests match matrix (including private asset/org detail isolation).
 - [ ] `tenancy-acl` + FR docs + api-contracts updated.
-- [ ] Checklist “alumni write → 403” actually holds.
+- [x] Alumni remains cosmetic-only (#61) — no status-based ACL.

@@ -152,7 +152,10 @@ export type OrgMember = {
    * Show on the public org roster. Missing or true ⇒ public; false ⇒ org-only.
    */
   public?: boolean;
-  /** Missing ⇒ active (back-compat). */
+  /**
+   * People/public roster label only (`active` | `alumni`). Missing ⇒ active.
+   * Does **not** affect ACL/RBAC — see #61.
+   */
   status?: OrgMemberStatus;
   alumniAt?: string;
   joinedAt: string;

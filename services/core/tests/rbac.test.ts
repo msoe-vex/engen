@@ -103,14 +103,19 @@ describe("Core RBAC & Permission Enforcement", () => {
     expect(adminRole).toBe("admin");
   });
 
-  it("allows alumni members normally based on their role", async () => {
-    await memoryStore.set("org/org-xyz/member/user-123", { role: "member", status: "alumni" });
+  it("treats alumni as cosmetic — role ACL unchanged (#61)", async () => {
+    await memoryStore.set("org/org-xyz/member/user-123", { role: "admin", status: "alumni" });
 
-    const role = await requireOrgMember(normalUser, "org-xyz", "member");
-    expect(role).toBe("member");
+    // Alumni label does not revoke admin org powers
+    const role = await requireOrgMember(normalUser, "org-xyz", "admin");
+    expect(role).toBe("admin");
 
-    // Still enforces role hierarchy
-    await expect(requireOrgMember(normalUser, "org-xyz", "admin")).rejects.toThrow("forbidden");
+    const openNotebook = {
+      access: { mode: "org" as const, teamIds: [], userIds: [] },
+    };
+    await expect(
+      requireNotebookAccess(normalUser, "org-xyz", openNotebook, { write: true })
+    ).resolves.toBe("admin");
   });
 
   it("enforces notebook access permissions", async () => {

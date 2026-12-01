@@ -39,6 +39,8 @@ Core `canAccessNotebook` gates list/get and Judge / rubrics / judgments routes.
 
 Membership is strictly stored in `members/{uid}` (no fallback zombie-owner logic).
 
+**Alumni** (`members/{uid}.status` / `alumniAt`) is a **cosmetic People/public roster label only** (#61). It is **not** part of ACL/RBAC — `requireOrgMember` / notebook access use `role` (+ notebook access mode / archive) only.
+
 ## Invites & Share codes
 
 Create as org admin or owner → `expiresAt` (default 14d, configurable via `expiresInDays`) → shareable link or code.
