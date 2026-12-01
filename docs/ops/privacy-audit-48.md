@@ -1,9 +1,7 @@
-# #48 — Full privacy, legal & compliance audit
+# Privacy / compliance audit #48 — closed record
 
-- **GitHub Issue:** https://github.com/msoe-vex/engen/issues/48
-- **Priority:** P2
-- **Status:** Implemented on branch `cursor/48-privacy-compliance-fixes-e986` (merge to `microservices`)
-- **Branch policy:** Feature branch off `microservices`, then merge.
+- **GitHub:** https://github.com/msoe-vex/engen/issues/48 (closed)
+- **Landed:** `microservices` (merge `5b7ce64` / commit `c954244`)
 
 ## Details (original)
 

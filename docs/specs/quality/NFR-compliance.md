@@ -1,7 +1,7 @@
 # NFR-compliance: Compliance posture
 
 Status: partial (FERPA-minded hygiene target locked via [#48](https://github.com/msoe-vex/engen/issues/48))  
-Related: [NFR-privacy](./NFR-privacy.md), [NFR-security](./NFR-security.md), [privacy audit #48](../../planning/issues/48-full-privacy-legal-compliance-audit.md)
+Related: [NFR-privacy](./NFR-privacy.md), [NFR-security](./NFR-security.md), [privacy audit #48](../../ops/privacy-audit-48.md)
 
 ## Target posture
 
