@@ -58,6 +58,11 @@ import {
 } from "@/components/shell/NotebookSectionNav";
 import { NotebookWorkspaceProvider } from "@/components/notebook/NotebookWorkspaceContext";
 import type { EntryMeta } from "@/components/notebook/notebook-types";
+import {
+  MOBILE_ENTRY_LIST_DRAWER,
+  MOBILE_ENTRY_LIST_PANEL,
+  NOTEBOOK_CONTENT_SHELL,
+} from "@/lib/notebook/mobileLayout";
 
 function entryFromApi(raw: Record<string, unknown>): EntryMeta {
   return {
@@ -934,7 +939,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <div className={NOTEBOOK_CONTENT_SHELL}>
           {initialLoaded && notebookUnavailable && (
             <div className="flex min-h-0 flex-1 items-center justify-center p-6">
               <EmptyState
@@ -967,42 +972,19 @@ export function NotebookShell({ children }: { children: ReactNode }) {
               <LoadingBlock label="Loading notebook…" />
             </div>
           )}
-          {!notebookUnavailable && (
-            <nav
-              aria-label="Notebook sections"
-              className="flex md:hidden items-center gap-1 overflow-x-auto border-b border-nb-outline-variant/30 bg-nb-surface-low px-2 py-1.5 shrink-0"
-            >
-              {navItems.map((item) => {
-                const active = item.id === activeNav;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => router.push(item.href)}
-                    className={`shrink-0 rounded-nb-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                      active
-                        ? "bg-nb-primary text-white"
-                        : "text-nb-on-surface-variant hover:bg-nb-surface-mid"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-          )}
+          {/* Phone section nav is bottom tabs only (see NotebookSectionBottomTabs); no duplicate top strip. */}
           {!notebookUnavailable && showEntryList && narrow ? (
             activeEntryId ? (
               <>
                 {mobileExplorerOpen && (
-                  <div className="absolute inset-0 z-30 flex md:hidden">
+                  <div className={MOBILE_ENTRY_LIST_DRAWER}>
                     <button
                       type="button"
                       className="absolute inset-0 bg-black/40"
                       aria-label="Close entry list"
                       onClick={() => setMobileExplorerOpen(false)}
                     />
-                    <div className="relative z-10 flex h-full w-[min(100%,20rem)] flex-col bg-nb-surface-low shadow-nb-lg">
+                    <div className={MOBILE_ENTRY_LIST_PANEL}>
                       <NotebookEntryList
                         activeEntryId={activeEntryId}
                         collapsed={false}
@@ -1026,7 +1008,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
               </div>
             )
           ) : !notebookUnavailable && showEntryList && listCollapsed ? (
-            <div className="flex min-h-0 flex-1 overflow-hidden">
+            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
               <NotebookEntryList
                 activeEntryId={activeEntryId}
                 collapsed
@@ -1040,7 +1022,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
               ref={explorerPanelGroupRef}
               direction="horizontal"
               autoSaveId="nb-explorer-width"
-              className="min-h-0 flex-1"
+              className="min-h-0 min-w-0 flex-1"
             >
               <Panel
                 id="notebook-explorer"

@@ -12,6 +12,7 @@ import {
   type NotebookRealtimeEvent,
 } from "@/lib/api/notebookEvents";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
+import { entryCommentsAsideClass } from "@/lib/notebook/mobileLayout";
 
 type CommentRow = {
   id: string;
@@ -238,12 +239,15 @@ export function EntryCommentsPanel({
   open,
   onClose,
   onRequestOpen,
+  narrow = false,
 }: {
   entryId: string;
   editor: TiptapEditor | null;
   open: boolean;
   onClose: () => void;
   onRequestOpen?: () => void;
+  /** When true, dock as an overlay drawer instead of a fixed-width side rail. */
+  narrow?: boolean;
 }) {
   const { orgId, notebookId, isArchived } = useNotebookWorkspace();
   const [comments, setComments] = useState<CommentRow[]>([]);
@@ -435,7 +439,7 @@ export function EntryCommentsPanel({
       />
 
       {open ? (
-        <aside className="flex h-full w-72 shrink-0 flex-col border-l border-nb-outline-variant/30 bg-nb-surface">
+        <aside className={entryCommentsAsideClass(narrow)}>
           <div className="flex items-center justify-between gap-2 border-b border-nb-outline-variant/25 px-3 py-2">
             <h2 className="text-nb-label font-semibold text-nb-on-surface">Comments</h2>
             <div className="flex items-center gap-1">
