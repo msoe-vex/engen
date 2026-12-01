@@ -10,13 +10,15 @@
 | — | *(none open)* | — |
 
 ## P1 — Consolidation, Simplification & Data Integrity
+Implementation order (locked): **#35 → #34 → #33 → #42 → #41**. Work on `microservices` (no feature branches).
+
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#33](https://github.com/msoe-vex/engen/issues/33) | Consolidate metadata edits, deletes, and cascade helpers | [33-consolidate-metadata-edits-deletes-and-cascade-he.md](./issues/33-consolidate-metadata-edits-deletes-and-cascade-he.md) |
-| [#35](https://github.com/msoe-vex/engen/issues/35) | Remove entry content search (metadata-only filtering) | [35-remove-entry-content-search-metadata-only-filteri.md](./issues/35-remove-entry-content-search-metadata-only-filteri.md) |
+| [#35](https://github.com/msoe-vex/engen/issues/35) | Remove entry content search (metadata-only filtering) | [35-remove-entry-content-search-metadata-only-filterin.md](./issues/35-remove-entry-content-search-metadata-only-filterin.md) |
 | [#34](https://github.com/msoe-vex/engen/issues/34) | Remove BusyTeX and simplify notebook submodule | [34-remove-busytex-and-simplify-notebook-submodule.md](./issues/34-remove-busytex-and-simplify-notebook-submodule.md) |
-| [#41](https://github.com/msoe-vex/engen/issues/41) | Standardize & consolidate user preferences | [41-standardize-consolidate-user-preferences.md](./issues/41-standardize-consolidate-user-preferences.md) |
+| [#33](https://github.com/msoe-vex/engen/issues/33) | Consolidate metadata edits, deletes, and cascade helpers | [33-consolidate-metadata-edits-deletes-and-cascade-he.md](./issues/33-consolidate-metadata-edits-deletes-and-cascade-he.md) |
 | [#42](https://github.com/msoe-vex/engen/issues/42) | User profile vs org member identity (names & images) | [42-user-profile-vs-org-member-identity-names-images.md](./issues/42-user-profile-vs-org-member-identity-names-images.md) |
+| [#41](https://github.com/msoe-vex/engen/issues/41) | Standardize & consolidate user preferences | [41-standardize-consolidate-user-preferences.md](./issues/41-standardize-consolidate-user-preferences.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
