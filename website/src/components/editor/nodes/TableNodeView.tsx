@@ -256,9 +256,7 @@ export function TableNodeView({ node, deleteNode, editor, selected, getPos }: No
             getPos={getPos}
             attr="caption"
             value={node.attrs.caption || ""}
-            placeholder="Describe this table..."
-            required
-            missingMessage="Caption is required for this table."
+            placeholder="Describe this table (optional)..."
             multiline
             className="w-full bg-transparent border-none outline-none text-center text-xs font-medium italic text-nb-on-surface/50 group-hover/caption:text-nb-on-surface focus:text-nb-on-surface focus:opacity-100 transition-all leading-relaxed"
           />

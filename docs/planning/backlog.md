@@ -7,7 +7,7 @@
 ## P0 — Critical Bug Fixes & Core Correctness
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#25](https://github.com/msoe-vex/engen/issues/25) | Allow empty image captions/descriptions | [25-empty-image-captions.md](./issues/25-empty-image-captions.md) |
+| — | *(none open)* | — |
 
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |

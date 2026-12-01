@@ -249,9 +249,7 @@ export const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, db
             getPos={getPos}
             attr="caption"
             value={node.attrs.caption || ""}
-            placeholder="Add figure description..."
-            required
-            missingMessage="Caption is required for this image."
+            placeholder="Add figure description (optional)..."
             multiline
             className="w-full bg-transparent border-none outline-none text-center text-xs font-medium italic text-nb-on-surface/50 group-hover/caption:text-nb-on-surface focus:text-nb-on-surface focus:opacity-100 transition-all leading-relaxed"
           />
