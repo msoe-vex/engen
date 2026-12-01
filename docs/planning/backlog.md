@@ -7,17 +7,14 @@
 ## P0 — Critical Bug Fixes & Core Correctness
 | Issue | Title | Details |
 | --- | --- | --- |
-| — | *(none open)* | — |
 
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |
 | --- | --- | --- |
-| — | *(none open)* | — |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
-| — | *(none open)* | — |
 
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
