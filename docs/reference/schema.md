@@ -205,6 +205,15 @@ URL: **`/o/:orgSlug/n/:key`** serves that link’s PDF via website → Core prox
 - **Org rename/slug** refreshes denormalized fields on all membership summaries.
 - **User delete (dev/admin):** Core `cascadeDeleteUser` then website Better Auth `deleteUser` (sessions/accounts). Order either way is OK if both run; Core owns metadata, website owns BA.
 
+### Profile vs org member identity (#42)
+
+| Store | Fields | Who edits |
+| --- | --- | --- |
+| `profile/{uid}` | Default `displayName`, `imageAssetId` (avatar at `gcsKeys.profileAvatar(uid)`) | Self via `/account` |
+| `org/{orgId}/member/{uid}` | Independent `displayName`, `imageAssetId` (org asset) | Self + org admin/owner |
+
+On first membership create, Core **persists** profile defaults onto the member (name string + optional avatar byte copy into an org asset). After that, profile and member edits never clobber each other. Shared helper: `resolveMemberIdentity` (legacy unset rows only).
+
 ### Notifications
 
 No durable “mail queue” required in MVP; optional later `notificationLog/{id}` for admin audit. Provider secrets stay in env — [FR-notifications](../01-requirements/features/FR-notifications.md).

@@ -7,17 +7,21 @@ import {
   notebookShareLinksCollection,
   membersCollection,
   orgAssetPath,
+  profilePath,
+  resolveMemberIdentity,
   donorsCollection,
   projectsCollection,
   eventsCollection,
   socialLinksCollection,
   isPublicRecord,
   isPublicSection,
+  gcsKeys,
   type Organization,
   type OrgMember,
   type NotebookSummary,
   type NotebookShareLink,
   type AssetMetadata,
+  type UserProfile,
 } from "@engineering-notebook/shared";
 import { resolveExportPdfKey } from "../compile/recordCompileExport.js";
 import { resolvePublicShareLink } from "../compile/shareLinks.js";
@@ -46,21 +50,32 @@ export async function registerPublicRoutes(app: FastifyInstance, storage: Storag
   async function getEnrichedMembers(slug: string, orgId: string, isSectionEnabled: boolean) {
     if (!isSectionEnabled) return [];
     const orgMembers = await store().query(membersCollection(orgId));
-    return orgMembers
+    const publicMembers = orgMembers
       .map((d) => {
         const { id, ...rest } = d;
         return { ...(rest as OrgMember), uid: String(id) };
       })
-      .filter((m) => isPublicRecord(m))
-      .map((m) => ({
-        id: m.uid,
-        name: m.displayName || m.email || "Member",
-        role: m.title || undefined,
-        title: m.title,
-        status: m.status || "active",
-        imageAssetId: m.imageAssetId,
-        imageUrl: orgAssetPublicUrl(slug, m.imageAssetId),
-      }));
+      .filter((m) => isPublicRecord(m));
+    return Promise.all(
+      publicMembers.map(async (m) => {
+        const profile = (await store().get(profilePath(m.uid))) as UserProfile | null;
+        const identity = resolveMemberIdentity(m, profile);
+        const imageUrl = identity.imageAssetId
+          ? orgAssetPublicUrl(slug, identity.imageAssetId)
+          : identity.useProfileAvatar
+            ? `/public/u/${m.uid}/avatar`
+            : undefined;
+        return {
+          id: m.uid,
+          name: identity.displayName,
+          role: m.title || undefined,
+          title: m.title,
+          status: m.status || "active",
+          imageAssetId: identity.imageAssetId,
+          imageUrl,
+        };
+      })
+    );
   }
 
   async function getEnrichedCatalog(
@@ -328,6 +343,20 @@ export async function registerPublicRoutes(app: FastifyInstance, storage: Storag
       url,
       noindex: visibility === "unlisted",
     };
+  });
+
+  /** Public profile default avatar (account image used when member has no org override). */
+  app.get("/public/u/:uid/avatar", async (request, reply) => {
+    const { uid } = request.params as { uid: string };
+    const profile = (await store().get(profilePath(uid))) as UserProfile | null;
+    if (!profile?.imageAssetId) return reply.code(404).send({ error: "not found" });
+    const bytes = await storage.getObject(gcsKeys.profileAvatar(uid));
+    if (!bytes) return reply.code(404).send({ error: "not found" });
+    return reply
+      .header("Content-Type", "image/jpeg")
+      .header("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800")
+      .header("Content-Length", String(bytes.byteLength))
+      .send(bytes);
   });
 
   /**

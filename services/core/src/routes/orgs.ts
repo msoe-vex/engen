@@ -39,10 +39,13 @@ import {
   teamMembersCollection,
   gcsKeys,
   mergeMetadataValidationErrors,
+  profilePath,
+  resolveMemberIdentity,
   validateEntryMetadataFields,
   type Organization,
   type OrgMember,
   type OrgRole,
+  type UserProfile,
   type NotebookSummary,
   type NotebookAccess,
   type Team,
@@ -157,7 +160,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
         displayName: user.displayName,
         joinedAt: ts,
       },
-      { mode: "create" }
+      { mode: "create", storage }
     );
     return org;
   });
@@ -417,21 +420,21 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     await requireOrgReader(user, orgId);
     const rows = await store().query(membersCollection(orgId));
     const members = rows.map((d) => withoutId(d) as unknown as OrgMember);
-    const missingNames = members.filter((m) => !m.displayName);
-    if (missingNames.length > 0) {
-      await Promise.all(
-        missingNames.map(async (m) => {
-          try {
-            const uSnap = await store().get(userPath(m.uid));
-            if (uSnap?.displayName) {
-              m.displayName = uSnap.displayName as string;
-            }
-          } catch {
-            // ignore
-          }
-        })
-      );
-    }
+    // Legacy/unset rows: resolve displayName from profile (read-time only; do not persist).
+    await Promise.all(
+      members.map(async (m) => {
+        if (m.displayName && m.imageAssetId) return;
+        try {
+          const profile = (await store().get(profilePath(m.uid))) as UserProfile | null;
+          const resolved = resolveMemberIdentity(m, profile);
+          if (!m.displayName) m.displayName = resolved.displayName;
+          (m as OrgMember & { useProfileAvatar?: boolean }).useProfileAvatar =
+            resolved.useProfileAvatar;
+        } catch {
+          // ignore
+        }
+      })
+    );
     return members;
   });
 
@@ -452,15 +455,15 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     if (role === "owner" && callerRole !== "owner" && !isServiceAdmin(user)) {
       return reply.code(403).send({ error: "only owners can assign owner role" });
     }
-    const member = omitUndefined({
-      uid: body.uid,
-      role,
-      email: body.email,
-      joinedAt: nowIso(),
-    }) as OrgMember;
-    await store().set(
-      memberPath(orgId, body.uid),
-      member as unknown as Record<string, unknown>
+    const member = await upsertOrgMember(
+      orgId,
+      body.uid,
+      {
+        role,
+        email: body.email,
+        joinedAt: nowIso(),
+      },
+      { mode: "create", storage }
     );
     return member;
   });
@@ -721,7 +724,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
             role: invite.role,
             email: user.email ?? invite.email,
           },
-          { mode: "merge" }
+          { mode: "merge", storage }
         )
       : await upsertOrgMember(
           invite.orgId,
@@ -732,7 +735,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
             displayName: user.displayName,
             joinedAt: nowIso(),
           },
-          { mode: "create" }
+          { mode: "create", storage }
         );
     return { orgId: invite.orgId, member };
   });

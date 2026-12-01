@@ -54,8 +54,9 @@ Auth: `Authorization: Bearer <Firebase ID token | local uid>`
 - `GET /auth/session`
 - `POST /users/me/bootstrap`
 - `GET /users/me` — includes `secondaryEmails[]` (no verify tokens)
-- `PATCH /users/me` — `{ displayName?, preferences? }`
+- `PATCH /users/me` — `{ displayName?, imageAssetId?, preferences? }` — account defaults only; does **not** mutate org member overrides
   Preferences (non-secret): `theme`, `defaultAuthors`, `genai.{enabled,provider,models,baseUrls}`, `lastOrgId`, `explorerSort`. **Never store API keys.**
+- `PUT /users/me/avatar` — binary image upload for account default photo; `GET /users/me/avatar/url`; `DELETE /users/me/avatar`
 - `POST /users/me/secondary-emails` `{ email }` — rejects **409 `email_taken`** if the address is another account’s primary or verified secondary (or already claimed); sends verify via `NotificationPort`
 - `POST /users/me/secondary-emails/verify` `{ token }`
 - `DELETE /users/me/secondary-emails/:email` — releases the email uniqueness claim

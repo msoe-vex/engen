@@ -5,6 +5,8 @@ import {
   defaultNotebookAccess,
   memberPath,
   membersCollection,
+  profilePath,
+  resolveMemberIdentity,
   orgMembershipPath,
   orgMembershipsCollection,
   notebooksCollection,
@@ -564,12 +566,18 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
           const omSnap = await store().get(memberPath(orgId, uid));
           if (!omSnap) return null;
           const om = withoutId(omSnap) as OrgMember;
+          const profile = (await store().get(profilePath(uid))) as {
+            displayName?: string;
+            imageAssetId?: string;
+          } | null;
+          const identity = resolveMemberIdentity(om, profile);
           return {
             id: uid,
-            name: om.displayName || om.email || "Member",
+            name: identity.displayName,
             role: om.title || "Member",
             order,
-            imageAssetId: om.imageAssetId,
+            imageAssetId: identity.imageAssetId,
+            useProfileAvatar: identity.useProfileAvatar,
             orgMemberUid: uid,
           };
         })

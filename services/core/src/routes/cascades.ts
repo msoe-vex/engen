@@ -2,14 +2,17 @@
  * Shared membership / cascade helpers — single write authority for org members,
  * reverse orgMembership indexes, user/org deletes, and email uniqueness.
  */
+import { randomUUID } from "node:crypto";
 import {
   emailClaimPath,
+  gcsKeys,
   invitePath,
   memberPath,
   membersCollection,
   notebooksCollection,
   notebookPath,
   normalizeEmail,
+  orgAssetPath,
   orgMembershipPath,
   orgMembershipsCollection,
   orgPath,
@@ -18,6 +21,7 @@ import {
   teamsCollection,
   teamMemberPath,
   userPath,
+  type AssetMetadata,
   type OrgMember,
   type OrgRole,
   type Organization,
@@ -25,7 +29,10 @@ import {
 } from "@engineering-notebook/shared";
 import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
-import { deleteCollectionDocs, nowIso, safeDeletePath, withoutId } from "./orgHelpers.js";
+import type { StoragePort } from "../storage/storagePort.js";
+import { nowIso, safeDeletePath, withoutId } from "./orgHelpers.js";
+
+export const PROFILE_AVATAR_ID = "avatar";
 
 const ROLE_RANK: Record<OrgRole, number> = { owner: 3, admin: 2, member: 1 };
 
@@ -72,6 +79,58 @@ export async function clearOrgMembershipIndex(uid: string, orgId: string): Promi
   await safeDeletePath(orgMembershipPath(uid, orgId));
 }
 
+/** Copy profile default avatar bytes into a new org-scoped asset (persist-on-create). */
+export async function copyProfileAvatarToOrgAsset(
+  storage: StoragePort,
+  orgId: string,
+  uid: string
+): Promise<string | undefined> {
+  const store = getDocumentStore();
+  const profile = (await store.get(profilePath(uid))) as UserProfile | null;
+  if (!profile?.imageAssetId) return undefined;
+  const srcKey = gcsKeys.profileAvatar(uid);
+  const buf = await storage.getObject(srcKey);
+  if (!buf || buf.byteLength === 0) return undefined;
+  const id = randomUUID();
+  const gcsPath = gcsKeys.orgAsset(orgId, id, "compressed");
+  await storage.putObject(gcsPath, buf, "image/jpeg");
+  const asset: AssetMetadata = {
+    id,
+    contentType: "image/jpeg",
+    byteSize: buf.byteLength,
+    gcsPath,
+    createdBy: uid,
+    createdAt: nowIso(),
+    usedBy: [],
+  };
+  await store.set(orgAssetPath(orgId, id), omitUndefined({ ...asset }) as Record<string, unknown>);
+  return id;
+}
+
+/**
+ * Load profile defaults for first membership create (displayName + optional avatar copy).
+ */
+export async function profileDefaultsForNewMember(
+  storage: StoragePort | null,
+  orgId: string,
+  uid: string,
+  fallbackDisplayName?: string
+): Promise<{ displayName?: string; imageAssetId?: string }> {
+  const profile = (await getDocumentStore().get(profilePath(uid))) as UserProfile | null;
+  const displayName =
+    (profile?.displayName && profile.displayName.trim()) ||
+    (fallbackDisplayName && fallbackDisplayName.trim()) ||
+    undefined;
+  let imageAssetId: string | undefined;
+  if (storage && profile?.imageAssetId) {
+    imageAssetId = await copyProfileAvatarToOrgAsset(storage, orgId, uid);
+  }
+  return omitUndefined({ displayName, imageAssetId }) as {
+    displayName?: string;
+    imageAssetId?: string;
+  };
+}
+
 /**
  * Upsert an org member. `merge` never full-replaces an existing doc — preserves
  * title/imageAssetId/status/alumniAt/public/custom displayName unless patch sets them.
@@ -81,7 +140,7 @@ export async function upsertOrgMember(
   orgId: string,
   uid: string,
   patch: Partial<OrgMember> & { role?: OrgRole },
-  opts: { mode: "merge" | "create" }
+  opts: { mode: "merge" | "create"; storage?: StoragePort | null }
 ): Promise<OrgMember> {
   const store = getDocumentStore();
   const path = memberPath(orgId, uid);
@@ -91,7 +150,7 @@ export async function upsertOrgMember(
     : null;
 
   if (opts.mode === "create" && existing) {
-    return upsertOrgMember(orgId, uid, patch, { mode: "merge" });
+    return upsertOrgMember(orgId, uid, patch, { mode: "merge", storage: opts.storage });
   }
 
   const ts = nowIso();
@@ -103,15 +162,32 @@ export async function upsertOrgMember(
     else role = patch.role;
   }
 
+  let createDefaults: { displayName?: string; imageAssetId?: string } = {};
+  if (!existing && opts.mode === "create") {
+    createDefaults = await profileDefaultsForNewMember(
+      opts.storage ?? null,
+      orgId,
+      uid,
+      patch.displayName
+    );
+  }
+
   const member = omitUndefined({
     uid,
     role,
     email: patch.email !== undefined ? patch.email : existing?.email,
-    displayName:
-      patch.displayName !== undefined ? patch.displayName : existing?.displayName,
+    // On create, profileDefaults win over session/patch fallbacks so account defaults persist.
+    displayName: existing
+      ? patch.displayName !== undefined
+        ? patch.displayName
+        : existing.displayName
+      : createDefaults.displayName ?? patch.displayName,
     title: patch.title !== undefined ? patch.title : existing?.title,
-    imageAssetId:
-      patch.imageAssetId !== undefined ? patch.imageAssetId : existing?.imageAssetId,
+    imageAssetId: existing
+      ? patch.imageAssetId !== undefined
+        ? patch.imageAssetId
+        : existing.imageAssetId
+      : createDefaults.imageAssetId ?? patch.imageAssetId,
     public: patch.public !== undefined ? patch.public : existing?.public,
     status: patch.status !== undefined ? patch.status : existing?.status,
     alumniAt: patch.alumniAt !== undefined ? patch.alumniAt : existing?.alumniAt,

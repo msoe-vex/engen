@@ -83,7 +83,7 @@ describe("Core API routes", () => {
     const requireAuth = createAuthGuard(auth);
     app.addHook("preHandler", requireAuth);
 
-    await registerUserRoutes(app, createNotificationPort());
+    await registerUserRoutes(app, createNotificationPort(), storage);
     await registerAdminRoutes(app);
     await registerOrgRoutes(app, storage, createNotificationPort());
   });
@@ -425,5 +425,44 @@ describe("Core API routes", () => {
       payload: { email: "alt@example.com" },
     });
     expect(secondaryClash.statusCode).toBe(409);
+  });
+
+  it("new membership persists profile displayName defaults; account rename does not clobber override", async () => {
+    await store.set("profile/u1", {
+      uid: "u1",
+      email: "u1@example.com",
+      displayName: "Profile Default",
+      grants: {},
+    });
+    const createOrg = await app.inject({
+      method: "POST",
+      url: "/org",
+      headers: { authorization: "Bearer user-tok" },
+      payload: { name: "Identity Org" },
+    });
+    const orgId = createOrg.json().id as string;
+    expect(await store.get(`org/${orgId}/member/u1`)).toMatchObject({
+      displayName: "Profile Default",
+      role: "owner",
+    });
+
+    await app.inject({
+      method: "PATCH",
+      url: `/org/${orgId}/members/u1`,
+      headers: { authorization: "Bearer user-tok" },
+      payload: { displayName: "Org Override" },
+    });
+    await app.inject({
+      method: "PATCH",
+      url: "/user/me",
+      headers: { authorization: "Bearer user-tok" },
+      payload: { displayName: "New Profile Name" },
+    });
+    expect(await store.get(`org/${orgId}/member/u1`)).toMatchObject({
+      displayName: "Org Override",
+    });
+    expect(await store.get("profile/u1")).toMatchObject({
+      displayName: "New Profile Name",
+    });
   });
 });

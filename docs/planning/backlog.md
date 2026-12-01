@@ -14,7 +14,6 @@ Implementation order (locked): **#35 → #34 → #33 → #42 → #41**. Work on 
 
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#42](https://github.com/msoe-vex/engen/issues/42) | User profile vs org member identity (names & images) | [42-user-profile-vs-org-member-identity-names-images.md](./issues/42-user-profile-vs-org-member-identity-names-images.md) |
 | [#41](https://github.com/msoe-vex/engen/issues/41) | Standardize & consolidate user preferences | [41-standardize-consolidate-user-preferences.md](./issues/41-standardize-consolidate-user-preferences.md) |
 
 ## P2 — Security, RBAC & Compliance

@@ -139,7 +139,7 @@ for (const type of [
 
 app.register(async (scoped) => {
   scoped.addHook("preHandler", requireAuth);
-  await registerUserRoutes(scoped, notifications);
+  await registerUserRoutes(scoped, notifications, storage);
   await registerOrgRoutes(scoped, storage, notifications);
   await registerJudgeUserRoutes(scoped, storage);
   await registerAiRoutes(scoped);

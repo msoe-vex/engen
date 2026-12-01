@@ -210,6 +210,8 @@ export function socialLinksCollection(orgId: string): string {
 
 /** GCS object key builders (mirror Firestore nesting). */
 export const gcsKeys = {
+  /** Account default avatar (independent of org member photos). */
+  profileAvatar: (uid: string) => `profile/${uid}/avatar`,
   asset: (orgId: string, notebookId: string, assetId: string, variant: "compressed" | "original" = "compressed") =>
     `org/${orgId}/notebook/${notebookId}/asset/${assetId}/${variant}`,
   orgAsset: (orgId: string, assetId: string, variant: "compressed" | "original" = "compressed") =>
