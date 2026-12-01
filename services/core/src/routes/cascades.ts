@@ -30,7 +30,7 @@ import {
 import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 import type { StoragePort } from "../storage/storagePort.js";
-import { nowIso, safeDeletePath, withoutId } from "./orgHelpers.js";
+import { nowIso, safeDeleteObject, safeDeletePath, withoutId } from "./orgHelpers.js";
 
 export const PROFILE_AVATAR_ID = "avatar";
 
@@ -279,11 +279,36 @@ async function scrubContributorUid(orgId: string, uid: string): Promise<void> {
 }
 
 /**
- * Dev/admin user delete cascade (Core metadata). Better Auth sessions/accounts are
- * deleted separately by the website `DELETE /api/admin/users/:uid` route — call Core
- * cascade first (or after), then BA delete.
+ * Orgs where `uid` is the only owner — account delete must not orphan these.
+ * Caller should delete or transfer ownership first.
  */
-export async function cascadeDeleteUser(uid: string): Promise<void> {
+export async function listSoleOwnedOrgIds(uid: string): Promise<string[]> {
+  const store = getDocumentStore();
+  const memberships = await store.query(orgMembershipsCollection(uid));
+  const sole: string[] = [];
+  for (const m of memberships) {
+    if (String(m.role) !== "owner") continue;
+    const orgId = String(m.orgId || m.id);
+    const owners = await store.query(membersCollection(orgId), {
+      where: [{ field: "role", op: "==", value: "owner" }],
+    });
+    if (owners.length <= 1) sole.push(orgId);
+  }
+  return sole;
+}
+
+/**
+ * User delete cascade (Core metadata). Better Auth sessions/accounts are deleted
+ * separately by the website (`DELETE /api/account` self-service or
+ * `DELETE /api/admin/users/:uid` admin) — call Core cascade first (or after), then BA delete.
+ *
+ * Does **not** delete organizations or their notebooks/GCS. Sole owners must
+ * transfer or delete those orgs first (`listSoleOwnedOrgIds`).
+ */
+export async function cascadeDeleteUser(
+  uid: string,
+  storage?: StoragePort | null
+): Promise<void> {
   const store = getDocumentStore();
   const memberships = await store.query(orgMembershipsCollection(uid));
   for (const m of memberships) {
@@ -311,6 +336,10 @@ export async function cascadeDeleteUser(uid: string): Promise<void> {
 
   for (const email of emails) {
     await releaseEmailClaim(email, uid);
+  }
+
+  if (storage && profile?.imageAssetId) {
+    await safeDeleteObject(storage, gcsKeys.profileAvatar(uid));
   }
 
   await safeDeletePath(profilePath(uid));

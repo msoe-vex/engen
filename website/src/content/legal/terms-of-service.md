@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Effective Date:** November 26, 2026  
+**Effective Date:** December 1, 2026  
 **Product:** ENGen (Cloud Engineering Notebook Platform)  
 **Organization:** MSOE VEX Robotics (`msoe-vex`)
 
@@ -21,7 +21,7 @@ ENGen is a cloud-based collaborative platform designed for authoring, compiling,
 ## 3. User Accounts and Responsibilities
 * **Account Security:** You are responsible for safeguarding your login credentials (passwords, OAuth logins, and passkeys) and for all activity occurring under your account.
 * **Accurate Information:** You agree to provide accurate and complete information when registering an account.
-* **Student Safety & Age Requirements:** Users under the age of 18 should participate with the knowledge and guidance of a team mentor, parent, or adult coach.
+* **Student Safety & Age Requirements:** Users under the age of 18 should participate with the knowledge and guidance of a team mentor, parent, or adult coach. ENGen does not provide a certified COPPA parental-consent workflow.
 * **Acceptable Use:** You agree not to:
   1. Upload malicious code, viruses, or harmful payloads.
   2. Attempt to probe, bypass, or defeat the platform's security mechanisms, sandbox boundaries, or access control rules.
@@ -57,8 +57,9 @@ Organizations may choose to publish a public showcase page (`/o/[slug]`) display
 ---
 
 ## 7. Termination
-* You may stop using the Service and delete your account or organization at any time.
+* You may stop using the Service at any time. You may delete your account from **Account → Security** (after transferring or deleting any organizations you solely own). Organization owners may delete their organizations from organization settings.
 * We reserve the right to suspend or terminate accounts that violate these Terms, engage in abusive traffic generation, or compromise the security of other teams.
+* Deleting an account removes your profile and memberships; it does not by itself delete organization notebook content. Deleting an organization purges that organization’s notebooks and stored assets from active production systems.
 
 ---
 

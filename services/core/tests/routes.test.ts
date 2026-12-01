@@ -395,6 +395,75 @@ describe("Core API routes", () => {
     expect(await store.get("user/u1")).toBeNull();
   });
 
+  it("DELETE /user/me refuses sole org owners (#48 P1)", async () => {
+    await store.set("profile/u1", { uid: "u1", email: "u1@example.com", grants: {} });
+    await store.set("user/u1", { id: "u1", email: "u1@example.com" });
+    await store.set("org/owned", { name: "Mine", createdAt: "2026-01-01T00:00:00Z" });
+    await store.set("org/owned/member/u1", {
+      uid: "u1",
+      role: "owner",
+      joinedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set("profile/u1/orgMembership/owned", {
+      orgId: "owned",
+      name: "Mine",
+      role: "owner",
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    });
+
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/user/me",
+      headers: { authorization: "Bearer user-tok" },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: "sole_owner", orgIds: ["owned"] });
+    expect(await store.get("profile/u1")).toBeTruthy();
+  });
+
+  it("DELETE /user/me cascades when not a sole owner (#48 P1)", async () => {
+    await store.set("profile/u1", {
+      uid: "u1",
+      email: "u1@example.com",
+      grants: {},
+      imageAssetId: "avatar",
+    });
+    await store.set("user/u1", { id: "u1", email: "u1@example.com" });
+    await store.set("org/shared", { name: "Shared", createdAt: "2026-01-01T00:00:00Z" });
+    await store.set("org/shared/member/u1", {
+      uid: "u1",
+      role: "owner",
+      joinedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set("org/shared/member/u2", {
+      uid: "u2",
+      role: "owner",
+      joinedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set("profile/u1/orgMembership/shared", {
+      orgId: "shared",
+      name: "Shared",
+      role: "owner",
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set("emailClaim/u1@example.com", { uid: "u1", kind: "primary" });
+
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/user/me",
+      headers: { authorization: "Bearer user-tok" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ status: "deleted", uid: "u1" });
+    expect(await store.get("org/shared/member/u1")).toBeNull();
+    expect(await store.get("org/shared/member/u2")).toBeTruthy();
+    expect(await store.get("profile/u1")).toBeNull();
+    expect(await store.get("user/u1")).toBeNull();
+    expect(await store.get("emailClaim/u1@example.com")).toBeNull();
+  });
+
   it("POST secondary-emails rejects another account primary/verified secondary", async () => {
     await store.set("profile/u1", {
       uid: "u1",

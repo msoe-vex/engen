@@ -270,6 +270,9 @@ export const cloudApi = {
       `/user/me/secondary-emails/${encodeURIComponent(email)}`,
       { method: "DELETE" }
     ),
+  /** Core memberships/profile cascade. Follow with `DELETE /api/account` for Better Auth. */
+  deleteMe: () =>
+    coreFetch<{ status: string; uid: string }>("/user/me", { method: "DELETE" }),
 
   listOrgs: () => coreFetch<OrgSummary[]>("/org"),
   createOrg: (name: string) =>
