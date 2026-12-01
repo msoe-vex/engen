@@ -1,6 +1,6 @@
 # Core security route checklist
 
-Related: [NFR-security](../specs/quality/NFR-security.md), [env-vars](../reference/env-vars.md), [tenancy-acl](../architecture/tenancy-acl.md), [#47](../planning/issues/47-full-security-audit.md).
+Related: [NFR-security](../specs/quality/NFR-security.md), [env-vars](../reference/env-vars.md), [tenancy-acl](../architecture/tenancy-acl.md), [security audit #47](./security-audit-47.md).
 
 ## Public (no user bearer)
 

@@ -1,7 +1,7 @@
 # NFR-security: Security & tenancy
 
 Status: current  
-Related: [tenancy-acl](../../architecture/tenancy-acl.md), [FR-auth](../features/FR-auth.md), [FR-orgs](../features/FR-orgs.md), [security-route-checklist](../../ops/security-route-checklist.md), [#47](../../planning/issues/47-full-security-audit.md)
+Related: [tenancy-acl](../../architecture/tenancy-acl.md), [FR-auth](../features/FR-auth.md), [FR-orgs](../features/FR-orgs.md), [security-route-checklist](../../ops/security-route-checklist.md), [security audit #47](../../ops/security-audit-47.md), [XSS/CSP/TipTap (S5)](../../ops/xss-csp-tiptap-audit.md)
 
 ## Requirement
 

@@ -17,7 +17,6 @@
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#47](https://github.com/msoe-vex/engen/issues/47) | Full security audit | [47-full-security-audit.md](./issues/47-full-security-audit.md) |
 | [#48](https://github.com/msoe-vex/engen/issues/48) | Full privacy, legal & compliance audit | [48-full-privacy-legal-compliance-audit.md](./issues/48-full-privacy-legal-compliance-audit.md) |
 
 ## P3 — Frontend Polish, Mobile & Standardized UX

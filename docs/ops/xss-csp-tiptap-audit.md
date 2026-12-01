@@ -1,6 +1,15 @@
 # XSS / CSP / TipTap audit (#47 S5)
 
-Status: **audit complete** (2026-12-01 America/Chicago). Not a full penetration test.
+Status: **Closed with #47** — audit complete; residual risk **accepted for v1** (America/Chicago, 2026-12-01). Not a penetration test.
+
+## Locked decision
+
+| Item | Decision |
+| --- | --- |
+| TipTap JSON allowlist (`sanitizeTipTapDoc`) | **Keep** — adequate while bodies stay TipTap JSON, not HTML strings |
+| Core security headers (no CSP yet) | **Accept** for v1 |
+| Enforcing Content-Security-Policy | **Out of #47** — optional follow-up (report-only → enforce) |
+| DOMPurify / HTML sanitizer | **Only if** we introduce rich HTML CMS or `dangerouslySetInnerHTML` of user HTML |
 
 ## Surfaces
 
@@ -15,16 +24,12 @@ Status: **audit complete** (2026-12-01 America/Chicago). Not a full penetration 
 
 ## Findings
 
-1. **No Content-Security-Policy** on website or Core — defer hardening (nonce/hash CSP) as a follow-up; not blocking #47 close if accepted.
+1. **No Content-Security-Policy** on website or Core — deferred as a product follow-up; not required to close #47.
 2. **TipTap** relies on node-type allowlisting (`sanitizeTipTapDoc`) rather than DOMPurify on HTML strings — adequate for current JSON-only storage; **do not** introduce HTML paste → `dangerouslySetInnerHTML` without a sanitizer.
 3. **Asset/image URLs** from org/notebook content should stay on signed/app URLs (GCS via Core), not arbitrary remote scripts.
 
-## Recommendations (defer / follow-up)
+## Follow-ups (not blocking)
 
-- Add a report-only then enforcing CSP on website (default-src 'self'; connect-src Core/Collab/auth; img-src https data blob).
+- Report-only then enforcing CSP on website (`default-src 'self'`; `connect-src` Core/Collab/auth; `img-src` https data blob).
 - If any CMS field becomes rich HTML, use a single shared sanitizer (DOMPurify or isomorphic equivalent).
 - Keep Core 5xx non-echoing and TipTap schema strict.
-
-## Disposition
-
-**Accept residual risk for v1** with the controls above; CSP + deeper TipTap HTML review filed as deferred under #47 S5.
