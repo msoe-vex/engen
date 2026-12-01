@@ -1,6 +1,5 @@
 import {
   memberPath,
-  teamMemberPath,
   type NotebookAccess,
   type NotebookSummary,
   type OrgRole,
@@ -44,6 +43,8 @@ export type OrgMembership = {
    * Never used for ACL/RBAC — permissions are `role` (+ notebook access) only (#61 / #47 S1).
    */
   status: "active" | "alumni";
+  /** Denormalized team memberships (kept in sync by org team routes) — #47 S10. */
+  teamIds: string[];
 };
 
 export async function getOrgMembership(orgId: string, uid: string): Promise<OrgMembership | null> {
@@ -52,7 +53,10 @@ export async function getOrgMembership(orgId: string, uid: string): Promise<OrgM
   const role = (data.role as OrgRole) ?? null;
   if (!role) return null;
   const status = data.status === "alumni" ? "alumni" : "active";
-  return { role, status };
+  const teamIds = Array.isArray(data.teamIds)
+    ? (data.teamIds as unknown[]).map(String).filter(Boolean)
+    : [];
+  return { role, status, teamIds };
 }
 
 export async function getOrgRole(orgId: string, uid: string): Promise<OrgRole | null> {
@@ -62,20 +66,32 @@ export async function getOrgRole(orgId: string, uid: string): Promise<OrgRole | 
 
 /**
  * Org ACL check by **role only**. Member `status` (alumni) is ignored — cosmetic label (#61).
+ * Returns membership so callers can reuse denormalized `teamIds` (#47 S10).
  */
-export async function requireOrgMember(
+export async function requireOrgMembership(
   user: SessionUser,
   orgId: string,
   minRole: OrgRole = "member"
-): Promise<OrgRole> {
-  if (isServiceAdmin(user)) return "owner";
+): Promise<OrgMembership> {
+  if (isServiceAdmin(user)) {
+    return { role: "owner", status: "active", teamIds: [] };
+  }
   const membership = await getOrgMembership(orgId, user.uid);
   if (!membership || ROLE_RANK[membership.role] < ROLE_RANK[minRole]) {
     const err = new Error("forbidden");
     (err as Error & { statusCode: number }).statusCode = 403;
     throw err;
   }
-  return membership.role;
+  return membership;
+}
+
+export async function requireOrgMember(
+  user: SessionUser,
+  orgId: string,
+  minRole: OrgRole = "member"
+): Promise<OrgRole> {
+  const m = await requireOrgMembership(user, orgId, minRole);
+  return m.role;
 }
 
 /** Org access for readers — same as `requireOrgMember` (alumni status does not restrict). */
@@ -121,14 +137,10 @@ export async function canAccessNotebook(
     return access.teamIds.some((teamId) => preloadedTeamIds.has(teamId));
   }
 
-  // #47 S10: per-team get is O(teamIds). Prefer passing `preloadedTeamIds` on list
-  // paths (notebook list already does). Fine at current scale for single-notebook gets.
-  const store = getDocumentStore();
-  for (const teamId of access.teamIds) {
-    const tm = await store.get(teamMemberPath(orgId, teamId, user.uid));
-    if (tm) return true;
-  }
-  return false;
+  // #47 S10 fallback: one membership read (denormalized teamIds) instead of N team gets.
+  const membership = await getOrgMembership(orgId, user.uid);
+  const mine = new Set(membership?.teamIds ?? []);
+  return access.teamIds.some((teamId) => mine.has(teamId));
 }
 
 export async function requireNotebookAccess(
@@ -138,14 +150,20 @@ export async function requireNotebookAccess(
   _opts?: { write?: boolean }
 ): Promise<OrgRole> {
   // Alumni status is cosmetic — write vs read does not change org membership checks (#61).
-  const role = await requireOrgMember(user, orgId, "member");
-  const ok = await canAccessNotebook(user, orgId, notebook, role);
+  const membership = await requireOrgMembership(user, orgId, "member");
+  const ok = await canAccessNotebook(
+    user,
+    orgId,
+    notebook,
+    membership.role,
+    new Set(membership.teamIds)
+  );
   if (!ok) {
     const err = new Error("forbidden");
     (err as Error & { statusCode: number }).statusCode = 403;
     throw err;
   }
-  return role;
+  return membership.role;
 }
 
 export function assertNotebookNotArchived(

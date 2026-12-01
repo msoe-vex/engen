@@ -46,4 +46,4 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 
 - **`allUsers` `run.invoker` on website / core / collab** — intentional for public HTTP; security relies on app-layer bearer auth. Compile and judge services are **not** public invokers (Pub/Sub OIDC only). Documented in Terraform next to the IAM members.
 - **TipTap / missing CSP** — schema allowlist + headers; CSP follow-up (S5 audit).
-- **Restricted notebook team N+1** (S10) — list path preloads; single-get loop OK at current scale.
+- ~~Restricted notebook team N+1 (S10)~~ — optimized via denormalized `member.teamIds` in `requireNotebookAccess`.

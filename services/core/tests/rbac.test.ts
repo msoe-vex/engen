@@ -170,8 +170,12 @@ describe("Core RBAC & Permission Enforcement", () => {
       requireNotebookAccess(normalUser, "org-1", teamRestrictedNotebook)
     ).rejects.toThrow("forbidden");
 
-    // Add user to team-a
-    await memoryStore.set("org/org-1/team/team-a/member/user-123", { uid: "user-123" });
+    // Denormalized member.teamIds (#47 S10) — no per-team doc reads required
+    await memoryStore.set("org/org-1/member/user-123", {
+      role: "member",
+      status: "active",
+      teamIds: ["team-a"],
+    });
     const accessTeam = await requireNotebookAccess(normalUser, "org-1", teamRestrictedNotebook);
     expect(accessTeam).toBe("member");
   });

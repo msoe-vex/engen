@@ -24,7 +24,7 @@ Audit auth/sessions, RBAC/tenant isolation, internal auth, XSS/SSRF/LaTeX sandbo
 | S7 | Medium | SSRF / outbound URL | **Hardened** — `assertSafeOutboundUrl` on BYOK `baseUrl`; code comments forbid future arbitrary URL fetch without the guard. |
 | S8 | Low | Pub/Sub no DLQ | **Defer** — see below; TF comments mark the gap. |
 | S9 | Low | Doc path drift | **Fixed**. |
-| S10 | Info | Restricted ACL team N+1 | **Accept** — comment on `canAccessNotebook`; list path preloads. |
+| S10 | Info | Restricted ACL team N+1 | **Optimized** — `requireNotebookAccess` uses denormalized `member.teamIds` (same as list); no per-team gets. |
 
 ### What is S8?
 
@@ -32,7 +32,7 @@ Audit auth/sessions, RBAC/tenant isolation, internal auth, XSS/SSRF/LaTeX sandbo
 
 ### What is S10?
 
-**Restricted-notebook team membership N+1 reads.** For `access.mode = restricted`, `canAccessNotebook` may `get` each `team/{id}/member/{uid}` in a loop. The notebook **list** path already passes a preloaded `teamIds` set to avoid that. Single-notebook gets at current scale are fine; optimize later if hot. **Accepted** with an in-code comment.
+**Restricted-notebook team membership N+1 reads.** Org members already store denormalized `teamIds`. `requireNotebookAccess` now reuses that set (one membership read, already required for role). Fallback `canAccessNotebook` without a preload also loads `member.teamIds` once instead of N team-member gets.
 
 ---
 
