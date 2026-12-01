@@ -1,6 +1,6 @@
 # Core security route checklist
 
-Related: [NFR-security](../01-requirements/quality/NFR-security.md), [env-vars](../03-reference/env-vars.md), [tenancy-acl](../02-architecture/tenancy-acl.md).
+Related: [NFR-security](../specs/quality/NFR-security.md), [env-vars](../reference/env-vars.md), [tenancy-acl](../architecture/tenancy-acl.md), [#47](../planning/issues/47-full-security-audit.md).
 
 ## Public (no user bearer)
 
@@ -10,6 +10,13 @@ Related: [NFR-security](../01-requirements/quality/NFR-security.md), [env-vars](
 | `GET /auth/session` | bearer (rate-limited per IP) |
 | Public org/notebook routes (`registerPublicRoutes`) | slug / public key rules |
 | Static asset routes | as registered |
+
+## Cloud Run invokers (#47 S4 — accepted)
+
+| Service | Public invoker |
+| --- | --- |
+| website, core, collab | `allUsers` (app-layer auth) |
+| compile, judge | **No** — Pub/Sub OIDC only |
 
 ## Authenticated (Firebase / Better Auth bearer)
 

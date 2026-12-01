@@ -1,9 +1,8 @@
 # #58 — Audit billed services and optimize for cost savings
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/58
-- **Priority:** P2
-- **Status:** Open — **report-only tranche complete** (inventory + recommendations). **Do not implement cost cuts in this step.**
-- **Branch policy:** Stay on `microservices` (locked).
+- **Priority:** P2 (was)
+- **Status:** **Not planned** — report accepted; no implementation tranche. Current posture already cost-conscious (`min_instances=0`, AR cleanup, collapsed secrets, no always-on VMs). Revisit only if Billing shows GCS growth or compile as a top line.
 - **Survey tip:** `microservices` @ `7e1ed39` (Terraform / guides / Core env). Live GCP Billing export not available in this audit — recommendations are code/infra-evidence based.
 
 ## Details (original)
@@ -61,25 +60,17 @@ Audit all billed GCP and external services (Cloud Run, Firestore, GCS, Pub/Sub, 
 
 ---
 
-## Decisions (locked for this tranche)
+## Decisions
 
-1. **Report-only** — inventory + recommendations only; **no Terraform / query / product cost implementations** in this step.
-2. Execution order among P2 issues: **#58 → #46 → #47 → #48**.
-3. Stay on **`microservices`**; no feature branch for this docs work.
-
----
-
-## Recommended next steps (later implementation)
-
-1. Pull live Billing for the same services listed above; attach a short baseline snapshot to this issue.
-2. Open follow-up issues (or expand this one) for approved levers — start with **GCS lifecycle** and **Firestore read profiling** if Billing confirms them.
-3. Re-run inventory after any TF change; keep an ops “cost posture” note in `docs/ops/` or extend `external-services-setup.md`.
+1. **Report-only inventory accepted** — no Terraform / query / product cost implementations now.
+2. **Not planned (owner lock):** current posture is good enough; no simple low-risk cuts to ship. Tracked under backlog **Not planned** (not P2 open).
+3. Revisit only if live Billing shows GCS growth or compile (or another service) as a top spend line — then reopen or file a focused follow-up.
 
 ---
 
-## Acceptance for later implementation
+## Deferred (if Billing later justifies)
 
-- [ ] Live Billing baseline (window + top services) attached or linked.
-- [ ] Ranked optimizations accepted/rejected by owner with risk notes.
-- [ ] Any approved infra/query changes land with tests/docs; measure before/after where feasible.
-- [ ] Do **not** treat this report-only comment as closing #58 until owner accepts the artifact or implementation follow-ups are filed.
+1. Soft GCS age → Nearline/Coldline (no aggressive deletes).
+2. Firestore read profiling on restricted ACL / list paths.
+3. Compile CPU/memory tuning after wall-time measurement.
+4. AI metering / BYOK preference; Resend volume notes.

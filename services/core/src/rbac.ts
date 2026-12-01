@@ -39,6 +39,10 @@ export function assertOrgAdminPlus(
 
 export type OrgMembership = {
   role: OrgRole;
+  /**
+   * Display-only People/public roster label (`active` | `alumni`).
+   * Never used for ACL/RBAC — permissions are `role` (+ notebook access) only (#61 / #47 S1).
+   */
   status: "active" | "alumni";
 };
 
@@ -56,11 +60,13 @@ export async function getOrgRole(orgId: string, uid: string): Promise<OrgRole | 
   return m?.role ?? null;
 }
 
+/**
+ * Org ACL check by **role only**. Member `status` (alumni) is ignored — cosmetic label (#61).
+ */
 export async function requireOrgMember(
   user: SessionUser,
   orgId: string,
-  minRole: OrgRole = "member",
-  opts?: { allowAlumni?: boolean }
+  minRole: OrgRole = "member"
 ): Promise<OrgRole> {
   if (isServiceAdmin(user)) return "owner";
   const membership = await getOrgMembership(orgId, user.uid);
@@ -72,9 +78,9 @@ export async function requireOrgMember(
   return membership.role;
 }
 
-/** Read-only org access (active or alumni). */
+/** Org access for readers — same as `requireOrgMember` (alumni status does not restrict). */
 export async function requireOrgReader(user: SessionUser, orgId: string): Promise<OrgRole> {
-  return requireOrgMember(user, orgId, "member", { allowAlumni: true });
+  return requireOrgMember(user, orgId, "member");
 }
 
 export function requireServiceAdmin(user: SessionUser): void {
@@ -127,11 +133,10 @@ export async function requireNotebookAccess(
   user: SessionUser,
   orgId: string,
   notebook: Pick<NotebookSummary, "access"> | { access?: NotebookAccess },
-  opts?: { write?: boolean }
+  _opts?: { write?: boolean }
 ): Promise<OrgRole> {
-  const role = await requireOrgMember(user, orgId, "member", {
-    allowAlumni: opts?.write === false,
-  });
+  // Alumni status is cosmetic — write vs read does not change org membership checks (#61).
+  const role = await requireOrgMember(user, orgId, "member");
   const ok = await canAccessNotebook(user, orgId, notebook, role);
   if (!ok) {
     const err = new Error("forbidden");

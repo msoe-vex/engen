@@ -1,6 +1,6 @@
 # Backlog
 
-1:1 index of open GitHub issues (`msoe-vex/engen`), grouped and ordered by priority. Full details live in [`docs/planning/issues/`](./issues/).
+1:1 index of open GitHub issues (`msoe-vex/engen`), grouped and ordered by priority. Full details live in [`docs/planning/issues/`](./issues/). Closed **not planned** issues live in a separate section at the bottom (report kept; no active work).
 
 > **Guiding Principle: Consolidate & Simplify.** Eliminate duplicated, bloated, or one-off logic across the codebase — prefer shared helpers, central managers, and single sources of truth.
 
@@ -17,8 +17,6 @@
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#58](https://github.com/msoe-vex/engen/issues/58) | Audit billed services and optimize for cost savings | [58-audit-billed-services-and-optimize-for-cost-saving.md](./issues/58-audit-billed-services-and-optimize-for-cost-saving.md) |
-| [#46](https://github.com/msoe-vex/engen/issues/46) | Revisit Notebook & Org RBAC | [46-revisit-notebook-org-rbac.md](./issues/46-revisit-notebook-org-rbac.md) |
 | [#47](https://github.com/msoe-vex/engen/issues/47) | Full security audit | [47-full-security-audit.md](./issues/47-full-security-audit.md) |
 | [#48](https://github.com/msoe-vex/engen/issues/48) | Full privacy, legal & compliance audit | [48-full-privacy-legal-compliance-audit.md](./issues/48-full-privacy-legal-compliance-audit.md) |
 
@@ -51,3 +49,11 @@
 | [#51](https://github.com/msoe-vex/engen/issues/51) | Competition / Scouting tab | [51-competition-scouting-tab.md](./issues/51-competition-scouting-tab.md) |
 | [#52](https://github.com/msoe-vex/engen/issues/52) | Discord integration for automatic entries | [52-discord-integration-for-automatic-entries.md](./issues/52-discord-integration-for-automatic-entries.md) |
 | [#53](https://github.com/msoe-vex/engen/issues/53) | Main website integration (msoevex.com) | [53-main-website-integration-msoevex-com.md](./issues/53-main-website-integration-msoevex-com.md) |
+
+## Not planned
+
+Closed as not planned — report retained; no active work unless Billing/product revisit.
+
+| Issue | Title | Details |
+| --- | --- | --- |
+| [#58](https://github.com/msoe-vex/engen/issues/58) | Audit billed services and optimize for cost savings | [58-audit-billed-services-and-optimize-for-cost-saving.md](./issues/58-audit-billed-services-and-optimize-for-cost-saving.md) |

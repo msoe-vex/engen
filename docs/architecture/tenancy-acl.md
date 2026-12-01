@@ -1,6 +1,6 @@
 # Tenancy & ACL
 
-Related: [FR-orgs](../specs/features/FR-orgs.md), [FR-notebooks](../specs/features/FR-notebooks.md), [NFR-security](../specs/quality/NFR-security.md), [#46](../planning/issues/46-revisit-notebook-org-rbac.md).
+Related: [FR-orgs](../specs/features/FR-orgs.md), [FR-notebooks](../specs/features/FR-notebooks.md), [NFR-security](../specs/quality/NFR-security.md), [#46](https://github.com/msoe-vex/engen/issues/46) (closed — matrix locked here).
 
 ## Hierarchy
 
