@@ -527,30 +527,6 @@ export const cloudApi = {
       >;
     }>(`/org/${orgId}/notebook/${notebookId}/entries`),
 
-  /** Server search: metadata always; set includeBody to scan TipTap text (capped). */
-  searchEntries: (
-    orgId: string,
-    notebookId: string,
-    q: string,
-    opts?: { includeBody?: boolean }
-  ) => {
-    const params = new URLSearchParams({ q });
-    if (opts?.includeBody) params.set("includeBody", "1");
-    return coreFetch<{
-      q: string;
-      includeBody: boolean;
-      hits: Array<{
-        id: string;
-        title?: string;
-        authors?: string[];
-        phase?: string;
-        date?: string;
-        match: "meta" | "body" | "both";
-        excerpt?: string;
-      }>;
-    }>(`/org/${orgId}/notebook/${notebookId}/entry/search?${params.toString()}`);
-  },
-
   /** Sibling reindex: explorer → explorerOrder; day → order (same-date tiebreaker). */
   reorderEntries: (
     orgId: string,

@@ -58,6 +58,11 @@ import { cloudApi } from "@/lib/api/api";
 import { useAppDndSensors } from "@/lib/dnd/dndSensors";
 import { readDefaultAuthors } from "@/lib/notebook/metadata";
 import type { ProjectPhase } from "@/lib/notebook/metadata";
+import {
+  EMPTY_ENTRY_FILTERS,
+  entryMatchesFilters,
+  type EntryFilters,
+} from "@/lib/notebook/entryFilters";
 import { getPhaseConfig, getPhases } from "@/lib/notebook/phases";
 import { formatEntryListDate, getLocalDateString } from "@/lib/utils";
 import { NotebookSideRailCollapsedStrip } from "@/components/shell/NotebookSideRail";
@@ -66,27 +71,9 @@ import { PhasePicker } from "@/components/notebook/PhasePicker";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import { isEntryTrashed, type EntryMeta } from "@/components/notebook/notebook-types";
 
-type EntryFilters = {
-  phaseId: string | null;
-  author: string | null;
-  dateFrom: string;
-  dateTo: string;
-  /** null = all, entries = non-templates, templates = templates only */
-  kind: "all" | "entries" | "templates";
-  /** Only entries with unresolved comment threads. */
-  hasOpenComments: boolean;
-};
-
 type EntrySortMode = "name" | "date" | "phase";
 
-const EMPTY_FILTERS: EntryFilters = {
-  phaseId: null,
-  author: null,
-  dateFrom: "",
-  dateTo: "",
-  kind: "all",
-  hasOpenComments: false,
-};
+const EMPTY_FILTERS: EntryFilters = EMPTY_ENTRY_FILTERS;
 
 function explorerFilterStorageKey(notebookId: string) {
   return `nb-explorer-filters:${notebookId}`;
@@ -118,42 +105,6 @@ function loadExplorerFilters(notebookId: string): {
   } catch {
     return { filtersOpen: false, filters: EMPTY_FILTERS, sortMode: "name" };
   }
-}
-
-function entryMatchesFilters(
-  e: EntryMeta,
-  q: string,
-  filters: EntryFilters,
-  phaseNames: Record<string, string>,
-  bodyHitIds?: Set<string> | null,
-  entryId?: string
-): boolean {
-  if (filters.kind === "entries" && e.isTemplate) return false;
-  if (filters.kind === "templates" && !e.isTemplate) return false;
-  if (filters.phaseId !== null && (e.phase ?? null) !== filters.phaseId) return false;
-  if (filters.author) {
-    const authors = e.authors || [];
-    if (!authors.includes(filters.author)) return false;
-  }
-  if (filters.hasOpenComments) {
-    if (!(e.openCommentCount && e.openCommentCount > 0)) return false;
-  }
-  if (filters.dateFrom || filters.dateTo) {
-    if (e.isTemplate) return false;
-    const d = e.date || (e.createdAt ? e.createdAt.slice(0, 10) : "");
-    if (!d) return false;
-    if (filters.dateFrom && d < filters.dateFrom) return false;
-    if (filters.dateTo && d > filters.dateTo) return false;
-  }
-  if (!q) return true;
-  if (entryId && bodyHitIds?.has(entryId)) return true;
-  const haystacks = [
-    e.title || "",
-    (e.authors || []).join(" "),
-    e.date || "",
-    e.phase ? phaseNames[e.phase] || e.phase : "",
-  ];
-  return haystacks.some((h) => h.toLowerCase().includes(q));
 }
 
 /** Sort explorer entry siblings. */
@@ -946,8 +897,6 @@ export function NotebookEntryList({
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  /** Entry ids that matched TipTap body via Core search (merged into local filter). */
-  const [bodyHitIds, setBodyHitIds] = useState<Set<string>>(() => new Set());
   const [filtersOpen, setFiltersOpen] = useState(
     () => loadExplorerFilters(notebookId).filtersOpen
   );
@@ -1014,35 +963,6 @@ export function NotebookEntryList({
   );
   const filtering = Boolean(q) || filtersActive;
 
-  useEffect(() => {
-    const raw = query.trim();
-    if (raw.length < 2) {
-      queueMicrotask(() => setBodyHitIds(new Set()));
-      return;
-    }
-    let cancelled = false;
-    const handle = window.setTimeout(() => {
-      void cloudApi
-        .searchEntries(orgId, notebookId, raw, { includeBody: true })
-        .then((res) => {
-          if (cancelled) return;
-          const ids = new Set(
-            res.hits
-              .filter((h) => h.match === "body" || h.match === "both")
-              .map((h) => h.id)
-          );
-          setBodyHitIds(ids);
-        })
-        .catch(() => {
-          if (!cancelled) setBodyHitIds(new Set());
-        });
-    }, 350);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(handle);
-    };
-  }, [query, orgId, notebookId]);
-
   const phaseList = useMemo(() => {
     const raw = (notebookSummary?.phases || {}) as Record<
       string,
@@ -1092,7 +1012,7 @@ export function NotebookEntryList({
       for (const [id, e] of Object.entries(entries)) {
         if (isEntryTrashed(e)) continue;
         if (e.isTemplate) templates.push([id, e]);
-        if (!entryMatchesFilters(e, q, filters, phaseNames, bodyHitIds, id)) continue;
+        if (!entryMatchesFilters(e, q, filters, phaseNames)) continue;
         flatMatches.push([id, e]);
         const fid = e.folderId;
         if (fid && folders[fid]) {
@@ -1107,7 +1027,7 @@ export function NotebookEntryList({
       sortEntries(templates, mode, phaseNames);
       sortEntries(flatMatches, mode, phaseNames);
       return { folderList, byFolder, childrenByParent, unfiled, templates, flatMatches };
-    }, [entries, folders, q, filters, phaseNames, sortMode, bodyHitIds]);
+    }, [entries, folders, q, filters, phaseNames, sortMode]);
 
   const entryCount = Object.values(entries).filter((e) => !isEntryTrashed(e)).length;
   const trashCount = Object.values(entries).filter((e) => isEntryTrashed(e)).length;

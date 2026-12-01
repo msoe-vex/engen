@@ -117,7 +117,7 @@ Headless CMS endpoints for public organization data and published PDF documents.
 ### Entries
 
 - `GET/POST /orgs/:orgId/notebooks/:notebookId/entries`
-- `GET …/entries/search?q=` — metadata search (title/authors/phase/date); `includeBody=1` also scans TipTap text (capped)
+- Explorer search is **client-side metadata-only** (title/authors/phase/date on the loaded entries map). There is no `…/entries/search` or TipTap body-scan API ([ADR-012](../architecture/decisions/ADR-012-metadata-only-entry-filter.md)).
 - `POST /orgs/:orgId/notebooks/:notebookId/entries/reorder`  
   `{ mode: "explorer" | "day", orderedIds[], folderId?, date? }`  
   - `explorer` → `explorerOrder` (file tree)  

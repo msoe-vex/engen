@@ -13,5 +13,6 @@
 | [ADR-009](./ADR-009-platform-ports.md) | Platform ports (metadata, storage, identity, notifications) |
 | [ADR-010](./ADR-010-better-auth.md) | Better Auth & Third-Party Integration Vault |
 | [ADR-011](./ADR-011-engen-app-secrets-json.md) | One JSON Secret Manager secret + split GitHub secrets |
+| [ADR-012](./ADR-012-metadata-only-entry-filter.md) | Metadata-only entry explorer filtering |
 
 Add new ADRs by copying an existing file; do not renumber accepted ADRs.

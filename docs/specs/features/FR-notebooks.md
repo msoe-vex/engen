@@ -26,7 +26,7 @@ Notebooks live under an org. **Settings** controls branding, phases, logo, and a
   - An amber banner appears in the shell header and breadcrumbs.
   - All mutations (creating/editing/reordering/deleting entries, folders, contributors, assets, rubrics, past grades, running judge or compile jobs) are blocked backend-wide (403) and disabled in UI.
   - Calendar drag & drop and mutating context actions are disabled.
-  - Viewing, full-text search, export (ZIP), existing compiled PDF download, and browsing grades/rubrics remain fully accessible.
+  - Viewing, metadata explorer filtering, export (ZIP), existing compiled PDF download, and browsing grades/rubrics remain fully accessible.
   - Admins/owners can unarchive at any time to restore write access.
 
 ## Acceptance criteria
