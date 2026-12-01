@@ -4,10 +4,19 @@
  * unset and keep using plain env vars.
  *
  * Explicit non-empty env wins over JSON (debug / Compose override).
+ *
+ * Typed without `@types/node` so this package stays browser-safe / minimal.
  */
-export function loadAppSecretsFromEnv(
-  env: NodeJS.ProcessEnv = process.env
-): void {
+
+/** Mutable string env map (`process.env`-compatible). */
+export type AppEnv = Record<string, string | undefined>;
+
+function readProcessEnv(): AppEnv {
+  const proc = (globalThis as { process?: { env?: AppEnv } }).process;
+  return proc?.env ?? {};
+}
+
+export function loadAppSecretsFromEnv(env: AppEnv = readProcessEnv()): void {
   const raw = env.APP_SECRETS_JSON?.trim();
   if (!raw) return;
 

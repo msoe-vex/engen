@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { loadAppSecretsFromEnv } from "@engineering-notebook/shared";
+import {
+  type AppEnv,
+  loadAppSecretsFromEnv,
+} from "@engineering-notebook/shared";
 
 describe("loadAppSecretsFromEnv", () => {
   it("is a no-op when APP_SECRETS_JSON is missing or empty", () => {
-    const env: NodeJS.ProcessEnv = { INTERNAL_SERVICE_SECRET: "local" };
+    const env: AppEnv = { INTERNAL_SERVICE_SECRET: "local" };
     loadAppSecretsFromEnv(env);
     expect(env.INTERNAL_SERVICE_SECRET).toBe("local");
     expect(env.BETTER_AUTH_SECRET).toBeUndefined();
@@ -14,7 +17,7 @@ describe("loadAppSecretsFromEnv", () => {
   });
 
   it("expands JSON keys into env when unset", () => {
-    const env: NodeJS.ProcessEnv = {
+    const env: AppEnv = {
       APP_SECRETS_JSON: JSON.stringify({
         INTERNAL_SERVICE_SECRET: "from-json",
         BETTER_AUTH_SECRET: "auth-from-json",
@@ -28,7 +31,7 @@ describe("loadAppSecretsFromEnv", () => {
   });
 
   it("does not overwrite non-empty existing env", () => {
-    const env: NodeJS.ProcessEnv = {
+    const env: AppEnv = {
       INTERNAL_SERVICE_SECRET: "compose-wins",
       APP_SECRETS_JSON: JSON.stringify({
         INTERNAL_SERVICE_SECRET: "from-json",
@@ -41,7 +44,7 @@ describe("loadAppSecretsFromEnv", () => {
   });
 
   it("skips empty JSON string values", () => {
-    const env: NodeJS.ProcessEnv = {
+    const env: AppEnv = {
       APP_SECRETS_JSON: JSON.stringify({
         INTERNAL_SERVICE_SECRET: "ok",
         GOOGLE_CLIENT_SECRET: "",
