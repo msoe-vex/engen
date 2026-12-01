@@ -3,11 +3,16 @@ import type { DocumentData, DocumentStore, DocumentQueryOpts } from "@engineerin
 import { setDocumentStore } from "../src/db/documentStore.js";
 import {
   isServiceAdmin,
+  isOrgAdminPlus,
+  assertOrgAdminPlus,
   requireOrgMember,
   requireNotebookAccess,
-  getOrgRole,
 } from "../src/rbac.js";
 import type { SessionUser } from "../src/auth/authPort.js";
+import {
+  limitCompileOrJudgeJob,
+  resetRateLimitBucketsForTests,
+} from "../src/http/rateLimit.js";
 
 class MemoryDocumentStore implements DocumentStore {
   private docs = new Map<string, DocumentData>();
@@ -71,6 +76,7 @@ describe("Core RBAC & Permission Enforcement", () => {
   beforeEach(() => {
     memoryStore = new MemoryDocumentStore();
     setDocumentStore(memoryStore);
+    resetRateLimitBucketsForTests();
   });
 
   it("identifies service_admin correctly", () => {
@@ -109,8 +115,27 @@ describe("Core RBAC & Permission Enforcement", () => {
     const role = await requireOrgMember(normalUser, "org-xyz", "member");
     expect(role).toBe("member");
 
-    // Still enforces role hierarchy
+    // Still enforces role hierarchy — create/settings need admin+ (#46)
     await expect(requireOrgMember(normalUser, "org-xyz", "admin")).rejects.toThrow("forbidden");
+  });
+
+  it("assertOrgAdminPlus matches #46 settings gate", () => {
+    expect(isOrgAdminPlus("member")).toBe(false);
+    expect(isOrgAdminPlus("admin")).toBe(true);
+    expect(isOrgAdminPlus("owner")).toBe(true);
+    expect(isOrgAdminPlus("member", serviceAdminUser)).toBe(true);
+    expect(() => assertOrgAdminPlus("member", normalUser)).toThrow(/Only admins/);
+    expect(() => assertOrgAdminPlus("admin", normalUser)).not.toThrow();
+  });
+
+  it("rate-limits compile/judge: member 1/5m, admin+ 1/m (#46)", () => {
+    expect(limitCompileOrJudgeJob("u1", { adminPlus: false }).ok).toBe(true);
+    const secondMember = limitCompileOrJudgeJob("u1", { adminPlus: false });
+    expect(secondMember.ok).toBe(false);
+
+    expect(limitCompileOrJudgeJob("admin-1", { adminPlus: true }).ok).toBe(true);
+    const secondAdmin = limitCompileOrJudgeJob("admin-1", { adminPlus: true });
+    expect(secondAdmin.ok).toBe(false);
   });
 
   it("enforces notebook access permissions", async () => {

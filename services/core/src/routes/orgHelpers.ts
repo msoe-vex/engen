@@ -356,7 +356,7 @@ export async function assertNotebookAccess(
   orgId: string,
   notebookId: string,
   opts?: { write?: boolean }
-) {
+): Promise<{ notebook: NotebookSummary; role: OrgRole }> {
   const data = await getDocumentStore().get(notebookPath(orgId, notebookId));
   if (!data) {
     const err = new Error("not found");
@@ -364,18 +364,18 @@ export async function assertNotebookAccess(
     throw err;
   }
   const notebook = data as unknown as NotebookSummary;
-  await requireNotebookAccess(user, orgId, notebook, {
+  const role = await requireNotebookAccess(user, orgId, notebook, {
     write: opts?.write === true,
   });
-  return notebook;
+  return { notebook, role };
 }
 
 export async function assertNotebookWritable(
   user: ReturnType<typeof getUser>,
   orgId: string,
   notebookId: string
-) {
-  const data = await assertNotebookAccess(user, orgId, notebookId, { write: true });
-  assertNotebookNotArchived(data);
-  return data;
+): Promise<{ notebook: NotebookSummary; role: OrgRole }> {
+  const result = await assertNotebookAccess(user, orgId, notebookId, { write: true });
+  assertNotebookNotArchived(result.notebook);
+  return result;
 }

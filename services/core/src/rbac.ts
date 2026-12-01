@@ -19,6 +19,24 @@ export function isServiceAdmin(user: SessionUser): boolean {
   return user.platformRole === "service_admin";
 }
 
+/** Org admin or owner (or platform service_admin). */
+export function isOrgAdminPlus(role: OrgRole, user?: SessionUser): boolean {
+  if (user && isServiceAdmin(user)) return true;
+  return role === "owner" || role === "admin";
+}
+
+/** Throw 403 unless caller is org admin+. */
+export function assertOrgAdminPlus(
+  role: OrgRole,
+  user: SessionUser,
+  message = "Only admins and owners can perform this action"
+): void {
+  if (isOrgAdminPlus(role, user)) return;
+  const err = new Error(message);
+  (err as Error & { statusCode: number }).statusCode = 403;
+  throw err;
+}
+
 export type OrgMembership = {
   role: OrgRole;
   status: "active" | "alumni";

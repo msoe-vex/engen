@@ -36,11 +36,16 @@ Fail closed unless `NODE_ENV=development|test` **and** `ALLOW_INSECURE_INTERNAL=
 | Invite create per uid | 60s | 10 |
 | Secondary-email send per uid | 60s | 3 |
 | Primary email resend per uid | 60s | 1 |
+| Compile / Judge enqueue per uid (org **member**) | 5 min | 1 |
+| Compile / Judge enqueue per uid (**admin+**) | 60s | 1 |
 
 ## Manual smoke
 
 1. Without secret (and without `ALLOW_INSECURE_INTERNAL`): `POST /internal/collab/connections` → 403 `internal_secret_required` or `internal_secret_invalid`.
 2. With wrong secret → 403.
 3. Restricted notebook as non-allowlisted member → 403 / omitted from list.
-4. Alumni write → 403 `alumni_readonly`.
+4. Alumni status is cosmetic (#61) — write access follows `role` / notebook ACL, not `status`.
 5. Public slug read OK when org visibility public.
+6. Org **member** `POST …/notebooks` → 403; admin+ succeeds.
+7. Org **member** PATCH notebook settings / contributors → 403; entry edit still auto-adds contributor.
+8. Second compile/judge within window → 429 `rate_limited`.

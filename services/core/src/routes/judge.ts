@@ -10,13 +10,20 @@ import {
   type Judgment,
   type NotebookRubric,
   type NotebookSummary,
+  type OrgRole,
   type RubricMatrix,
 } from "@engineering-notebook/shared";
 import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
-import { isServiceAdmin, requireNotebookAccess, assertNotebookNotArchived } from "../rbac.js";
+import {
+  isServiceAdmin,
+  isOrgAdminPlus,
+  requireNotebookAccess,
+  assertNotebookNotArchived,
+} from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
 import { assertInternalSecret } from "../http/internalAuth.js";
+import { limitCompileOrJudgeJob, rateLimitReply } from "../http/rateLimit.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
 import { enqueueNotebookJob } from "../jobs/enqueueJob.js";
@@ -33,21 +40,7 @@ async function assertNotebookAccess(
   user: ReturnType<typeof getUser>,
   orgId: string,
   notebookId: string
-) {
-  const data = await getDocumentStore().get(notebookPath(orgId, notebookId));
-  if (!data) {
-    const err = new Error("not found");
-    (err as Error & { statusCode: number }).statusCode = 404;
-    throw err;
-  }
-  await requireNotebookAccess(user, orgId, data as unknown as NotebookSummary);
-}
-
-async function assertNotebookWritable(
-  user: ReturnType<typeof getUser>,
-  orgId: string,
-  notebookId: string
-) {
+): Promise<{ notebook: NotebookSummary; role: OrgRole }> {
   const data = await getDocumentStore().get(notebookPath(orgId, notebookId));
   if (!data) {
     const err = new Error("not found");
@@ -55,8 +48,18 @@ async function assertNotebookWritable(
     throw err;
   }
   const notebook = data as unknown as NotebookSummary;
-  await requireNotebookAccess(user, orgId, notebook);
-  assertNotebookNotArchived(notebook);
+  const role = await requireNotebookAccess(user, orgId, notebook);
+  return { notebook, role };
+}
+
+async function assertNotebookWritable(
+  user: ReturnType<typeof getUser>,
+  orgId: string,
+  notebookId: string
+): Promise<{ notebook: NotebookSummary; role: OrgRole }> {
+  const result = await assertNotebookAccess(user, orgId, notebookId);
+  assertNotebookNotArchived(result.notebook);
+  return result;
 }
 
 function extForContentType(ct: string): string {
@@ -417,7 +420,12 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
         notebookId: string;
         rubricId: string;
       };
-      await assertNotebookWritable(user, orgId, notebookId);
+      const { role } = await assertNotebookWritable(user, orgId, notebookId);
+      const limited = limitCompileOrJudgeJob(user.uid, {
+        adminPlus: isOrgAdminPlus(role, user),
+      });
+      if (!limited.ok) return rateLimitReply(reply, limited);
+
       const path = rubricPath(orgId, notebookId, rubricId);
       const rubricDoc = await store().get(path);
       if (!rubricDoc) return reply.code(404).send({ error: "rubric not found" });
@@ -548,7 +556,11 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
   app.post("/org/:orgId/notebook/:notebookId/judge", async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
-    await assertNotebookWritable(user, orgId, notebookId);
+    const { role } = await assertNotebookWritable(user, orgId, notebookId);
+    const limited = limitCompileOrJudgeJob(user.uid, {
+      adminPlus: isOrgAdminPlus(role, user),
+    });
+    if (!limited.ok) return rateLimitReply(reply, limited);
 
     const body = (request.body || {}) as InferenceBody & { rubricId?: string };
     const rubricId = body.rubricId?.trim();
