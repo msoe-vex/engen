@@ -21,6 +21,7 @@ import {
   UserRound,
   GraduationCap,
 } from "lucide-react";
+import Link from "next/link";
 import { GITHUB_ISSUES_URL } from "@/lib/constants";
 import { Button } from "@/components/ui";
 import { requestOnboardingReplay } from "@/lib/workspace/onboarding";
@@ -283,6 +284,14 @@ export default function HelpPage({ path, onClose, navigateTo, isEmbedded = false
               </div>
               <span className="truncate">Report Issue</span>
             </a>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 px-3 pt-1 text-[11px] font-semibold text-nb-on-surface-variant/80">
+              <Link href="/privacy" className="hover:text-nb-primary transition-colors">
+                Privacy
+              </Link>
+              <Link href="/terms" className="hover:text-nb-primary transition-colors">
+                Terms
+              </Link>
+            </div>
           </div>
         </div>
 

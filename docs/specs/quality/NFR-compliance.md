@@ -37,7 +37,7 @@ No multi-year archival SLA is published yet; backups follow GCP defaults until a
 ## Verification
 
 - Review [schema](../../reference/schema.md) + [architecture overview](../../architecture/overview.md) during security/privacy review
-- Legal pages: `/privacy`, `/terms` ← `website/src/content/legal/`
+- Legal pages: `/privacy`, `/terms` ← `website/public/content/legal/` (copied into Docker via `public/`)
 
 ## Gaps
 

@@ -5,7 +5,7 @@
 
 ## Details (original)
 
-Verify `docs/legal/` & `website/src/content/legal/`, account/org deletion & export, and US/international compliance (CCPA/CPRA, CAN-SPAM, COPPA, GDPR, transactional vs notification email unsubscribe).
+Verify `docs/legal/` & `website/public/content/legal/`, account/org deletion & export, and US/international compliance (CCPA/CPRA, CAN-SPAM, COPPA, GDPR, transactional vs notification email unsubscribe).
 
 ---
 

@@ -18,7 +18,7 @@ For any non-trivial feature or architecture change:
 | HTTP / WSS / Firestore / env contracts | `reference/api-contracts.md`, `reference/schema.md`, or `reference/env-vars.md` |
 | How to run / deploy | `guides/` |
 | Incidents & runbooks | `ops/runbooks/` |
-| Legal (Privacy / TOS) | `website/src/content/legal/` (linked from `legal/`) |
+| Legal (Privacy / TOS) | `website/public/content/legal/` (linked from `docs/legal/`) |
 
 ## IDs
 
