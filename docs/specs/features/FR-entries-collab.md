@@ -21,7 +21,11 @@ Anyone with notebook access may create/edit/delete entries (subject to future fi
 - Saving indicator on metadata patches; optimistic sidebar updates; Core SSE keeps other sessions fresh
 - Presence via collab WebSocket: Live/Offline plus peer awareness avatars (initials); remote TipTap carets + selection highlights with hover name labels
 - Entry **comments** — TipTap anchors + MetadataStore threads; see [FR-comments](./FR-comments.md)
-- Validation on content flush; metadata-field revalidation when notebook phases change (Core)
+- Validation on content flush; metadata-field revalidation when notebook phases change (Core), gated by `shouldResyncValidationOnPhaseChange`:
+  - **Entry meta changed** → resync that entry only (on PATCH)
+  - **Phases `0 → N` or any phase removed** (including soft-delete) → await resync of all entries before PATCH returns (so Settings save + refresh see explorer warnings)
+  - **Phase reorder or `N → N+1` add** → no notebook-wide resync
+  - Soft-deleted phases do not count toward “phase required”
 - Toasts on asset upload failure and other transient outcomes
 - Images lazy-load near viewport (`IntersectionObserver`); `cloud:{assetId}` resolves via signed URL + session cache on first visible fetch
 - Title GenAI when GenAI enabled — see [FR-genai-judge](./FR-genai-judge.md)

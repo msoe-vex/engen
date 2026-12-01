@@ -19,6 +19,48 @@ export function isMetadataValidationMessage(message: string): boolean {
   return (Object.values(META_MESSAGES) as string[]).includes(message);
 }
 
+function isSoftDeletedPhase(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const deletedAt = (value as { deletedAt?: unknown }).deletedAt;
+  return deletedAt != null && deletedAt !== "";
+}
+
+/**
+ * Active (non-trashed) phase ids from a notebook phases map.
+ * Soft-deleted phases (`deletedAt` set) are excluded from validation requirements.
+ */
+export function activePhaseIds(
+  phases: Record<string, unknown> | string[] | null | undefined
+): string[] {
+  if (Array.isArray(phases)) return phases.map(String);
+  return Object.entries(phases || {})
+    .filter(([, value]) => !isSoftDeletedPhase(value))
+    .map(([id]) => id);
+}
+
+/**
+ * Whether notebook entry metadata validation must be resynced after a phases change.
+ *
+ * Rules:
+ * - Phase reordered or added to an existing non-empty list (`N -> N+1`): no resync
+ * - Phase added when none existed (`0 -> N`) or any phase removed (incl. soft-delete): resync all
+ */
+export function shouldResyncValidationOnPhaseChange(
+  previous: Record<string, unknown> | string[] | null | undefined,
+  next: Record<string, unknown> | string[] | null | undefined
+): boolean {
+  const prevIds = new Set(activePhaseIds(previous));
+  const nextIds = new Set(activePhaseIds(next));
+
+  for (const id of prevIds) {
+    if (!nextIds.has(id)) return true; // phase removed
+  }
+
+  if (prevIds.size === 0 && nextIds.size > 0) return true; // 0 -> N
+
+  return false; // reorder-only or N -> N+1 add
+}
+
 /**
  * Validate title / authors / date / phase against notebook phases.
  * Does not check resource titles, captions, or broken references.
@@ -28,7 +70,7 @@ export function validateEntryMetadataFields(
   phases: Record<string, unknown> | string[] | null | undefined
 ): string[] {
   const errors: string[] = [];
-  const ids = new Set(Array.isArray(phases) ? phases : Object.keys(phases || {}));
+  const ids = new Set(activePhaseIds(phases));
 
   if (!entry.title?.trim()) errors.push(META_MESSAGES.title);
 

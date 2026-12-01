@@ -7,7 +7,6 @@
 ## P0 — Critical Bug Fixes & Core Correctness
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#32](https://github.com/msoe-vex/engen/issues/32) | Validation issue sync when phases or entries change | [32-validation-issue-sync-when-phases-or-entries-chang.md](./issues/32-validation-issue-sync-when-phases-or-entries-chang.md) |
 | [#25](https://github.com/msoe-vex/engen/issues/25) | Allow empty image captions/descriptions | [25-empty-image-captions.md](./issues/25-empty-image-captions.md) |
 
 ## P1 — Consolidation, Simplification & Data Integrity
