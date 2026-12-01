@@ -18,7 +18,7 @@ Notebook accessors.
 - DnD reorder siblings → `POST …/entries/reorder` mode `explorer`
 - Phase icon+color as entry glyph when set; template glyph for templates
 - Duplicate entry; **New** dropdown (blank entry, blank template, from each template); mark template
-- Search + filters: text query, phase dropdown (`PhasePicker`), author typeahead, date range, Show/Sort selects; scrollable filter panel (max height) with clearer separation from the list; while filtering, flat sorted match list; active filter chips; session-persisted per notebook; `/` focuses search; empty “No matches” + Clear filters
+- Search + filters: text query over **already-loaded metadata** (title/authors/phase/date — [ADR-012](../../architecture/decisions/ADR-012-metadata-only-entry-filter.md)), phase dropdown (`PhasePicker`), author typeahead, date range, Show/Sort selects; scrollable filter panel (max height) with clearer separation from the list; while filtering, flat sorted match list; active filter chips; session-persisted per notebook; `/` focuses search; empty “No matches” + Clear filters
 - Shared `ContextMenu` + `DropdownMenu` use the same `MenuItem` builders (Open, Rename, Duplicate, Move…, Delete; folders: New entry/subfolder; multi-select bulk Move/Delete)
 - Double-click entry/folder label to rename inline
 - Toast + refresh/revert on reorder failure
@@ -44,4 +44,4 @@ Notebook accessors.
 
 ## Non-goals
 
-- Server-side full-text search (see [backlog](../backlog.md))
+- Server-side or TipTap body full-text search ([ADR-012](../../architecture/decisions/ADR-012-metadata-only-entry-filter.md))

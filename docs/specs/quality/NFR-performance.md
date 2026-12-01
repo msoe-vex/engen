@@ -5,21 +5,21 @@ Status: partial
 ## Requirement
 
 - Explorer filters and schedule operate on already-loaded notebook metadata without blocking the editor (client-side).
-- BusyTeX compile runs in-browser; UI should show progress steps.
+- Server compile jobs report progress via SSE; UI shows percent + current status.
 - Asset reads use signed URLs / cache; avoid re-downloading when `assetCache` hit.
 
 ## Current implementation
 
-Client filters; BusyTeX status callbacks; `workspaceState.assetCache` for session previews.
+Client filters ([ADR-012](../../architecture/decisions/ADR-012-metadata-only-entry-filter.md)); Compose/Cloud Run `compile` job progress; `workspaceState.assetCache` for session previews.
 
 ## Verification
 
 - Manual: open notebook with 100+ entries — filter remains interactive
-- Compile progress UI updates through steps
+- Compile progress UI updates through SSE job events
 
 ## Gaps
 
-- Server search / pagination for very large notebooks — [backlog](../backlog.md)
+- Pagination for very large notebooks — [backlog](../../planning/backlog.md)
 
 ## Latency Targets (p95)
 

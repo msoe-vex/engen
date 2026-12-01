@@ -5,6 +5,7 @@ import { omitUndefined } from "../db/sanitize.js";
 import { requireServiceAdmin } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
 import { getMetrics } from "../metrics/store.js";
+import { cascadeDeleteUser } from "./cascades.js";
 
 export async function registerAdminRoutes(app: FastifyInstance) {
   app.get("/admin/metrics", async (request) => {
@@ -157,10 +158,11 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return reply.code(403).send({ error: "User deletion is only available in development mode" });
     }
 
-    await Promise.all([
-      getDocumentStore().delete(profilePath(uid)),
-      getDocumentStore().delete(userPath(uid)),
-    ]);
+    // Cascades org members, orgMembership indexes, team memberships, contributor
+    // refs, email claims, invites, then profile + Better Auth user doc.
+    // Website `DELETE /api/admin/users/:uid` should delete Better Auth sessions/accounts
+    // after (or before) this Core cascade — see docs/reference/schema.md.
+    await cascadeDeleteUser(uid);
     return { status: "deleted", uid };
   });
 

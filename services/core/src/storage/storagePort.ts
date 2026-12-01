@@ -84,7 +84,6 @@ export class MemoryStorage implements StoragePort {
     return `${this.baseUrl}/storage/v1/b/${bucket}/o/${encodeURIComponent(key)}?alt=media`;
   }
 
-  /** Expose for BusyTeX proxy when using memory store in the same process. */
   getRaw(key: string) {
     return this.objects.get(key);
   }

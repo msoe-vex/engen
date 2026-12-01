@@ -55,7 +55,7 @@ Include `compile` in the backend `up` (above) — required for Compile page pari
 
 One-shot still works: `COMPILE_MODE=job docker compose run --rm -e ORG_ID=… -e NOTEBOOK_ID=… compile`.
 
-Optional emergency only (not for large notebooks): set `NEXT_PUBLIC_ALLOW_BUSYTEX_COMPILE=1` in `website/.env.local`.
+There is **no** in-browser BusyTeX fallback — Compose `compile` is required for the Compile page.
 
 ### Judge (Compose `judge`)
 

@@ -8,6 +8,19 @@ export function profilePath(uid: string): string {
   return `profile/${uid}`;
 }
 
+/** Normalize emails for uniqueness claims / invite matching. */
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/**
+ * Global email → uid uniqueness index (`emailClaim/{normalizedEmail}`).
+ * Primary and verified secondary emails must claim before use.
+ */
+export function emailClaimPath(email: string): string {
+  return `emailClaim/${normalizeEmail(email)}`;
+}
+
 export function orgMembershipPath(uid: string, orgId: string): string {
   return `profile/${uid}/orgMembership/${orgId}`;
 }
@@ -197,10 +210,8 @@ export function socialLinksCollection(orgId: string): string {
 
 /** GCS object key builders (mirror Firestore nesting). */
 export const gcsKeys = {
-  busytex: (appVersion: string, ...rest: string[]) =>
-    ["static", "busytex", appVersion, ...rest].join("/"),
-  latexTemplate: (appVersion: string, ...rest: string[]) =>
-    ["static", "latex-template", appVersion, ...rest].join("/"),
+  /** Account default avatar (independent of org member photos). */
+  profileAvatar: (uid: string) => `profile/${uid}/avatar`,
   asset: (orgId: string, notebookId: string, assetId: string, variant: "compressed" | "original" = "compressed") =>
     `org/${orgId}/notebook/${notebookId}/asset/${assetId}/${variant}`,
   orgAsset: (orgId: string, assetId: string, variant: "compressed" | "original" = "compressed") =>

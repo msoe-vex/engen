@@ -20,13 +20,13 @@ Notebooks live under an org. **Settings** controls branding, phases, logo, and a
 - Quick **Share…** option in notebook options menus (org dashboard and home recent notebooks) allows modifying ACL directly without opening the notebook or going to Settings
 - `/…/setup` — **Settings**: name, title, subtitle, logo upload → `logoAssetId`, phases CRUD (compact rows; icon button opens glyph grid + color presets), access (alias `/settings`); share-link Off / Anyone with the link (PDF binding on Compile)
 - Notebook chrome **Share** dialog: entire org vs restricted; search/add org people and teams
-- `/…/members` — **Contributors**: ordered org member uids (`notebook.contributorUids`); display name / title / photo come from People; picker is org members only
+- `/…/members` — **Contributors**: ordered org member uids (`notebook.contributorUids`); display name / title / photo resolve from org People (`resolveMemberIdentity`, with profile fallback for legacy unset rows); picker is org members only
 - Section nav (Entries / Calendar / Compile / Contributors / Settings): **slim strip** with icons under AppChrome on ≥ `md`; **bottom tab bar** with icons on phone (&lt; `md`) — see [NFR-responsive](../quality/NFR-responsive.md). Notebook home shows recent entries (phase glyph + color); section shortcuts live in the strip/tabs only. Phone entry view: horizontally scrolling format toolbar, overlay entry-list drawer, overlay comments panel; no horizontal page scroll at ~375px.
 - **Archiving & Read-Only**: Admins/owners can archive a notebook from Settings or the org notebook menu. When archived:
   - An amber banner appears in the shell header and breadcrumbs.
   - All mutations (creating/editing/reordering/deleting entries, folders, contributors, assets, rubrics, past grades, running judge or compile jobs) are blocked backend-wide (403) and disabled in UI.
   - Calendar drag & drop and mutating context actions are disabled.
-  - Viewing, full-text search, export (ZIP), existing compiled PDF download, and browsing grades/rubrics remain fully accessible.
+  - Viewing, metadata explorer filtering, export (ZIP), existing compiled PDF download, and browsing grades/rubrics remain fully accessible.
   - Admins/owners can unarchive at any time to restore write access.
 
 ## Acceptance criteria

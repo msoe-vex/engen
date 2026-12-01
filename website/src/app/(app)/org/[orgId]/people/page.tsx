@@ -112,10 +112,14 @@ export default function OrgPeoplePage() {
       const next: Record<string, string> = {};
       await Promise.all(
         members.map(async (m) => {
-          if (!m.imageAssetId) return;
           try {
-            const { url } = await cloudApi.getOrgAssetUrl(orgId, m.imageAssetId);
-            next[m.uid] = url;
+            if (m.imageAssetId) {
+              const { url } = await cloudApi.getOrgAssetUrl(orgId, m.imageAssetId);
+              next[m.uid] = url;
+            } else if (m.useProfileAvatar && m.uid === currentUid) {
+              const { url } = await cloudApi.getMyAvatarUrl();
+              next[m.uid] = url;
+            }
           } catch {
             /* ignore */
           }
@@ -126,7 +130,7 @@ export default function OrgPeoplePage() {
     return () => {
       cancelled = true;
     };
-  }, [members, orgId]);
+  }, [members, orgId, currentUid]);
 
   useEffect(() => {
     if (!photoMember) return;
@@ -217,15 +221,27 @@ export default function OrgPeoplePage() {
   function memberMenuItems(m: MemberSummary): MenuItem[] {
     const isTargetOwner = m.role === "owner";
     const isTargetLastOwner = isTargetOwner && ownerCount <= 1;
+    const isSelf = m.uid === currentUid;
 
-    // Non-owners cannot modify or remove owners
-    if (!canManage || (!isOwner && isTargetOwner)) {
+    // Self can always edit own org photo/name overrides; non-owners cannot manage owners.
+    if ((!canManage && !isSelf) || (!isOwner && isTargetOwner && !isSelf)) {
       return [
         {
           id: "noop",
           label: isTargetOwner ? "Owner (view only)" : "View only",
           disabled: true,
           onSelect: () => undefined,
+        },
+      ];
+    }
+
+    if (isSelf && !canManage) {
+      return [
+        {
+          id: "photo",
+          label: "Photo",
+          icon: <Camera size={14} />,
+          onSelect: () => setPhotoMember(m),
         },
       ];
     }
@@ -471,6 +487,10 @@ export default function OrgPeoplePage() {
                   </>
                 )}
 
+                {!canManage && m.uid === currentUid && (
+                  <DropdownMenu items={memberMenuItems(m)} />
+                )}
+
                 {canManage && !isOwner && isTargetOwner && (
                   <span className="rounded-nb-md bg-nb-surface-low px-2 py-1 text-nb-caption font-medium text-nb-on-surface-variant">
                     Owner
@@ -548,7 +568,9 @@ export default function OrgPeoplePage() {
                       }}
                     />
                   )}
-                  {canManage && <DropdownMenu items={memberMenuItems(m)} />}
+                  {(canManage || m.uid === currentUid) && (
+                    <DropdownMenu items={memberMenuItems(m)} />
+                  )}
                 </li>
               );
               })}

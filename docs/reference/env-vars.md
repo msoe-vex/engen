@@ -8,8 +8,7 @@ See [`website/.env.example`](../../website/.env.example).
 | --- | --- |
 | `NEXT_PUBLIC_CORE_API_URL` | Core REST base (orgs, entries, `/ai/complete`, rubrics/judgments) |
 | `NEXT_PUBLIC_COLLAB_WS_URL` | Hocuspocus WebSocket |
-| `NEXT_PUBLIC_ASSETS_BASE_URL` | Static / legacy BusyTeX proxy base (often Core) |
-| `NEXT_PUBLIC_ALLOW_BUSYTEX_COMPILE` | `1` / `true` → optional browser compile escape hatch (default off) |
+| `NEXT_PUBLIC_ASSETS_BASE_URL` | Optional Core/public asset base (e.g. org logos on home) |
 | `NEXT_PUBLIC_FIREBASE_*` | Firebase web config |
 | `NEXT_PUBLIC_USE_FIREBASE_EMULATOR` | `true` → Auth emulator |
 | `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST` | e.g. `localhost:9099` |

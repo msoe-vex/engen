@@ -25,7 +25,6 @@ import {
   type CompileExportSummary,
   type NotebookShareLinkSummary,
 } from "@/lib/api/api";
-import { compileCloudNotebook } from "@/lib/export/compileCloudNotebook";
 import { subscribeNotebookEvents } from "@/lib/api/notebookEvents";
 import { trackNotebookJobToast, dismissNotebookJobToast } from "@/hooks/useNotebookJobToasts";
 import { MAX_COMPILE_EXPORTS } from "@engineering-notebook/shared";
@@ -34,10 +33,6 @@ const LatexPreview = dynamic(() => import("@/components/editor/LatexPreview"), {
   ssr: false,
   loading: () => <Skeleton className="h-full min-h-0 w-full" />,
 });
-
-const allowBusyTex =
-  process.env.NEXT_PUBLIC_ALLOW_BUSYTEX_COMPILE === "1" ||
-  process.env.NEXT_PUBLIC_ALLOW_BUSYTEX_COMPILE === "true";
 
 function formatExportLabel(exp: CompileExportSummary) {
   if (exp.label?.trim()) return exp.label.trim();
@@ -57,7 +52,6 @@ export function CloudNotebookCompiler() {
   const {
     orgId,
     notebookId,
-    entries,
     notebookSummary,
     refresh,
     setError,
@@ -180,46 +174,6 @@ export function CloudNotebookCompiler() {
     return <CompilePageSkeleton />;
   }
 
-  async function runBusyTexEscape() {
-    if (!allowBusyTex) {
-      throw new Error(
-        process.env.NODE_ENV === "development"
-          ? "Server compile unavailable. Start Compose `compile`, or set NEXT_PUBLIC_ALLOW_BUSYTEX_COMPILE=1 for a local escape hatch."
-          : "Couldn't compile right now. Try again in a moment."
-      );
-    }
-    setStatus("Compiling in browser…");
-    const result = await compileCloudNotebook({
-      orgId,
-      notebookId,
-      entries,
-      notebookSummary,
-      onStatus: (s, _step, _total, pct) => {
-        setStatus(s);
-        setProgress(pct);
-      },
-    });
-    if (result.success && result.pdfUrl) {
-      setPdfUrl((prev) => {
-        if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
-        return result.pdfUrl!;
-      });
-      if (result.exportId && result.exportId !== "latest" && notebookSummary) {
-        setNotebookSummary({
-          ...notebookSummary,
-          latestExportId: result.exportId,
-        });
-      }
-      setSelectedExportId(result.exportId || "latest");
-      await loadExports(result.exportId || "latest");
-      await loadPdf(result.exportId || "latest");
-      refresh();
-    } else {
-      setLog(result.log || "Compilation failed.");
-      setError("Compilation failed. See log below.");
-    }
-  }
-
   async function runServerCompile(jobId: string) {
     jobIdRef.current = jobId;
     setStatus("Queued…");
@@ -302,17 +256,12 @@ export function CloudNotebookCompiler() {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       dismissNotebookJobToast({ kind: "compile", error: message });
-      if (allowBusyTex && /compile_service_unavailable|503|not configured/i.test(message)) {
-        try {
-          await runBusyTexEscape();
-          return;
-        } catch (fallbackErr) {
-          setError((fallbackErr as Error).message);
-          setLog(String((fallbackErr as Error).message));
-          return;
-        }
-      }
-      setError(message);
+      setError(
+        process.env.NODE_ENV === "development" &&
+          /compile_service_unavailable|503|not configured/i.test(message)
+          ? "Server compile unavailable. Start Compose `compile` (XeLaTeX worker) — there is no in-browser fallback."
+          : message
+      );
       setLog(message);
     } finally {
       setBusy(false);

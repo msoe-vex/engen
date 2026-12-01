@@ -91,6 +91,8 @@ export type MemberSummary = {
   /** Credits / public title (not ACL role). */
   title?: string;
   imageAssetId?: string;
+  /** Legacy unset image — UI may load account default avatar. */
+  useProfileAvatar?: boolean;
   /** Show on public roster; omit/true = public. */
   public?: boolean;
   status?: "active" | "alumni";
@@ -202,6 +204,8 @@ export const cloudApi = {
   me: () => coreFetch("/user/me"),
   patchMe: (body: {
     displayName?: string;
+    /** Account default avatar marker; does not change org member overrides. */
+    imageAssetId?: string | null;
     preferences?: {
       theme?: "light" | "dark" | "system";
       defaultAuthors?: string[];
@@ -218,6 +222,33 @@ export const cloudApi = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  getMyAvatarUrl: () =>
+    coreFetch<{ url: string; imageAssetId: string }>("/user/me/avatar/url"),
+  deleteMyAvatar: () =>
+    coreFetch<{ ok: boolean }>("/user/me/avatar", { method: "DELETE" }),
+  async uploadMyAvatar(bytes: Blob | ArrayBuffer | Uint8Array, contentType: string) {
+    assertUploadSize(byteLengthOf(bytes), "Avatar");
+    const body: BodyInit =
+      bytes instanceof Blob
+        ? bytes
+        : bytes instanceof ArrayBuffer
+          ? bytes
+          : new Blob([new Uint8Array(bytes)]);
+    const token = await getIdToken();
+    const headers: Record<string, string> = { "content-type": contentType };
+    if (token) headers.authorization = `Bearer ${token}`;
+    const res = await fetch(`${coreBase()}/user/me/avatar`, {
+      method: "PUT",
+      headers,
+      body,
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      if (res.status === 413) throw new Error("File is too large for the server to accept.");
+      throw new Error(`avatar upload ${res.status} ${text}`);
+    }
+    return res.json() as Promise<{ ok: boolean; byteSize: number; imageAssetId: string }>;
+  },
   addSecondaryEmail: (email: string) =>
     coreFetch<{ secondaryEmails: Array<{ email: string; verified: boolean }> }>(
       "/user/me/secondary-emails",
@@ -526,30 +557,6 @@ export const cloudApi = {
         }
       >;
     }>(`/org/${orgId}/notebook/${notebookId}/entries`),
-
-  /** Server search: metadata always; set includeBody to scan TipTap text (capped). */
-  searchEntries: (
-    orgId: string,
-    notebookId: string,
-    q: string,
-    opts?: { includeBody?: boolean }
-  ) => {
-    const params = new URLSearchParams({ q });
-    if (opts?.includeBody) params.set("includeBody", "1");
-    return coreFetch<{
-      q: string;
-      includeBody: boolean;
-      hits: Array<{
-        id: string;
-        title?: string;
-        authors?: string[];
-        phase?: string;
-        date?: string;
-        match: "meta" | "body" | "both";
-        excerpt?: string;
-      }>;
-    }>(`/org/${orgId}/notebook/${notebookId}/entry/search?${params.toString()}`);
-  },
 
   /** Sibling reindex: explorer → explorerOrder; day → order (same-date tiebreaker). */
   reorderEntries: (

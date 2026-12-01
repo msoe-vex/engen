@@ -1,6 +1,6 @@
 # Compile & PDF
 
-Notebook PDFs are built by a **server XeLaTeX job** (not an in-browser BusyTeX default). Open the notebook **Compile** tab to run jobs, browse versions, and manage share links.
+Notebook PDFs are built by a **server XeLaTeX job** only. Open the notebook **Compile** tab to run jobs, browse versions, and manage share links.
 
 ## How it works
 
@@ -21,5 +21,4 @@ Templates, trashed entries, and entries marked **Hide from PDF** are excluded.
 - Read the failure alert / log on the Compile page (not only the browser console).
 - Prefer PNG/JPEG images; huge assets slow jobs.
 - If progress stalls, wait for the job timeout or start a new compile after checking Core/worker health locally.
-
-Optional local BusyTeX is an escape hatch only when explicitly enabled for development — not the production path.
+- Locally, Compose `compile` must be running — there is no in-browser fallback.

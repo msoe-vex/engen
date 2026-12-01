@@ -27,6 +27,8 @@ export default function AccountProfilePage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [, setAccounts] = useState<Array<{ id: string; providerId: string }>>([]);
   const [, setAccountsLoading] = useState(true);
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
@@ -34,10 +36,11 @@ export default function AccountProfilePage() {
   function refreshProfile() {
     return cloudApi
       .me()
-      .then((u) => {
+      .then(async (u) => {
         const row = u as {
           displayName?: string;
           email?: string;
+          imageAssetId?: string;
           secondaryEmails?: Secondary[];
         };
         const name = row.displayName || session?.user?.name || "";
@@ -45,12 +48,23 @@ export default function AccountProfilePage() {
         setInitialDisplayName(name);
         setEmail(row.email || session?.user?.email || "");
         setSecondaries(row.secondaryEmails || []);
+        if (row.imageAssetId) {
+          try {
+            const { url } = await cloudApi.getMyAvatarUrl();
+            setAvatarUrl(url);
+          } catch {
+            setAvatarUrl(null);
+          }
+        } else {
+          setAvatarUrl(null);
+        }
       })
       .catch(() => {
         const name = session?.user?.name || "";
         setDisplayName(name);
         setInitialDisplayName(name);
         setEmail(session?.user?.email || "");
+        setAvatarUrl(null);
       });
   }
 
@@ -217,6 +231,64 @@ export default function AccountProfilePage() {
           onChange={(e) => setDisplayName(e.target.value)}
           placeholder="Your name"
         />
+        <p className="text-nb-caption text-nb-on-surface-variant">
+          Default name for new org memberships. Existing org People names stay independent.
+        </p>
+        <div className="flex items-center gap-4">
+          <div className="h-16 w-16 overflow-hidden rounded-full bg-nb-surface-variant/40">
+            {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id="account-avatar-upload"
+              type="file"
+              accept="image/*"
+              className="hidden"
+              disabled={avatarBusy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                setAvatarBusy(true);
+                void cloudApi
+                  .uploadMyAvatar(file, file.type || "image/jpeg")
+                  .then(() => refreshProfile())
+                  .then(() => showNotification("Default photo updated", "success"))
+                  .catch((err) => setError((err as Error).message))
+                  .finally(() => setAvatarBusy(false));
+              }}
+            />
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={avatarBusy}
+              onClick={() => document.getElementById("account-avatar-upload")?.click()}
+            >
+              {avatarBusy ? "Uploading…" : "Upload default photo"}
+            </Button>
+            {avatarUrl && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={avatarBusy}
+                onClick={() => {
+                  setAvatarBusy(true);
+                  void cloudApi
+                    .deleteMyAvatar()
+                    .then(() => refreshProfile())
+                    .then(() => showNotification("Default photo removed", "success"))
+                    .catch((err) => setError((err as Error).message))
+                    .finally(() => setAvatarBusy(false));
+                }}
+              >
+                Remove
+              </Button>
+            )}
+          </div>
+        </div>
         <div className="space-y-1">
           <TextField
             label="Primary email"

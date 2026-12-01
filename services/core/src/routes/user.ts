@@ -1,6 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import {
+  gcsKeys,
+  normalizeEmail,
   profilePath,
   type SecondaryEmail,
   type UserPreferences,
@@ -20,6 +22,14 @@ import {
   secondaryEmailVerifySchema,
 } from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
+import type { StoragePort } from "../storage/storagePort.js";
+import {
+  claimEmail,
+  PROFILE_AVATAR_ID,
+  releaseEmailClaim,
+  type HttpishError,
+} from "./cascades.js";
+import { safeDeleteObject } from "./orgHelpers.js";
 
 function publicSecondaryEmails(list: SecondaryEmail[] | undefined) {
   return (list || []).map(({ email, verified, verifiedAt, addedAt }) => ({
@@ -83,7 +93,8 @@ function sanitizePreferences(raw: unknown): UserPreferences | undefined {
 
 export async function registerUserRoutes(
   app: FastifyInstance,
-  notifications: NotificationPort
+  notifications: NotificationPort,
+  storage?: StoragePort
 ) {
   const store = () => getDocumentStore();
 
@@ -123,6 +134,13 @@ export async function registerUserRoutes(
       updatedAt: ts,
     }) as UserProfile;
     await store().set(path, profile as unknown as Record<string, unknown>);
+    if (profile.email) {
+      try {
+        await claimEmail(profile.email, user.uid, "primary");
+      } catch {
+        // Best-effort claim on bootstrap; conflicts surface on secondary-email add.
+      }
+    }
     return profile;
   });
 
@@ -157,14 +175,23 @@ export async function registerUserRoutes(
     if (!profile) return reply.code(404).send({ error: "bootstrap required" });
     const body = parseBody(secondaryEmailSchema, request.body, reply);
     if (!body) return;
-    const email = body.email.trim().toLowerCase();
-    const primary = (user.email || profile.email || "").trim().toLowerCase();
+    const email = normalizeEmail(body.email);
+    const primary = normalizeEmail(user.email || profile.email || "");
     if (email === primary) {
       return reply.code(400).send({ error: "email is already your primary" });
     }
     const existing = profile.secondaryEmails || [];
     if (existing.some((e) => e.email === email)) {
       return reply.code(400).send({ error: "email already added" });
+    }
+    try {
+      await claimEmail(email, user.uid, "secondary");
+    } catch (err) {
+      const e = err as HttpishError;
+      if (e.statusCode === 409 || e.code === "email_taken") {
+        return reply.code(409).send({ error: "email_taken" });
+      }
+      throw err;
     }
     const verifyToken = randomUUID();
     const entry: SecondaryEmail = {
@@ -233,9 +260,9 @@ export async function registerUserRoutes(
     const path = profilePath(user.uid);
     const profile = (await store().get(path)) as UserProfile | null;
     if (!profile) return reply.code(404).send({ error: "bootstrap required" });
-    const email = decodeURIComponent((request.params as { email: string }).email)
-      .trim()
-      .toLowerCase();
+    const email = normalizeEmail(
+      decodeURIComponent((request.params as { email: string }).email)
+    );
     const next = (profile.secondaryEmails || []).filter((e) => e.email !== email);
     await store().set(
       path,
@@ -245,6 +272,7 @@ export async function registerUserRoutes(
       >,
       { merge: true }
     );
+    await releaseEmailClaim(email, user.uid);
     return { secondaryEmails: publicSecondaryEmails(next) };
   });
 
@@ -257,11 +285,16 @@ export async function registerUserRoutes(
     }
     const body = (request.body ?? {}) as {
       displayName?: string;
+      /** Set/clear default avatar marker; does not mutate org member overrides. */
+      imageAssetId?: string | null;
       preferences?: unknown;
     };
     const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (typeof body.displayName === "string") {
       patch.displayName = body.displayName.trim() || undefined;
+    }
+    if (body.imageAssetId !== undefined) {
+      patch.imageAssetId = body.imageAssetId || null;
     }
     if (body.preferences !== undefined) {
       const next = sanitizePreferences(body.preferences);
@@ -275,7 +308,79 @@ export async function registerUserRoutes(
       });
     }
     const merged = omitUndefined({ ...existing, ...patch }) as UserProfile;
-    await store().set(path, merged as unknown as Record<string, unknown>, { merge: true });
+    // Full replace when clearing imageAssetId so merge:true cannot leave the old key.
+    const clearingImage = body.imageAssetId === null;
+    if (clearingImage) {
+      delete (merged as { imageAssetId?: string }).imageAssetId;
+    }
+    await store().set(path, merged as unknown as Record<string, unknown>, {
+      merge: !clearingImage,
+    });
     return merged;
+  });
+
+  /** Upload account default avatar (independent of org member photos). */
+  app.put("/user/me/avatar", async (request, reply) => {
+    if (!storage) return reply.code(503).send({ error: "storage unavailable" });
+    const user = getUser(request);
+    const path = profilePath(user.uid);
+    const existing = (await store().get(path)) as UserProfile | null;
+    if (!existing) return reply.code(404).send({ error: "bootstrap required" });
+    const contentType =
+      (typeof request.headers["content-type"] === "string"
+        ? request.headers["content-type"].split(";")[0].trim()
+        : null) || "image/jpeg";
+    if (!contentType.startsWith("image/")) {
+      return reply.code(400).send({ error: "image content-type required" });
+    }
+    const key = gcsKeys.profileAvatar(user.uid);
+    const body = request.body as NodeJS.ReadableStream | Uint8Array | Buffer | undefined;
+    let byteSize: number;
+    if (body && typeof (body as NodeJS.ReadableStream).pipe === "function") {
+      const result = await storage.putObjectStream(
+        key,
+        body as import("node:stream").Readable,
+        contentType
+      );
+      byteSize = result.byteSize;
+    } else if (body instanceof Uint8Array || Buffer.isBuffer(body)) {
+      const data = Buffer.from(body);
+      await storage.putObject(key, data, contentType);
+      byteSize = data.byteLength;
+    } else {
+      return reply.code(400).send({ error: "expected binary body stream" });
+    }
+    const updated = omitUndefined({
+      ...existing,
+      imageAssetId: PROFILE_AVATAR_ID,
+      updatedAt: new Date().toISOString(),
+    }) as UserProfile;
+    await store().set(path, updated as unknown as Record<string, unknown>, { merge: true });
+    return { ok: true, byteSize, imageAssetId: PROFILE_AVATAR_ID };
+  });
+
+  app.get("/user/me/avatar/url", async (request, reply) => {
+    if (!storage) return reply.code(503).send({ error: "storage unavailable" });
+    const user = getUser(request);
+    const profile = (await store().get(profilePath(user.uid))) as UserProfile | null;
+    if (!profile?.imageAssetId) return reply.code(404).send({ error: "not found" });
+    const url = await storage.getSignedUrl(gcsKeys.profileAvatar(user.uid), "read");
+    return { url, imageAssetId: profile.imageAssetId };
+  });
+
+  app.delete("/user/me/avatar", async (request, reply) => {
+    if (!storage) return reply.code(503).send({ error: "storage unavailable" });
+    const user = getUser(request);
+    const path = profilePath(user.uid);
+    const existing = (await store().get(path)) as UserProfile | null;
+    if (!existing) return reply.code(404).send({ error: "bootstrap required" });
+    await safeDeleteObject(storage, gcsKeys.profileAvatar(user.uid));
+    const { imageAssetId: _drop, ...rest } = existing;
+    await store().set(
+      path,
+      { ...rest, updatedAt: new Date().toISOString() } as unknown as Record<string, unknown>,
+      { merge: false }
+    );
+    return { ok: true };
   });
 }

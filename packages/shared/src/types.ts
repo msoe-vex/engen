@@ -35,6 +35,11 @@ export type UserProfile = {
   uid: string;
   email?: string;
   displayName?: string;
+  /**
+   * Default avatar marker. When set (typically `"avatar"`), bytes live at
+   * `gcsKeys.profileAvatar(uid)`. Independent from per-org `OrgMember.imageAssetId`.
+   */
+  imageAssetId?: string;
   platformRole?: PlatformRole;
   grants?: UserGrants;
   preferences?: UserPreferences;
@@ -43,6 +48,39 @@ export type UserProfile = {
   createdAt: string;
   updatedAt: string;
 };
+
+/**
+ * Resolve display identity for People / credits / public roster.
+ * Prefer persisted member fields; fall back to profile for legacy/unset rows only.
+ */
+export function resolveMemberIdentity(
+  member: {
+    uid: string;
+    displayName?: string;
+    email?: string;
+    imageAssetId?: string;
+  },
+  profile?: { displayName?: string; imageAssetId?: string } | null
+): {
+  displayName: string;
+  /** Org-scoped asset id when the member has an override (or a copy from profile on create). */
+  imageAssetId?: string;
+  /** True when image should be loaded from the user profile avatar (legacy unset rows). */
+  useProfileAvatar: boolean;
+} {
+  const displayName =
+    (member.displayName && member.displayName.trim()) ||
+    (profile?.displayName && profile.displayName.trim()) ||
+    member.email ||
+    "Member";
+  if (member.imageAssetId) {
+    return { displayName, imageAssetId: member.imageAssetId, useProfileAvatar: false };
+  }
+  if (profile?.imageAssetId) {
+    return { displayName, useProfileAvatar: true };
+  }
+  return { displayName, useProfileAvatar: false };
+}
 
 /** Which public-site sections are enabled. Missing keys default to true. */
 export type OrgPublicSections = {

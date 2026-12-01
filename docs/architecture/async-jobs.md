@@ -58,7 +58,7 @@ Compile and judge **never** talk to the object store SDK. Bytes flow through Cor
 
 **Allowed keys** for `/internal/storage/object`: under `organizations/{orgId}/notebooks/{notebookId}/` **or** org assets `organizations/{orgId}/assets/`. Object-key layout: [schema.md](../03-reference/schema.md#object-key-contract-adapter-agnostic).
 
-**Exceptions (not product workers):** ops upload script `infra/scripts/upload-busytex-assets.ts` uses the GCS SDK directly to seed static BusyTeX/LaTeX keys. Website and Collab never open the blob store — Collab loads/flushes Yjs via Core `/internal/collab/*`.
+Website and Collab never open the blob store — Collab loads/flushes Yjs via Core `/internal/collab/*`.
 
 ## Progress SSE
 

@@ -12,16 +12,12 @@
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#33](https://github.com/msoe-vex/engen/issues/33) | Consolidate metadata edits, deletes, and cascade helpers | [33-consolidate-metadata-edits-deletes-and-cascade-he.md](./issues/33-consolidate-metadata-edits-deletes-and-cascade-he.md) |
-| [#35](https://github.com/msoe-vex/engen/issues/35) | Remove entry content search (metadata-only filtering) | [35-remove-entry-content-search-metadata-only-filteri.md](./issues/35-remove-entry-content-search-metadata-only-filteri.md) |
-| [#34](https://github.com/msoe-vex/engen/issues/34) | Remove BusyTeX and simplify notebook submodule | [34-remove-busytex-and-simplify-notebook-submodule.md](./issues/34-remove-busytex-and-simplify-notebook-submodule.md) |
-| [#41](https://github.com/msoe-vex/engen/issues/41) | Standardize & consolidate user preferences | [41-standardize-consolidate-user-preferences.md](./issues/41-standardize-consolidate-user-preferences.md) |
-| [#42](https://github.com/msoe-vex/engen/issues/42) | User profile vs org member identity (names & images) | [42-user-profile-vs-org-member-identity-names-images.md](./issues/42-user-profile-vs-org-member-identity-names-images.md) |
+| — | *(none open)* | — |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#55](https://github.com/msoe-vex/engen/issues/55) | Collapse GCP Secret Manager into one JSON secret | [55-collapse-gcp-secret-manager-json.md](./issues/55-collapse-gcp-secret-manager-json.md) |
+| [#58](https://github.com/msoe-vex/engen/issues/58) | Audit billed services and optimize for cost savings | [58-audit-billed-services-and-optimize-for-cost-saving.md](./issues/58-audit-billed-services-and-optimize-for-cost-saving.md) |
 | [#46](https://github.com/msoe-vex/engen/issues/46) | Revisit Notebook & Org RBAC | [46-revisit-notebook-org-rbac.md](./issues/46-revisit-notebook-org-rbac.md) |
 | [#47](https://github.com/msoe-vex/engen/issues/47) | Full security audit | [47-full-security-audit.md](./issues/47-full-security-audit.md) |
 | [#48](https://github.com/msoe-vex/engen/issues/48) | Full privacy, legal & compliance audit | [48-full-privacy-legal-compliance-audit.md](./issues/48-full-privacy-legal-compliance-audit.md) |
