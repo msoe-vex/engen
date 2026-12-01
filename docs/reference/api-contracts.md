@@ -52,14 +52,15 @@ Auth: `Authorization: Bearer <Firebase ID token | local uid>`
 
 - `GET /health`
 - `GET /auth/session`
-- `POST /users/me/bootstrap`
-- `GET /users/me` — includes `secondaryEmails[]` (no verify tokens)
-- `PATCH /users/me` — `{ displayName?, imageAssetId?, preferences? }` — account defaults only; does **not** mutate org member overrides
+- `POST /user/me/bootstrap`
+- `GET /user/me` — includes `secondaryEmails[]` (no verify tokens)
+- `PATCH /user/me` — `{ displayName?, imageAssetId?, preferences? }` — account defaults only; does **not** mutate org member overrides
   Preferences (non-secret): `theme`, `defaultAuthors`, `genai.{enabled,provider,models,baseUrls}`, `lastOrgId`, `explorerSort`. **Never store API keys.**
-- `PUT /users/me/avatar` — binary image upload for account default photo; `GET /users/me/avatar/url`; `DELETE /users/me/avatar`
-- `POST /users/me/secondary-emails` `{ email }` — rejects **409 `email_taken`** if the address is another account’s primary or verified secondary (or already claimed); sends verify via `NotificationPort`
-- `POST /users/me/secondary-emails/verify` `{ token }`
-- `DELETE /users/me/secondary-emails/:email` — releases the email uniqueness claim
+- `DELETE /user/me` — self-service account wipe (Core metadata); **409 `sole_owner`** + `orgIds[]` if sole owner of any org. Website follows with `DELETE /api/account` (Better Auth for signed-in user only). Does **not** delete org notebooks (#48 P1).
+- `PUT /user/me/avatar` — binary image upload for account default photo; `GET /user/me/avatar/url`; `DELETE /user/me/avatar`
+- `POST /user/me/secondary-emails` `{ email }` — rejects **409 `email_taken`** if the address is another account’s primary or verified secondary (or already claimed); sends verify via `NotificationPort`
+- `POST /user/me/secondary-emails/verify` `{ token }`
+- `DELETE /user/me/secondary-emails/:email` — releases the email uniqueness claim
 
 ### Organizations
 
