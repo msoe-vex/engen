@@ -18,7 +18,7 @@ Related: [NFR-security](../specs/quality/NFR-security.md), [env-vars](../referen
 | website, core, collab | `allUsers` (app-layer auth) | `engen-run-{website,core,collab}` |
 | compile, judge | **No** — Pub/Sub OIDC via `engen-pubsub-push` | `engen-run-{compile,judge}` |
 
-See also [xss-csp-tiptap-audit](./xss-csp-tiptap-audit.md) (S5) and Pub/Sub DLQ gap (S8).
+See also [xss-csp-tiptap-audit](./xss-csp-tiptap-audit.md) (S5 accepted residual) and [async-jobs](../architecture/async-jobs.md) (S8 DLQ → failJob).
 
 ## Authenticated (Firebase / Better Auth bearer)
 
