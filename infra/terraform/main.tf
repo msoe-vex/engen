@@ -110,7 +110,7 @@ resource "google_storage_bucket" "notebook_assets" {
   }
 }
 
-# Values are written by scripts/sync-engen-app-secrets.sh (CI) — Terraform owns
+# Values are written by scripts/ci/sync-engen-app-secrets.sh (CI) — Terraform owns
 # the secret shell, IAM, and Cloud Run APP_SECRETS_JSON mounts only.
 resource "google_secret_manager_secret" "app_secrets" {
   secret_id = "engen-app-secrets"

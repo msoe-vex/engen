@@ -31,7 +31,7 @@ services/compile/  # Pub/Sub-triggered XeLaTeX PDF worker
 services/judge/    # Pub/Sub-triggered AI rubric judge worker
 packages/shared/   # Shared types, schemas, and LaTeX generators
 infra/             # Docker Compose + Terraform Cloud Run config
-scripts/           # k6 load tests & Markdown performance report generator
+scripts/           # ci/ deploy helpers; load/ k6 tests & report generator
 docs/              # Architecture, requirements, reference, guides
 ```
 
@@ -78,10 +78,10 @@ Full route reference: **[docs/reference/api-contracts.md](docs/reference/api-con
 
 ## Load testing & performance report
 
-Run the `k6` load test (ramping up to 100 VUs across REST + WebSockets) and generate [scripts/load-report.md](scripts/load-report.md):
+Run the `k6` load test (ramping up to 100 VUs across REST + WebSockets) and generate `scripts/load/load-report.md` (gitignored):
 
 ```bash
-python3 scripts/run-load-report.py
+python3 scripts/load/run-load-report.py
 ```
 2. Dev token `service-admin` (or email via Auth emulator)
 3. Create org → notebook → entry

@@ -14,7 +14,7 @@ Operators still want independent rotation of OAuth keys and Resend in GitHub Env
 
 1. **One GCP secret** `engen-app-secrets` whose payload is a JSON object keyed by the discrete env var names apps already use.
 2. **Mount** that secret as env `APP_SECRETS_JSON` on all five Cloud Run services.
-3. **Keep separate GitHub Environment secrets**; CI runs `scripts/sync-engen-app-secrets.sh` before `terraform apply` to assemble JSON (omit empty keys), add a version, and destroy older versions so only one SM version remains.
+3. **Keep separate GitHub Environment secrets**; CI runs `scripts/ci/sync-engen-app-secrets.sh` before `terraform apply` to assemble JSON (omit empty keys), add a version, and destroy older versions so only one SM version remains.
 4. **Terraform** owns the secret shell, IAM, and mounts only — never secret values.
 5. **Runtime loaders** (`loadAppSecretsFromEnv` / `load_app_secrets_from_env`) expand JSON at process start; local Compose leaves `APP_SECRETS_JSON` unset.
 6. **Immediate cutover** — no dual-run of old per-key secrets.

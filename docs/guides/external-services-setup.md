@@ -23,7 +23,7 @@ To keep idle hosting costs at **$0/month**, all 5 services run on **Cloud Run** 
 2. **Firestore (Native mode):** Primary metadata store (`user`, `session`, `account`, `org`, `notebook`, `entry`, etc.).
 3. **Cloud Storage (GCS):** Private bucket for TipTap JSON documents, Yjs snapshots, image assets, compiled PDFs, and rubric sources.
 4. **Pub/Sub:** Topics and pull subscriptions (`notebook-jobs-compile` and `notebook-jobs-judge`) for background compile and evaluation tasks.
-5. **Secret Manager:** One app secret (`engen-app-secrets`) holding a JSON object of discrete env keys. CI assembles it from separate GitHub Environment secrets via `scripts/sync-engen-app-secrets.sh` (no manual GCP console entry).
+5. **Secret Manager:** One app secret (`engen-app-secrets`) holding a JSON object of discrete env keys. CI assembles it from separate GitHub Environment secrets via `scripts/ci/sync-engen-app-secrets.sh` (no manual GCP console entry).
 
 ---
 
@@ -140,7 +140,7 @@ We use **GitHub Environments (`dev` and `prod`)** as the single source of truth 
 | `RESEND_API_KEY` | Resend API key for transactional email |
 
 > [!NOTE]
-> Keep these as **separate** GitHub Environment secrets (do not collapse them into one GitHub secret). On deploy, `scripts/sync-engen-app-secrets.sh` assembles a JSON payload (omitting empty keys), writes Secret Manager `engen-app-secrets`, and destroys older versions so only one SM version remains. Cloud Run mounts that secret as `APP_SECRETS_JSON`. You do not need to enter values in the GCP Console.
+> Keep these as **separate** GitHub Environment secrets (do not collapse them into one GitHub secret). On deploy, `scripts/ci/sync-engen-app-secrets.sh` assembles a JSON payload (omitting empty keys), writes Secret Manager `engen-app-secrets`, and destroys older versions so only one SM version remains. Cloud Run mounts that secret as `APP_SECRETS_JSON`. You do not need to enter values in the GCP Console.
 
 ### Environment Variables (**Settings → Environments → `<env>` → Variables**)
 
@@ -172,20 +172,20 @@ flowchart TD
         W5[judge - LangGraph]
     end
     Build --> BuildWorkers
-    BuildWorkers --> Deploy["3. deploy: sync-engen-app-secrets.sh then terraform apply"]
+    BuildWorkers --> Deploy["3. deploy: ci/sync-engen-app-secrets.sh then terraform apply"]
     Deploy --> CloudRun["Cloud Run services updated + Domain Mapping + SSL verified"]
 ```
 
 1. **`prep-registry`**: Initializes the Terraform state bucket in GCS and ensures Artifact Registry exists.
 2. **`build-images`**: Runs 5 parallel runners using `docker/build-push-action` with GitHub Actions cache (`type=gha`), speeding up builds from ~15 minutes to under 2 minutes.
-3. **`deploy`**: Runs `scripts/sync-engen-app-secrets.sh` (assemble JSON → `engen-app-secrets` version → prune older versions), then `terraform apply` for IAM + `APP_SECRETS_JSON` mounts. Terraform does not write secret *values*.
+3. **`deploy`**: Runs `scripts/ci/sync-engen-app-secrets.sh` (assemble JSON → `engen-app-secrets` version → prune older versions), then `terraform apply` for IAM + `APP_SECRETS_JSON` mounts. Terraform does not write secret *values*.
 
 
 ## Email (Resend)
 
 Transactional emails (organization invites, email verification, and 2FA OTP codes) are sent from `ENGen <engen@msoevex.com>` via [Resend](https://resend.com).
 
-1. **Create a Resend API key** in the Resend dashboard and add it as a GitHub Environment secret named `RESEND_API_KEY` (assembled into `engen-app-secrets` JSON by `scripts/sync-engen-app-secrets.sh`).
+1. **Create a Resend API key** in the Resend dashboard and add it as a GitHub Environment secret named `RESEND_API_KEY` (assembled into `engen-app-secrets` JSON by `scripts/ci/sync-engen-app-secrets.sh`).
 2. **Verify `msoevex.com` in Resend** by adding the DNS records Resend provides (DKIM `TXT` / `CNAME`, SPF `TXT`, and `MX` for bounce handling) in Squarespace Domains → DNS Settings.
 3. **Runtime env vars**:
    - `NOTIFICATION_PROVIDER=resend` (`core`, plain env from Terraform)

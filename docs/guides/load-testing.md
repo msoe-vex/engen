@@ -1,6 +1,6 @@
 # Load Testing & Performance Report
 
-ENGen uses [k6](https://k6.io/) (`scripts/load-test.js`) and a Python report generator (`scripts/run-load-report.py`) to measure REST (`core`) and WebSocket (`collab`) latency under ramped load.
+ENGen uses [k6](https://k6.io/) (`scripts/load/load-test.js`) and a Python report generator (`scripts/load/run-load-report.py`) to measure REST (`core`) and WebSocket (`collab`) latency under ramped load. Generated outputs (`k6-summary.json`, `load-report.md`) under `scripts/load/` are gitignored.
 
 ## Prerequisites
 
@@ -8,7 +8,7 @@ ENGen uses [k6](https://k6.io/) (`scripts/load-test.js`) and a Python report gen
    ```bash
    sudo snap install k6
    ```
-2. **Optional — add your auth token in `scripts/.env`:**
+2. **Optional — add your auth token in `scripts/load/.env`:**
    ```env
    TOKEN=<your-bearer-token>
    ```
@@ -16,24 +16,24 @@ ENGen uses [k6](https://k6.io/) (`scripts/load-test.js`) and a Python report gen
 
 ## Running the Load Test & Generating the Report
 
-- **Run `k6` + generate `scripts/load-report.md` (default):**
+- **Run `k6` + generate `scripts/load/load-report.md` (default):**
   ```bash
-  python3 scripts/run-load-report.py
+  python3 scripts/load/run-load-report.py
   ```
 - **Run `k6` only:**
   ```bash
-  python3 scripts/run-load-report.py --mode test
+  python3 scripts/load/run-load-report.py --mode test
   ```
-- **Regenerate `scripts/load-report.md` from an existing `scripts/k6-summary.json`:**
+- **Regenerate `scripts/load/load-report.md` from an existing `scripts/load/k6-summary.json`:**
   ```bash
-  python3 scripts/run-load-report.py --mode report
+  python3 scripts/load/run-load-report.py --mode report
   ```
 - **Quick 5-second smoke test (1 VU):**
   ```bash
-  TOKEN="<your-bearer-token>" k6 run -u 1 -d 5s scripts/load-test.js
+  TOKEN="<your-bearer-token>" k6 run -u 1 -d 5s scripts/load/load-test.js
   ```
 
-## Load Profile (`scripts/load-test.js`)
+## Load Profile (`scripts/load/load-test.js`)
 
 | Stage | Duration | Target VUs |
 | --- | --- | --- |

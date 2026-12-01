@@ -6,4 +6,4 @@
 
 ## Details
 
-Replace seven Cloud Run Secret Manager secrets with `engen-app-secrets` JSON mounted as `APP_SECRETS_JSON`. GitHub Environment secrets stay discrete. Sync via `scripts/sync-engen-app-secrets.sh` before Terraform. Node + Python loaders; docs in ADR-011 / env-vars / external-services-setup.
+Replace seven Cloud Run Secret Manager secrets with `engen-app-secrets` JSON mounted as `APP_SECRETS_JSON`. GitHub Environment secrets stay discrete. Sync via `scripts/ci/sync-engen-app-secrets.sh` before Terraform. Node + Python loaders; docs in ADR-011 / env-vars / external-services-setup.
