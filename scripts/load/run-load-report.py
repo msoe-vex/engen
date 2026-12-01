@@ -7,11 +7,11 @@ import json
 import os
 import subprocess
 
-SUMMARY_PATH = "scripts/k6-summary.json"
-OUT_MD = os.environ.get("OUT_MD", "scripts/load-report.md")
+SUMMARY_PATH = "scripts/load/k6-summary.json"
+OUT_MD = os.environ.get("OUT_MD", "scripts/load/load-report.md")
 
 
-def load_dotenv(path: str = "scripts/.env") -> None:
+def load_dotenv(path: str = "scripts/load/.env") -> None:
     if not os.path.exists(path):
         return
     with open(path) as f:
@@ -37,7 +37,7 @@ def main() -> None:
     if args.mode in ("test", "both"):
         print("Running k6 load test...")
         subprocess.run(
-            ["k6", "run", "--summary-export", SUMMARY_PATH, "scripts/load-test.js"],
+            ["k6", "run", "--summary-export", SUMMARY_PATH, "scripts/load/load-test.js"],
             check=True,
         )
     if args.mode == "test":

@@ -171,9 +171,11 @@ Over-limit bodies return **413**. Clients should preflight with `assertUploadSiz
 
 ### Admin (`service_admin`)
 
-- `GET /api/admin/metrics`
-- `GET/PATCH /api/admin/users`, `GET /api/admin/users/:uid`
-- `GET /api/admin/orgs`
+- `GET /admin/metrics`
+- `GET /admin/users`, `GET /admin/users/:uid`
+- `PATCH /admin/users/:uid` — body may include `platformRole` (`"service_admin"` | `null`), `grants`, `displayName`. `null` clears the role (full document replace). Rejects self-demote and demoting the last `service_admin`.
+- `DELETE /admin/users/:uid` — development / `DEV_ADMIN_DELETE` only
+- `GET /admin/orgs`
 
 ### Internal (collab)
 

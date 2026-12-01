@@ -16,12 +16,17 @@ Anyone with notebook access may create/edit/delete entries (subject to future fi
 - `/…/entries/:entryId` — title, authors chips, phase picker (icon+color), collab editor + format toolbar; sidebar highlight + header meta paint immediately on open while collab content syncs (editor skeleton)
 - View modes: editor / split / LaTeX with live source preview from current doc + metadata; **no split on phone** (&lt; `md`). Collab editor stays mounted in LaTeX-only (panel collapsed) so the WebSocket and live preview keep updating. In split, double-click the resize handle to reset 50/50.
 - Format toolbar uses a thin horizontal scrollbar when controls overflow.
+- Embedded resources (image / table / code / equation): **title required**, **caption/description optional** (empty captions do not create validation issues).
 - Phone: date/phase/authors behind a disclosure; list drawer control in entry chrome
 - Entry meta (date/phase/authors) toggles via chevron; starts collapsed on phone, open on desktop
 - Saving indicator on metadata patches; optimistic sidebar updates; Core SSE keeps other sessions fresh
 - Presence via collab WebSocket: Live/Offline plus peer awareness avatars (initials); remote TipTap carets + selection highlights with hover name labels
 - Entry **comments** — TipTap anchors + MetadataStore threads; see [FR-comments](./FR-comments.md)
-- Validation on content flush; metadata-field revalidation when notebook phases change (Core)
+- Validation on content flush; metadata-field revalidation when notebook phases change (Core), gated by `shouldResyncValidationOnPhaseChange`:
+  - **Entry meta changed** → resync that entry only (on PATCH)
+  - **Phases `0 → N` or any phase removed** (including soft-delete) → await resync of all entries before PATCH returns (so Settings save + refresh see explorer warnings)
+  - **Phase reorder or `N → N+1` add** → no notebook-wide resync
+  - Soft-deleted phases do not count toward “phase required”
 - Toasts on asset upload failure and other transient outcomes
 - Images lazy-load near viewport (`IntersectionObserver`); `cloud:{assetId}` resolves via signed URL + session cache on first visible fetch
 - Title GenAI when GenAI enabled — see [FR-genai-judge](./FR-genai-judge.md)

@@ -7,7 +7,9 @@
  *   ORG_ID=… NOTEBOOK_ID=… npm start
  *   npm start -- --org <id> --notebook <id>
  */
-import { runCompileJobSafe } from "./runJob.js";
+import { loadAppSecretsFromEnv } from "@engineering-notebook/shared";
+
+loadAppSecretsFromEnv();
 
 function argValue(flag: string): string | undefined {
   const idx = process.argv.indexOf(flag);
@@ -20,6 +22,7 @@ const mode = (process.env.COMPILE_MODE || "server").toLowerCase();
 if (mode === "server") {
   await import("./server.js");
 } else {
+  const { runCompileJobSafe } = await import("./runJob.js");
   const orgId = argValue("--org") || process.env.ORG_ID;
   const notebookId = argValue("--notebook") || process.env.NOTEBOOK_ID;
   const jobId = argValue("--job") || process.env.JOB_ID || `job-${Date.now()}`;

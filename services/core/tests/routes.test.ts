@@ -122,6 +122,80 @@ describe("Core API routes", () => {
     expect(ok.json()[0]).toMatchObject({ id: "o1", name: "Org 1" });
   });
 
+  it("PATCH /admin/users/:uid demotes service_admin and clears platformRole", async () => {
+    await store.set("profile/a1", {
+      uid: "a1",
+      email: "a1@example.com",
+      platformRole: "service_admin",
+      grants: {},
+    });
+    await store.set("profile/a2", {
+      uid: "a2",
+      email: "a2@example.com",
+      platformRole: "service_admin",
+      grants: { platformAi: true },
+    });
+
+    const selfDemote = await app.inject({
+      method: "PATCH",
+      url: "/admin/users/a1",
+      headers: { authorization: "Bearer admin-tok" },
+      payload: { platformRole: null },
+    });
+    expect(selfDemote.statusCode).toBe(400);
+    expect(selfDemote.json().error).toMatch(/yourself/i);
+
+    const demote = await app.inject({
+      method: "PATCH",
+      url: "/admin/users/a2",
+      headers: { authorization: "Bearer admin-tok" },
+      payload: { platformRole: null },
+    });
+    expect(demote.statusCode).toBe(200);
+    expect(demote.json().platformRole).toBeUndefined();
+    const a2 = await store.get("profile/a2");
+    expect(a2?.platformRole).toBeUndefined();
+    expect(a2?.email).toBe("a2@example.com");
+    expect(a2?.grants).toEqual({ platformAi: true });
+  });
+
+  it("PATCH /admin/users/:uid refuses demoting the last service_admin", async () => {
+    await store.set("profile/only-admin", {
+      uid: "only-admin",
+      email: "only@example.com",
+      platformRole: "service_admin",
+      grants: {},
+    });
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/admin/users/only-admin",
+      headers: { authorization: "Bearer admin-tok" },
+      payload: { platformRole: null },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatch(/last service admin/i);
+    expect((await store.get("profile/only-admin"))?.platformRole).toBe("service_admin");
+  });
+
+  it("PATCH /admin/users/:uid promotes a user to service_admin", async () => {
+    await store.set("profile/u1", {
+      uid: "u1",
+      email: "u1@example.com",
+      grants: {},
+    });
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/admin/users/u1",
+      headers: { authorization: "Bearer admin-tok" },
+      payload: { platformRole: "service_admin" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().platformRole).toBe("service_admin");
+    expect((await store.get("profile/u1"))?.platformRole).toBe("service_admin");
+  });
+
   it("GET /org returns user orgs from profile/{uid}/orgMembership", async () => {
     await store.set("profile/u1/orgMembership/o1", { orgId: "o1", name: "Robotics", role: "owner" });
 

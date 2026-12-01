@@ -524,13 +524,13 @@ export function validateEntry(
     : phases || {};
   const errors = validateEntryMetadataFields(entry, phaseMap);
 
-  // Check local resources (applies to both entries and templates)
+  // Check local resources (applies to both entries and templates).
+  // Titles are required; captions/descriptions are optional.
   if (entry.resources) {
     for (const res of Object.values(entry.resources)) {
       if (res.type === "rawLatex") continue;
       const label = TYPE_LABELS[res.type] || res.type;
       if (!res.title?.trim()) errors.push(`Title missing for ${label}.`);
-      if (!res.caption?.trim()) errors.push(`Caption missing for ${label}.`);
     }
   }
 
@@ -554,7 +554,7 @@ export function isEntryValid(info: EntryMetadata): boolean {
   if (info.resources) {
     for (const res of Object.values(info.resources)) {
       if (res.type === "rawLatex") continue;
-      if (!res.title?.trim() || !res.caption?.trim()) return false;
+      if (!res.title?.trim()) return false;
     }
   }
   return true;

@@ -13,9 +13,10 @@ Signed-in user (own profile only).
 
 ## User-facing behavior
 
-- Account menu: Profile, Preferences, Sign out (Admin if `service_admin`)
-- **Profile** — display name / email (session); Firebase link where needed
+- Account menu: Profile, Preferences, Security, Sign out (Admin if `service_admin`)
+- **Profile** — display name / email (session); provider linking where needed
 - **Preferences** (`/account/preferences`) — theme light/dark/system; default authors; GenAI enable, provider, model, base URL, API key (local)
+- **Security** (`/account/security`) — password, 2FA, and passkeys (WebAuthn). Passkey registration works with platform authenticators and third-party Credential Managers (e.g. Bitwarden on Android Chrome); see [ADR-010](../../architecture/decisions/ADR-010-better-auth.md).
 
 ## Acceptance criteria
 

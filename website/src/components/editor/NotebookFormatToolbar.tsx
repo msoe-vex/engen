@@ -13,6 +13,10 @@ import {
 import type { TipTapNode } from "@/lib/notebook/metadata";
 import { generateUUID } from "@/lib/utils";
 import { NodeSelection } from "@tiptap/pm/state";
+import {
+  FORMAT_TOOLBAR_INNER,
+  FORMAT_TOOLBAR_SCROLL_SHELL,
+} from "@/lib/notebook/mobileLayout";
 
 export function getSafeInsertPos(ed: TiptapEditor | null): number | null {
   if (!ed) return null;
@@ -265,8 +269,8 @@ export const NotebookFormatToolbar = React.memo(function NotebookFormatToolbar({
   }, [editor]);
 
   return (
-    <div className="thin-scrollbar w-full shrink-0 overflow-x-auto bg-nb-surface-mid/40 touch-pan-x">
-      <div className="flex min-w-max items-center gap-0.5 px-3 py-1.5 md:gap-1 md:px-4 md:py-1.5">
+    <div className={FORMAT_TOOLBAR_SCROLL_SHELL}>
+      <div className={FORMAT_TOOLBAR_INNER}>
         <ToolbarButton onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")} title="Bold">
           <Bold size={16} />
         </ToolbarButton>

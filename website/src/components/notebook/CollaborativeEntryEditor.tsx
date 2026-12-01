@@ -22,6 +22,7 @@ import {
 } from "@/lib/workspace/editorChromeStore";
 import { EntryCommentsPanel } from "@/components/notebook/EntryCommentsPanel";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
+import { useNarrowViewport } from "@/hooks/useDevice";
 
 function mapCollabStatus(raw: string): CollabConnectionStatus {
   if (raw === "connected") return "connected";
@@ -95,6 +96,7 @@ export function CollaborativeEntryEditor({
   const [gridPos, setGridPos] = useState({ top: 0, left: 0 });
   const [showTableGrid, setShowTableGrid] = useState(false);
   const toggleLinkFn = useRef<(() => void) | null>(null);
+  const narrow = useNarrowViewport();
 
   useEffect(() => {
     let cancelled = false;
@@ -427,10 +429,10 @@ export function CollaborativeEntryEditor({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col text-nb-on-surface">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden text-nb-on-surface">
       {editor && !isArchived && (
-        <div className="z-20 flex shrink-0 items-stretch border-b border-nb-outline-variant/20 bg-nb-surface">
-          <div className="min-w-0 flex-1">
+        <div className="z-20 flex min-w-0 shrink-0 items-stretch overflow-hidden border-b border-nb-outline-variant/20 bg-nb-surface">
+          <div className="min-w-0 flex-1 overflow-hidden">
             <NotebookFormatToolbar
               editor={editor}
               activeMenu={activeMenu}
@@ -449,7 +451,7 @@ export function CollaborativeEntryEditor({
               toggleLinkFn={toggleLinkFn}
             />
           </div>
-          <div className="flex items-center border-l border-nb-outline-variant/20 px-2">
+          <div className="flex shrink-0 items-center border-l border-nb-outline-variant/20 px-2">
             <Button
               size="sm"
               variant={commentsOpen ? "secondary" : "ghost"}
@@ -461,7 +463,7 @@ export function CollaborativeEntryEditor({
           </div>
         </div>
       )}
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto custom-scrollbar">
           <RichTextArea
             key={documentName}
@@ -499,12 +501,21 @@ export function CollaborativeEntryEditor({
             }}
           />
         </div>
+        {commentsOpen && narrow && (
+          <button
+            type="button"
+            className="absolute inset-0 z-20 bg-black/40 md:hidden"
+            aria-label="Close comments"
+            onClick={() => setCommentsOpen(false)}
+          />
+        )}
         <EntryCommentsPanel
           entryId={entryId}
           editor={editor}
           open={commentsOpen}
           onClose={() => setCommentsOpen(false)}
           onRequestOpen={() => setCommentsOpen(true)}
+          narrow={narrow}
         />
       </div>
     </div>

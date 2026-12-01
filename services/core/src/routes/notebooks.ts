@@ -39,6 +39,7 @@ import {
   teamMembersCollection,
   gcsKeys,
   mergeMetadataValidationErrors,
+  shouldResyncValidationOnPhaseChange,
   validateEntryMetadataFields,
   type Organization,
   type OrgMember,
@@ -333,10 +334,20 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       notebook: merged as Record<string, unknown>,
       at: String(patch.updatedAt),
     });
-    if (body.phases !== undefined) {
-      void revalidateNotebookEntryMetadata(orgId, notebookId, body.phases).catch((err: unknown) => {
+    if (
+      body.phases !== undefined &&
+      shouldResyncValidationOnPhaseChange(
+        existing.phases as Record<string, unknown> | undefined,
+        body.phases as Record<string, unknown>
+      )
+    ) {
+      // Await so Settings save + client refresh see updated entry validity
+      // (prior fire-and-forget raced with refresh and left explorer warnings stale).
+      try {
+        await revalidateNotebookEntryMetadata(orgId, notebookId, body.phases);
+      } catch (err: unknown) {
         console.warn("[revalidate] notebook phases", orgId, notebookId, err);
-      });
+      }
     }
     return merged;
   });

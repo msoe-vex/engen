@@ -1,6 +1,11 @@
 import { Server } from "@hocuspocus/server";
 import * as Y from "yjs";
-import { parseCollabDocName } from "@engineering-notebook/shared";
+import {
+  loadAppSecretsFromEnv,
+  parseCollabDocName,
+} from "@engineering-notebook/shared";
+
+loadAppSecretsFromEnv();
 
 const port = Number(process.env.PORT || 1234);
 const authDisabled = process.env.COLLAB_AUTH_DISABLED === "true";

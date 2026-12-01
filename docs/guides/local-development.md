@@ -114,6 +114,16 @@ Compose runs **`pubsub`** emulator, **`pubsub-init`** (topics/subs), and **`comp
 cd infra && docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build firebase gcs pubsub core collab compile judge website
 ```
 
+Image builds use the **repo root** as Docker context. Root [`.dockerignore`](../../.dockerignore) excludes host `node_modules` / `.next` so `COPY website/ ./` cannot replace the image’s `@engineering-notebook/shared` directory with the local `file:` symlink (#57).
+
+Rebuild website only:
+
+```bash
+docker build -f website/Dockerfile -t engen-website .
+# or from infra/
+docker compose -f docker-compose.yml build website
+```
+
 ## Firebase emulator
 
 With the stack up, open **http://localhost:4000**.

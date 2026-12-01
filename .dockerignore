@@ -1,0 +1,19 @@
+# Image build context is the repo root (website + services Dockerfiles,
+# Compose, and CI). Exclude host install artifacts so COPY does not pull them
+# into the image.
+#
+# Critical for website: local `file:../packages/shared` installs
+# `@engineering-notebook/shared` as a symlink under website/node_modules.
+# The Dockerfile deps stage installs that package as a real directory; if
+# `COPY website/ ./` then overlays the host symlink, Docker fails with
+# "cannot replace to directory .../shared with file".
+**/node_modules
+**/.next
+**/coverage
+**/dist
+.git
+**/.env*
+**/npm-debug.log*
+**/__pycache__
+**/.venv
+infra/emulator-data

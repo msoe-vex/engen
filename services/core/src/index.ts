@@ -1,6 +1,9 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import { MAX_UPLOAD_BYTES } from "@engineering-notebook/shared";
+import {
+  loadAppSecretsFromEnv,
+  MAX_UPLOAD_BYTES,
+} from "@engineering-notebook/shared";
 import { BetterAuthAdapter } from "./auth/betterAuthAdapter.js";
 import { initFirestore } from "./db/firestore.js";
 import { createStorage } from "./storage/gcsStorage.js";
@@ -26,6 +29,8 @@ import { registerInternalJobRoutes } from "./routes/internalJobs.js";
 import { registerInternalMetadataRoutes } from "./routes/internalMetadata.js";
 import { registerJudgeInternalRoutes, registerJudgeUserRoutes } from "./routes/judge.js";
 import { registerPublicRoutes } from "./routes/public.js";
+
+loadAppSecretsFromEnv();
 
 /** Default 64 MiB — assets, logos, and compiled PDF exports share this Fastify limit. */
 const bodyLimit = Number(process.env.BODY_LIMIT_BYTES || MAX_UPLOAD_BYTES);

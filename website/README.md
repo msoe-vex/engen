@@ -35,4 +35,4 @@ npm run lint && npm test && npm run build
 
 ## Deploy
 
-Deployed to Cloud Run via Terraform and GitHub Actions (`.github/workflows/deploy.yml`). See [docs/04-guides/external-services-setup.md](../docs/04-guides/external-services-setup.md). Image build context is **repo root** (`website/Dockerfile`) so `@engineering-notebook/shared` is included.
+Deployed to Cloud Run via Terraform and GitHub Actions (`.github/workflows/deploy.yml`). See [docs/guides/external-services-setup.md](../docs/guides/external-services-setup.md). Image build context is **repo root** (`website/Dockerfile`) so `@engineering-notebook/shared` is included. Root [`.dockerignore`](../.dockerignore) excludes host `node_modules` (local `file:` installs are symlinks; copying them over the image’s directory install fails the build).
