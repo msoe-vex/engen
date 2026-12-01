@@ -37,7 +37,7 @@ export async function registerInternalJobRoutes(app: FastifyInstance) {
       // Ack poison envelopes so Pub/Sub does not tight-loop the DLQ subscription.
       return reply.code(200).send({ ok: true, ignored: true, reason: "missing_fields" });
     }
-    return { ok: true, ...result };
+    return result;
   });
 
   app.post("/internal/jobs/:jobId/progress", async (request, reply) => {
