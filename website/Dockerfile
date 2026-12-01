@@ -13,6 +13,9 @@ RUN npm ci \
 FROM node:22-alpine AS builder
 WORKDIR /app/website
 COPY --from=deps /app/website/node_modules ./node_modules
+# Repo-root .dockerignore must exclude website/node_modules: host file: installs
+# are symlinks and would replace the directory package from deps (Docker error
+# "cannot replace to directory .../shared with file").
 COPY website/ ./
 COPY --from=deps /app/packages/shared /app/packages/shared
 RUN mkdir -p node_modules/@engineering-notebook \
