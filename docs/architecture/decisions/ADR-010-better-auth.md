@@ -31,6 +31,14 @@ presents significant friction with Firebase Auth:
 4. **Preserve `AuthPort` abstraction**:
    - Core and Collab routes depend exclusively on `AuthPort`. `FirebaseAuthAdapter` has been removed; `BetterAuthAdapter` is the sole auth adapter.
 
+## Passkeys (WebAuthn)
+
+Configured via `@better-auth/passkey` in `website/src/lib/auth/server.ts` using helpers in `passkeyConfig.ts`:
+
+- `rpID` / `origin` derived from `BETTER_AUTH_URL` (fallback `NEXT_PUBLIC_APP_URL`), with trailing slashes stripped and origin reduced to scheme+host+port.
+- `authenticatorSelection`: `residentKey: "preferred"`, `userVerification: "preferred"`, and **no** `authenticatorAttachment`, so Android Chrome Credential Manager can offer third-party providers (e.g. Bitwarden) as well as platform authenticators.
+- Registration/sign-in clients must not pass `authenticatorAttachment: "platform"`.
+
 ## Consequences
 
 - Next.js gains `@better-auth` dependencies and route handlers.

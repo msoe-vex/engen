@@ -3,6 +3,7 @@ import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { documentStoreAdapter } from "./documentStoreAdapter";
 import { getWebsiteDocumentStore } from "../api/httpDocumentStore";
+import { buildPasskeyPluginOptions, normalizeAuthBaseUrl } from "./passkeyConfig";
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
 // Skip secret validation during `next build` — secrets aren't injected at build time.
@@ -39,7 +40,9 @@ async function sendCoreNotification(opts: {
 export const auth = betterAuth({
   database: documentStoreAdapter(getWebsiteDocumentStore()),
   secret: authSecret || "dev-better-auth-secret-key-min-32-chars-long",
-  baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+  baseURL: normalizeAuthBaseUrl(
+    process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL
+  ),
   onAPIError: {
     errorURL: "/",
   },
@@ -128,22 +131,11 @@ export const auth = betterAuth({
         },
       },
     }),
-    passkey({
-      rpID: (() => {
-        const appUrl = process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL;
-        if (!appUrl) return "localhost";
-        try {
-          return new URL(appUrl.startsWith("http") ? appUrl : `https://${appUrl}`).hostname;
-        } catch {
-          return "localhost";
-        }
-      })(),
-      rpName: "Engineering Notebook",
-      origin: (() => {
-        const appUrl = process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL;
-        if (!appUrl) return "http://localhost:3000";
-        return appUrl.startsWith("http") ? appUrl : `https://${appUrl}`;
-      })(),
-    }),
+    passkey(
+      buildPasskeyPluginOptions({
+        BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+        NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+      })
+    ),
   ],
 });
