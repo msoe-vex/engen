@@ -121,6 +121,8 @@ export async function canAccessNotebook(
     return access.teamIds.some((teamId) => preloadedTeamIds.has(teamId));
   }
 
+  // #47 S10: per-team get is O(teamIds). Prefer passing `preloadedTeamIds` on list
+  // paths (notebook list already does). Fine at current scale for single-notebook gets.
   const store = getDocumentStore();
   for (const teamId of access.teamIds) {
     const tm = await store.get(teamMemberPath(orgId, teamId, user.uid));

@@ -62,7 +62,11 @@ export async function registerAiRoutes(app: FastifyInstance) {
   });
 }
 
-/** Worker LLM: unified internal AI endpoint for Vertex + BYOK. */
+/**
+ * Worker LLM: unified internal AI endpoint for Vertex + BYOK.
+ * #47 S7: BYOK `baseUrl` is validated inside `byokComplete` / `assertSafeOutboundUrl`.
+ * Do not add fetch-by-user-URL features here without that guard.
+ */
 export async function registerInternalAiRoutes(app: FastifyInstance) {
   const handleInternalComplete = async (
     request: { body?: unknown; headers: Record<string, unknown>; log: any },

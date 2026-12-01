@@ -120,17 +120,7 @@ resource "google_secret_manager_secret" "app_secrets" {
   depends_on = [google_project_service.apis]
 }
 
-resource "google_secret_manager_secret_iam_member" "cloud_run_secret_accessor" {
-  secret_id = google_secret_manager_secret.app_secrets.secret_id
-  role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
-}
-
-resource "google_service_account_iam_member" "compute_token_creator" {
-  service_account_id = "projects/${var.project_id}/serviceAccounts/${data.google_project.project.number}-compute@developer.gserviceaccount.com"
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
-}
+# Secret / Pub/Sub / run IAM for per-service SAs lives in iam.tf (#47 S3).
 
 resource "google_pubsub_topic" "compile_jobs" {
   name       = "notebook-jobs-compile"
@@ -146,10 +136,11 @@ resource "google_pubsub_subscription" "compile_jobs" {
   name                 = "notebook-jobs-compile-worker"
   topic                = google_pubsub_topic.compile_jobs.name
   ack_deadline_seconds = 600
+  # #47 S8: no DLQ yet — failed pushes retry and can re-wake workers; see issue #47.
   push_config {
     push_endpoint = "${google_cloud_run_v2_service.compile.uri}/pubsub"
     oidc_token {
-      service_account_email = "${data.google_project.project.number}-compute@developer.gserviceaccount.com"
+      service_account_email = google_service_account.run["pubsub_push"].email
     }
   }
 }
@@ -158,36 +149,13 @@ resource "google_pubsub_subscription" "judge_jobs" {
   name                 = "notebook-jobs-judge-worker"
   topic                = google_pubsub_topic.judge_jobs.name
   ack_deadline_seconds = 600
+  # #47 S8: no DLQ yet — failed pushes retry and can re-wake workers; see issue #47.
   push_config {
     push_endpoint = "${google_cloud_run_v2_service.judge.uri}/pubsub"
     oidc_token {
-      service_account_email = "${data.google_project.project.number}-compute@developer.gserviceaccount.com"
+      service_account_email = google_service_account.run["pubsub_push"].email
     }
   }
-}
-
-resource "google_pubsub_subscription_iam_member" "compile_subscriber" {
-  subscription = google_pubsub_subscription.compile_jobs.name
-  role         = "roles/pubsub.subscriber"
-  member       = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
-}
-
-resource "google_pubsub_subscription_iam_member" "judge_subscriber" {
-  subscription = google_pubsub_subscription.judge_jobs.name
-  role         = "roles/pubsub.subscriber"
-  member       = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
-}
-
-resource "google_pubsub_topic_iam_member" "core_compile_publisher" {
-  topic  = google_pubsub_topic.compile_jobs.name
-  role   = "roles/pubsub.publisher"
-  member = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
-}
-
-resource "google_pubsub_topic_iam_member" "core_judge_publisher" {
-  topic  = google_pubsub_topic.judge_jobs.name
-  role   = "roles/pubsub.publisher"
-  member = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
 }
 
 resource "google_cloud_run_v2_service" "core" {
@@ -195,6 +163,7 @@ resource "google_cloud_run_v2_service" "core" {
   location            = var.region
   deletion_protection = false
   template {
+    service_account = google_service_account.run["core"].email
     scaling {
       min_instance_count = 0
       max_instance_count = 5
@@ -241,7 +210,7 @@ resource "google_cloud_run_v2_service" "core" {
       }
     }
   }
-  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.cloud_run_secret_accessor]
+  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.run_secret_accessor]
 }
 
 resource "google_cloud_run_v2_service" "collab" {
@@ -249,6 +218,7 @@ resource "google_cloud_run_v2_service" "collab" {
   location            = var.region
   deletion_protection = false
   template {
+    service_account = google_service_account.run["collab"].email
     scaling {
       min_instance_count = 0
       max_instance_count = 5
@@ -287,7 +257,7 @@ resource "google_cloud_run_v2_service" "collab" {
       }
     }
   }
-  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.cloud_run_secret_accessor]
+  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.run_secret_accessor]
 }
 
 resource "google_cloud_run_v2_service" "compile" {
@@ -295,6 +265,7 @@ resource "google_cloud_run_v2_service" "compile" {
   location            = var.region
   deletion_protection = false
   template {
+    service_account = google_service_account.run["compile"].email
     scaling {
       min_instance_count = 0
       max_instance_count = 3
@@ -336,7 +307,7 @@ resource "google_cloud_run_v2_service" "compile" {
       }
     }
   }
-  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.cloud_run_secret_accessor]
+  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.run_secret_accessor]
 }
 
 resource "google_cloud_run_v2_service" "judge" {
@@ -344,6 +315,7 @@ resource "google_cloud_run_v2_service" "judge" {
   location            = var.region
   deletion_protection = false
   template {
+    service_account = google_service_account.run["judge"].email
     scaling {
       min_instance_count = 0
       max_instance_count = 3
@@ -381,7 +353,7 @@ resource "google_cloud_run_v2_service" "judge" {
       }
     }
   }
-  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.cloud_run_secret_accessor]
+  depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.run_secret_accessor]
 }
 
 resource "google_cloud_run_v2_service" "website" {
@@ -389,6 +361,7 @@ resource "google_cloud_run_v2_service" "website" {
   location            = var.region
   deletion_protection = false
   template {
+    service_account = google_service_account.run["website"].email
     scaling {
       min_instance_count = 0
       max_instance_count = 5
@@ -451,7 +424,7 @@ resource "google_cloud_run_v2_service" "website" {
       }
     }
   }
-  depends_on = [google_secret_manager_secret_iam_member.cloud_run_secret_accessor]
+  depends_on = [google_secret_manager_secret_iam_member.run_secret_accessor]
 }
 
 output "website_url" {
@@ -466,7 +439,9 @@ output "collab_url" {
   value = google_cloud_run_v2_service.collab.uri
 }
 
-# Allow public unauthenticated access to user-facing web services
+# #47 S4 — ACCEPTED RISK (intentional): public invokers on user-facing HTTP.
+# Security relies on app-layer bearer auth (Better Auth / Core AuthPort / Collab auth).
+# Do NOT grant allUsers on compile or judge — those are Pub/Sub OIDC only (iam.tf).
 resource "google_cloud_run_v2_service_iam_member" "website_public" {
   name     = google_cloud_run_v2_service.website.name
   location = google_cloud_run_v2_service.website.location

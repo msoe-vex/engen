@@ -2,7 +2,12 @@
  * One-shot BYOK text generation for the judge worker (keys never stored).
  * Providers: openai | anthropic | gemini. Local/Ollama rejected.
  * Retries transient 429 / 503 with backoff (Gemini free-tier RPM is easy to hit).
+ *
+ * #47 S7: optional `baseUrl` is validated with `assertSafeOutboundUrl` (https only,
+ * no private/link-local hosts). Do not bypass that guard for new fetch targets.
  */
+
+import { assertSafeOutboundUrl } from "./outboundUrl.js";
 
 export type ByokProvider = "openai" | "anthropic" | "gemini";
 
@@ -60,9 +65,19 @@ async function withRetries(
 }
 
 async function openaiComplete(input: ByokCompleteInput): Promise<ByokCompleteResult> {
-  const url = input.baseUrl
-    ? `${input.baseUrl.replace(/\/+$/, "")}/chat/completions`
-    : "https://api.openai.com/v1/chat/completions";
+  let url = "https://api.openai.com/v1/chat/completions";
+  if (input.baseUrl?.trim()) {
+    try {
+      const base = assertSafeOutboundUrl(input.baseUrl);
+      url = `${base.toString().replace(/\/+$/, "")}/chat/completions`;
+    } catch (err) {
+      return {
+        ok: false,
+        status: 400,
+        error: err instanceof Error ? err.message : "Invalid baseUrl",
+      };
+    }
+  }
   const result = await withRetries("OpenAI", async () => {
     const res = await fetch(url, {
       method: "POST",

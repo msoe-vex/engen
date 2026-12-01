@@ -13,10 +13,12 @@ Related: [NFR-security](../specs/quality/NFR-security.md), [env-vars](../referen
 
 ## Cloud Run invokers (#47 S4 — accepted)
 
-| Service | Public invoker |
-| --- | --- |
-| website, core, collab | `allUsers` (app-layer auth) |
-| compile, judge | **No** — Pub/Sub OIDC only |
+| Service | Public invoker | Runtime SA (#47 S3) |
+| --- | --- | --- |
+| website, core, collab | `allUsers` (app-layer auth) | `engen-run-{website,core,collab}` |
+| compile, judge | **No** — Pub/Sub OIDC via `engen-pubsub-push` | `engen-run-{compile,judge}` |
+
+See also [xss-csp-tiptap-audit](./xss-csp-tiptap-audit.md) (S5) and Pub/Sub DLQ gap (S8).
 
 ## Authenticated (Firebase / Better Auth bearer)
 

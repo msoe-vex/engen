@@ -2,7 +2,7 @@
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/47
 - **Priority:** P2
-- **Status:** Open — **implementation tranche in progress** on `cursor/security-audit-47-e986` (audit report was earlier; now fixing / dispositioning findings).
+- **Status:** Open — implementation on `microservices` (continuing).
 - **Depends on:** #46 matrix locked (closed); #61 alumni cosmetic.
 
 ## Details (original)
@@ -15,52 +15,48 @@ Audit auth/sessions, RBAC/tenant isolation, internal auth, XSS/SSRF/LaTeX sandbo
 
 | ID | Severity | Finding | Disposition |
 | --- | --- | --- | --- |
-| S1 | High → **Resolved** | Alumni treated as ACL gap | **Product lock (#61):** alumni is cosmetic only. Dead `allowAlumni` removed; checklist no longer claims `alumni_readonly`. |
-| S2 | Medium | In-memory rate limits per instance | **Defer** — acceptable v1; revisit Memorystore/edge if abuse shows up. Documented in NFR-security Gaps. |
-| S3 | Medium | Shared default compute SA | **Defer** — infra follow-up (per-service SAs). |
-| S4 | Medium | `allUsers` invoker on website/core/collab | **Accept risk (intentional)** — app-layer bearer auth; compile/judge not public. Documented in NFR + checklist. |
-| S5 | Medium | XSS/CSP/TipTap not fully audited | **Defer** — separate spike. |
-| S6 | Medium | LaTeX shell-escape | **Fixed** — XeLaTeX invoked with `-no-shell-escape`. |
-| S7 | Medium | SSRF surfaces not inventoried | **Partial** — inventory in this issue; no user-URL fetch in Judge worker found; Core AI/Judge use provider APIs not arbitrary URLs. Deeper allowlist later if URL ingest added. |
-| S8 | Low | Pub/Sub no DLQ | **Defer** — ops follow-up. |
-| S9 | Low | Doc path drift in NFR links | **Fixed** — NFR-security Related links point at `docs/architecture` / `docs/ops`. |
-| S10 | Info | Restricted ACL team N+1 | **Accept / later** — list path already preloads; per-get loop OK at current scale. |
+| S1 | High → **Resolved** | Alumni treated as ACL gap | **Product lock (#61):** alumni cosmetic; dead `allowAlumni` removed. |
+| S2 | Medium | In-memory rate limits per instance | **Defer** — NFR Gaps. |
+| S3 | Medium | Shared default compute SA | **Fixed** — per-service SAs in `infra/terraform/iam.tf` + Cloud Run `service_account`. |
+| S4 | Medium | `allUsers` invoker on website/core/collab | **Accept risk (intentional)** — TF comments + NFR/checklist; compile/judge stay private. |
+| S5 | Medium | XSS/CSP/TipTap | **Audited** — [xss-csp-tiptap-audit.md](../../ops/xss-csp-tiptap-audit.md); CSP deferred; residual accepted for v1. |
+| S6 | Medium | LaTeX shell-escape | **Fixed** — `-no-shell-escape`. |
+| S7 | Medium | SSRF / outbound URL | **Hardened** — `assertSafeOutboundUrl` on BYOK `baseUrl`; code comments forbid future arbitrary URL fetch without the guard. |
+| S8 | Low | Pub/Sub no DLQ | **Defer** — see below; TF comments mark the gap. |
+| S9 | Low | Doc path drift | **Fixed**. |
+| S10 | Info | Restricted ACL team N+1 | **Accept** — comment on `canAccessNotebook`; list path preloads. |
 
-### Theme coverage (updated)
+### What is S8?
 
-| Theme | Status |
-| --- | --- |
-| Auth / sessions | Sound; rate-limit multi-instance gap = S2 defer |
-| RBAC / tenant isolation | #46 matrix + alumni cosmetic; isolation contract tests still useful |
-| Internal auth | Sound (fail-closed) |
-| XSS | S5 defer |
-| SSRF | S7 inventory done; no raw URL fetch in judge |
-| LaTeX sandbox | S6 fixed (`-no-shell-escape`) |
-| Terraform / IAM | S3 defer; S4 accept |
-| Rate limits | S2 defer; compile/judge per-uid limits from #46 |
+**Pub/Sub dead-letter queue (DLQ).** Compile/judge wake via **push** subscriptions. If the worker returns errors (or is down), Pub/Sub **retries** the push. Without a DLQ, poison messages can retry for a long time, repeatedly waking Cloud Run (cost + noise). A DLQ topic + `dead_letter_policy` after N attempts parks those messages for inspection. **Deferred** — document/ops follow-up; not required to close the High findings.
+
+### What is S10?
+
+**Restricted-notebook team membership N+1 reads.** For `access.mode = restricted`, `canAccessNotebook` may `get` each `team/{id}/member/{uid}` in a loop. The notebook **list** path already passes a preloaded `teamIds` set to avoid that. Single-notebook gets at current scale are fine; optimize later if hot. **Accepted** with an in-code comment.
 
 ---
 
-## This tranche changes
+## Theme coverage
 
-1. Strip dead `allowAlumni` from Core RBAC (S1).
-2. XeLaTeX `-no-shell-escape` (S6).
-3. Fix NFR-security doc links + document S4 accepted risk (S9 / S4).
-4. Re-park #58 Not planned in backlog; close #46 and remove from P2.
-
-## Still open (optional before close)
-
-- [ ] Public vs private isolation contract tests (assets/org detail when public page off)
-- [ ] CSP / TipTap sanitizer spike (S5) — or file follow-up
-- [ ] Per-service SA TF (S3) — or file follow-up
-- [ ] Pub/Sub DLQ (S8) — or file follow-up
+| Theme | Status |
+| --- | --- |
+| Auth / sessions | Sound; S2 defer |
+| RBAC / tenant isolation | #46 + alumni cosmetic |
+| Internal auth | Sound |
+| XSS | S5 audited; CSP defer |
+| SSRF | S7 guard + comments |
+| LaTeX sandbox | S6 fixed |
+| Terraform / IAM | S3 fixed; S4 accept |
+| Rate limits | S2 defer; compile/judge limits from #46 |
 
 ---
 
 ## Acceptance
 
-- [x] Ranked findings dispositioned (fix / defer / accept) — no silent High
-- [x] Themes covered or deferred with evidence
-- [x] Alumni dispositioned cosmetic (#61) — not write-403
-- [x] NFR-security + route checklist match reality
-- [ ] Close #47 when optional items deferred to follow-ups or done
+- [x] Findings dispositioned (no silent High)
+- [x] S3 per-service SAs landed in Terraform
+- [x] S4 accepted + documented in TF/NFR/checklist
+- [x] S5 audit doc written
+- [x] S7 outbound URL guard + future-proof comments
+- [x] S8 / S10 explained and deferred/accepted
+- [ ] Optional later: CSP enforce, Pub/Sub DLQ, public/private isolation contract tests

@@ -28,9 +28,8 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 
 - Finer per-entry ACLs not required yet
 - In-memory rate limits are per Core instance (Cloud Run multi-instance is best-effort) — #47 S2 deferred
-- Shared default compute SA across services — #47 S3 deferred
-- XSS/CSP/TipTap deep review — #47 S5 deferred
-- Pub/Sub DLQ — #47 S8 deferred
+- CSP not yet deployed — #47 S5 audited ([xss-csp-tiptap-audit](../../ops/xss-csp-tiptap-audit.md)); enforce later
+- Pub/Sub DLQ — #47 S8 deferred (retry storms if workers fail)
 
 ## Hardening (current)
 
@@ -40,7 +39,11 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 - Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`
 - 5xx responses do not echo internal exception messages
 - XeLaTeX: `-no-shell-escape` (#47 S6)
+- Per-service Cloud Run SAs (`infra/terraform/iam.tf`) — #47 S3
+- BYOK outbound `baseUrl` SSRF guard (`assertSafeOutboundUrl`) — #47 S7
 
 ## Accepted risks (#47)
 
-- **`allUsers` `run.invoker` on website / core / collab** — intentional for public HTTP; security relies on app-layer bearer auth. Compile and judge services are **not** public invokers (Pub/Sub OIDC only).
+- **`allUsers` `run.invoker` on website / core / collab** — intentional for public HTTP; security relies on app-layer bearer auth. Compile and judge services are **not** public invokers (Pub/Sub OIDC only). Documented in Terraform next to the IAM members.
+- **TipTap / missing CSP** — schema allowlist + headers; CSP follow-up (S5 audit).
+- **Restricted notebook team N+1** (S10) — list path preloads; single-get loop OK at current scale.
