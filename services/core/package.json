@@ -23,5 +23,10 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "fast-xml-parser": "^5.12.1",
+    "fast-uri@3": "3.1.9",
+    "fast-uri@4": "4.2.4"
   }
 }
