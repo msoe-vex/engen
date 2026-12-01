@@ -48,11 +48,3 @@
 | [#51](https://github.com/msoe-vex/engen/issues/51) | Competition / Scouting tab | [51-competition-scouting-tab.md](./issues/51-competition-scouting-tab.md) |
 | [#52](https://github.com/msoe-vex/engen/issues/52) | Discord integration for automatic entries | [52-discord-integration-for-automatic-entries.md](./issues/52-discord-integration-for-automatic-entries.md) |
 | [#53](https://github.com/msoe-vex/engen/issues/53) | Main website integration (msoevex.com) | [53-main-website-integration-msoevex-com.md](./issues/53-main-website-integration-msoevex-com.md) |
-
-## Not planned
-
-Closed as not planned — report retained; no active work unless Billing/product revisit.
-
-| Issue | Title | Details |
-| --- | --- | --- |
-| [#58](https://github.com/msoe-vex/engen/issues/58) | Audit billed services and optimize for cost savings | [58-audit-billed-services-and-optimize-for-cost-saving.md](./issues/58-audit-billed-services-and-optimize-for-cost-saving.md) |
