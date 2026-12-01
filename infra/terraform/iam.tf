@@ -33,6 +33,13 @@ resource "google_service_account_iam_member" "pubsub_push_token_creator" {
   member             = local.pubsub_service_agent
 }
 
+# Core needs signBlob on its own SA to mint GCS V4 signed URLs.
+resource "google_service_account_iam_member" "core_token_creator" {
+  service_account_id = google_service_account.run["core"].name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = "serviceAccount:${google_service_account.run["core"].email}"
+}
+
 # Secret Manager — only SAs that mount APP_SECRETS_JSON.
 resource "google_secret_manager_secret_iam_member" "run_secret_accessor" {
   for_each  = toset(["core", "collab", "compile", "judge", "website"])
