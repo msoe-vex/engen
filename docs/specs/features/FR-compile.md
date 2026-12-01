@@ -25,7 +25,7 @@ Notebook accessors. Share-link publish/revoke: org admin/owner (from the Compile
 - [x] At most 10 versions retained; further compiles blocked until a version is deleted
 - [x] Compile uses the single compressed image assets (no quality/original picker)
 - [x] Split / LaTeX modes update live from editor content + metadata
-- [x] No automatic BusyTeX fallback (optional `NEXT_PUBLIC_ALLOW_BUSYTEX_COMPILE` escape only)
+- [x] Server XeLaTeX only — no in-browser BusyTeX / WASM fallback
 - [x] Compile UI shows current-status-only progress (percent + single status line; no rolling stage log)
 
 ## Data and APIs
@@ -36,11 +36,10 @@ Notebook accessors. Share-link publish/revoke: org admin/owner (from the Compile
 
 ## Server compile (local + future Tasks)
 
-- Compile page → Core job → Compose/Cloud Run worker [`services/compile`](../../../services/compile/README.md) → SSE ([ADR-006](../../02-architecture/decisions/ADR-006-compile-job.md))
-- Local: include `compile` in Compose `up` (parity with prod)
-- BusyTeX WASM retained only as an explicit local escape hatch, not a scale path
+- Compile page → Core job → Compose/Cloud Run worker [`services/compile`](../../../services/compile/README.md) → SSE ([ADR-006](../../architecture/decisions/ADR-006-compile-job.md))
+- Local: include `compile` in Compose `up` (parity with prod) — required; there is no browser escape hatch
 
 ## Non-goals
 
 - Running full TeX inside a Core request (timeouts / memory)
-- Treating BusyTeX as a peer production engine for full-notebook PDF
+- In-browser BusyTeX / WASM TeX Live (removed; server XeLaTeX only)

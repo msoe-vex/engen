@@ -9,7 +9,6 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "download:busytex": "tsx scripts/download-busytex.ts",
     "bundle:template": "tsx scripts/bundle-template.ts",
     "generate:og": "tsx scripts/generate-og-banner.ts",
     "sync:version": "tsx scripts/sync-version.ts"
@@ -64,7 +63,6 @@
     "react-resizable-panels": "^2.1.9",
     "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.7.0",
-    "texlyre-busytex": "^1.1.1",
     "yjs": "^13.6.19"
   },
   "devDependencies": {

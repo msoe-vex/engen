@@ -167,7 +167,7 @@ Over-limit bodies return **413**. Clients should preflight with `assertUploadSiz
 
 ### Static assets
 
-- `GET /static/busytex/*`, `GET /static/latex/*`
+- Static BusyTeX / LaTeX package proxy routes were removed (#34); compile uses server XeLaTeX only
 
 ### Admin (`service_admin`)
 

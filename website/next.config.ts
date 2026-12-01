@@ -29,7 +29,6 @@ function getAppVersion(): string {
 }
 
 const releaseVersion = getAppVersion();
-const assetsBase = (process.env.NEXT_PUBLIC_ASSETS_BASE_URL || "").replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@engineering-notebook/shared"],
@@ -42,22 +41,6 @@ const nextConfig: NextConfig = {
       { source: "/cloud", destination: "/", permanent: false },
       { source: "/cloud/:path*", destination: "/:path*", permanent: false },
       { source: "/workspace/:path*", destination: "/", permanent: false },
-    ];
-  },
-  async rewrites() {
-    // When Core/GCS asset base is configured, proxy BusyTeX + LaTeX packages there.
-    // Otherwise Next serves website/public/busytex (+ notebook-template) directly
-    // (npm run download:busytex && npm run bundle:template — no host XeLaTeX required).
-    if (!assetsBase) return [];
-    return [
-      {
-        source: "/busytex/:path*",
-        destination: `${assetsBase}/static/busytex/:path*`,
-      },
-      {
-        source: "/latex/:path*",
-        destination: `${assetsBase}/static/latex/:path*`,
-      },
     ];
   },
 };

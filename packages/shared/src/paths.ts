@@ -197,10 +197,6 @@ export function socialLinksCollection(orgId: string): string {
 
 /** GCS object key builders (mirror Firestore nesting). */
 export const gcsKeys = {
-  busytex: (appVersion: string, ...rest: string[]) =>
-    ["static", "busytex", appVersion, ...rest].join("/"),
-  latexTemplate: (appVersion: string, ...rest: string[]) =>
-    ["static", "latex-template", appVersion, ...rest].join("/"),
   asset: (orgId: string, notebookId: string, assetId: string, variant: "compressed" | "original" = "compressed") =>
     `org/${orgId}/notebook/${notebookId}/asset/${assetId}/${variant}`,
   orgAsset: (orgId: string, assetId: string, variant: "compressed" | "original" = "compressed") =>

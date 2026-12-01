@@ -16,5 +16,5 @@ Server compile job stuck or fails; missing TeX packages; export upload 403; blan
 
 - Restart `compile` + Core; confirm `INTERNAL_SERVICE_SECRET` matches (Cloud Run: same JSON key inside Secret Manager `engen-app-secrets` / `APP_SECRETS_JSON`; rotate via the GitHub Environment secret then redeploy)
 - Retry compile; check `latestExportId` / export URL / version list
-- Do **not** rely on BusyTeX for large notebooks; optional escape only with `NEXT_PUBLIC_ALLOW_BUSYTEX_COMPILE=1`
-- Related: [FR-compile](../../01-requirements/features/FR-compile.md), [ADR-006](../../02-architecture/decisions/ADR-006-compile-job.md)
+- Compile is **server XeLaTeX only** — there is no in-browser BusyTeX escape hatch
+- Related: [FR-compile](../../specs/features/FR-compile.md), [ADR-006](../../architecture/decisions/ADR-006-compile-job.md)

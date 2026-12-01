@@ -26,7 +26,7 @@ Core uses `JOB_DISPATCH=pubsub`. On **Compile** in the app:
 4. SSE `job.progress` / `job.done` / `job.failed`
 5. UI refreshes the PDF
 
-BusyTeX is **not** the default fallback. Optional: `NEXT_PUBLIC_ALLOW_BUSYTEX_COMPILE=1`.
+Compile is **server XeLaTeX only** — there is no in-browser BusyTeX fallback.
 
 ## Prod (Cloud Run)
 

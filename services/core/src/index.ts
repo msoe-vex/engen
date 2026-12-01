@@ -22,7 +22,6 @@ import { createNotificationPort } from "./notifications/notificationPort.js";
 import { registerOrgRoutes } from "./routes/org.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerUserRoutes } from "./routes/user.js";
-import { registerStaticAssetRoutes } from "./routes/staticAssets.js";
 import { registerAiRoutes, registerInternalAiRoutes } from "./routes/ai.js";
 import { registerInternalCompileRoutes } from "./routes/internalCompile.js";
 import { registerInternalJobRoutes } from "./routes/internalJobs.js";
@@ -147,7 +146,6 @@ app.register(async (scoped) => {
   await registerAdminRoutes(scoped);
 });
 
-await registerStaticAssetRoutes(app, storage);
 await registerPublicRoutes(app, storage);
 await registerInternalJobRoutes(app);
 await registerInternalMetadataRoutes(app);

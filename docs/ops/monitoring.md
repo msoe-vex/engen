@@ -20,7 +20,7 @@ Core `GET /api/admin/metrics` — **in-memory** today (not durable). See [FR-adm
 - Auth failures spike (401/403 on Core)
 - Collab flush errors / backlog (Core `/internal/collab/flush`)
 - GCS signed URL / upload failures
-- Compile client errors (browser-side BusyTeX; correlate with static asset 404s)
+- Compile job failures / worker health (Compose/Cloud Run `compile`; Core job docs + SSE)
 
 ## Runbooks
 

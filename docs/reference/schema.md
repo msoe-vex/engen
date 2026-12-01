@@ -77,7 +77,7 @@ createdAt, updatedAt
 | Axis | Fields | Controlled in | Used by |
 | --- | --- | --- | --- |
 | Explorer tree | `folderId`, `explorerOrder`; folders `parentId`+`order` | File explorer DnD | Sidebar listing only |
-| Compile / calendar | `date`, then `order` | Calendar DnD (same day) | BusyTeX / LaTeX entry order |
+| Compile / calendar | `date`, then `order` | Calendar DnD (same day) | Server XeLaTeX / calendar entry order |
 
 Compile sort: `date` ascending → `order` ascending → `id`. Folder nesting never affects compile order.
 
@@ -99,7 +99,6 @@ Keys are plain strings built by [`gcsKeys`](../../packages/shared/src/paths.ts) 
 | Org asset | `org/{orgId}/asset/{assetId}/compressed` |
 | Export PDF | `org/{orgId}/notebook/{notebookId}/export/{exportId}.pdf` (compile worker writes `latest` via Core) |
 | Rubric source | `org/{orgId}/notebook/{notebookId}/rubric/{rubricId}/source{ext}` |
-| Static BusyTeX / LaTeX | `static/busytex/{appVersion}/…`, `static/latex-template/{appVersion}/…` |
 
 Collab room name: `org:{orgId}:notebook:{notebookId}:entry:{entryId}`.
 
@@ -130,7 +129,7 @@ See [backlog.md](../01-requirements/backlog.md).
 | Data | Where |
 | --- | --- |
 | BYOK / GenAI API keys | localStorage or ephemeral request body |
-| TipTap / Yjs / images / PDFs / BusyTeX WASM | Object store via `StoragePort` (GCS adapter) |
+| TipTap / Yjs / images / PDFs | Object store via `StoragePort` (GCS adapter) |
 | Service credentials | Secret Manager / env |
 | Full entry bodies inside judgments | Rationale + entry id cites only |
 

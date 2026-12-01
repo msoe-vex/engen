@@ -105,7 +105,8 @@ function getAugmentedEnv(): NodeJS.ProcessEnv {
 
 /**
  * Optional: harvest host TeX packages into public/latex via xelatex -recorder.
- * Not required for in-browser BusyTeX compile (texlive-recommended + texlive-extra cover notebook.sty).
+ * Server compile (Compose `compile` / Cloud Run) uses the `notebook/` submodule template
+ * baked into the worker image — this harvest is not required for product compile.
  * Opt in: BUNDLE_HOST_LATEX=1 npm run bundle:template
  */
 function bundleLatexDependencies() {
@@ -128,7 +129,7 @@ function bundleLatexDependencies() {
 
     if (!fs.existsSync(flsFile)) {
       console.warn(
-        'main.fls not found — host package harvest skipped. BusyTeX WASM TeX Live is enough for compile.'
+        'main.fls not found — host package harvest skipped. Server compile uses the notebook/ template in the compile worker.'
       );
       return;
     }
@@ -288,8 +289,8 @@ if (wantHostLatex) {
   bundleLatexDependencies();
 } else {
   console.log(
-    "Skipping host LaTeX package harvest (no local XeLaTeX needed).\n" +
-      "  BusyTeX loads texlive-recommended + texlive-extra from public/busytex.\n" +
+    "Skipping host LaTeX package harvest (not required for product compile).\n" +
+      "  Server XeLaTeX uses the notebook/ template in Compose/Cloud Run `compile`.\n" +
       "  Opt in later with: BUNDLE_HOST_LATEX=1 npm run bundle:template\n"
   );
 }
