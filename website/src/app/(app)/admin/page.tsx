@@ -152,11 +152,19 @@ export default function AdminPage() {
       await cloudApi.patchAdminUser(uid, {
         platformRole: nextRole,
       });
+      // Reflect role change immediately without a full-page reload
+      setUsers((prev) =>
+        prev.map((u) => {
+          if (u.uid !== uid) return u;
+          if (nextRole) return { ...u, platformRole: nextRole };
+          const { platformRole: _removed, ...rest } = u;
+          return rest;
+        })
+      );
       showNotification(
         nextRole ? "Granted Service Admin role" : "Removed Service Admin role",
         "success"
       );
-      refresh();
     } catch (err) {
       showNotification((err as Error).message, "error");
     } finally {

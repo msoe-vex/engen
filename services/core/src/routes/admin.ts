@@ -101,14 +101,29 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     }
 
     const existing = ((await getDocumentStore().get(profilePath(uid))) ?? {}) as Partial<UserProfile>;
+
+    // Guard: cannot demote the last remaining service_admin
+    if (body.platformRole === null && existing.platformRole === "service_admin") {
+      const admins = await getDocumentStore().query("profile", {
+        where: [{ field: "platformRole", op: "==", value: "service_admin" }],
+      });
+      if (admins.length <= 1) {
+        return reply.code(400).send({ error: "Cannot demote the last service admin" });
+      }
+    }
+
     const updated: Record<string, unknown> = {
       ...existing,
       uid,
       displayName: body.displayName ?? existing.displayName,
       updatedAt: new Date().toISOString(),
     };
+    // Drop store-injected id so it is not persisted as a field
+    delete updated.id;
 
-    if (body.platformRole === null) {
+    const clearingPlatformRole = body.platformRole === null;
+    if (clearingPlatformRole) {
+      // Must omit the key entirely — merge:true leaves existing fields in place
       delete updated.platformRole;
     } else if (body.platformRole !== undefined) {
       updated.platformRole = body.platformRole;
@@ -118,10 +133,12 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       updated.grants = body.grants;
     }
 
-    await getDocumentStore().set(profilePath(uid), updated, {
-      merge: true,
+    // Full replace when clearing platformRole so the field is actually removed;
+    // merge:true cannot delete omitted keys (Firestore and in-memory stores alike).
+    await getDocumentStore().set(profilePath(uid), omitUndefined(updated), {
+      merge: !clearingPlatformRole,
     });
-    return updated;
+    return omitUndefined(updated);
   });
 
   app.delete("/admin/users/:uid", async (request, reply) => {

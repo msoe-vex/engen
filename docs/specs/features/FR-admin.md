@@ -16,16 +16,29 @@ Only `platformRole === service_admin` (local: `SERVICE_ADMIN_UID`).
 - Metrics cards
 - Users: patch grants / roles as implemented
 - Orgs listing
+- Promote / demote `service_admin` from the Users table (Demote disabled for the signed-in admin)
+- Grant / revoke platform AI capability
+
+## Role mutations
+
+- `PATCH /admin/users/:uid` with `{ platformRole: "service_admin" }` promotes; `{ platformRole: null }` demotes.
+- Demotion clears `platformRole` with a full document replace so the field is removed (merge writes leave omitted keys intact).
+- Guards: an admin cannot demote themselves; cannot demote the last remaining `service_admin`.
+- The admin UI updates the row role badge from the PATCH response path without a full-page reload.
 
 ## Acceptance criteria
 
-- [ ] Non-admin cannot load admin APIs (403)
-- [ ] `service-admin` local uid can open `/admin`
+- [x] Non-admin cannot load admin APIs (403)
+- [x] `service-admin` local uid can open `/admin`
+- [x] Platform admin can be demoted to a regular user (last-admin and self-demote guards)
+- [x] UI reflects the updated role without a full-page reload
 
 ## Data and APIs
 
-- `GET /api/admin/metrics`, users, orgs
-- Metrics currently in-memory in Core (see backlog)
+- `GET /admin/metrics`, `/admin/users`, `/admin/orgs`
+- `PATCH /admin/users/:uid` — `platformRole`, `grants`, `displayName`
+- `DELETE /admin/users/:uid` — development / `DEV_ADMIN_DELETE` only
+- Metrics currently in-memory in Core
 
 ## Non-goals
 

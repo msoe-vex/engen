@@ -7,7 +7,6 @@
 ## P0 — Critical Bug Fixes & Core Correctness
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#30](https://github.com/msoe-vex/engen/issues/30) | Demote platform admin does not work | [30-demote-platform-admin-does-not-work.md](./issues/30-demote-platform-admin-does-not-work.md) |
 | [#29](https://github.com/msoe-vex/engen/issues/29) | Passkeys fail on Android Chrome + Bitwarden | [29-passkeys-fail-on-android-chrome-bitwarden.md](./issues/29-passkeys-fail-on-android-chrome-bitwarden.md) |
 | [#31](https://github.com/msoe-vex/engen/issues/31) | Mobile notebook page view is broken | [31-mobile-notebook-page-view-is-broken.md](./issues/31-mobile-notebook-page-view-is-broken.md) |
 | [#32](https://github.com/msoe-vex/engen/issues/32) | Validation issue sync when phases or entries change | [32-validation-issue-sync-when-phases-or-entries-chang.md](./issues/32-validation-issue-sync-when-phases-or-entries-chang.md) |
