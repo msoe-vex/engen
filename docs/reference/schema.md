@@ -182,12 +182,14 @@ Legacy notebook fields `publicAccess` / `publicKey` / `publicExportId` may still
 
 URL: **`/o/:orgSlug/n/:key`** serves that link’s PDF via website → Core proxy. At most **10** compile exports (`MAX_COMPILE_EXPORTS`).
 
-### Org member alumni
+### Org member alumni (cosmetic only — #61)
 
 | Field | Notes |
 | --- | --- |
-| `org/{orgId}/member/{uid}.status` | `"active"` \| `"alumni"` (default active) |
+| `org/{orgId}/member/{uid}.status` | `"active"` \| `"alumni"` (default active) — **People/public roster label only** |
 | `org/{orgId}/member/{uid}.alumniAt?` | set when moved to alumni |
+
+Alumni status is **not** consulted by `requireOrgMember` / notebook ACL. Access follows `role` (+ notebook access mode / archive).
 
 ### Auth / user profile extras
 
