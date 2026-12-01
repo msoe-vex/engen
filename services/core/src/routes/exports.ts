@@ -78,6 +78,7 @@ import {
   requireNotebookAccess,
   canAccessNotebook,
   isServiceAdmin,
+  isOrgAdminPlus,
   assertNotebookNotArchived,
 } from "../rbac.js";
 
@@ -89,6 +90,7 @@ import { enqueueNotebookJob } from "../jobs/enqueueJob.js";
 import { getJob } from "../jobs/jobStore.js";
 import {
   limitInviteSend,
+  limitCompileOrJudgeJob,
   rateLimitReply,
 } from "../http/rateLimit.js";
 import {
@@ -302,7 +304,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
   app.post("/org/:orgId/notebook/:notebookId/jobs", async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
-    await assertNotebookWritable(user, orgId, notebookId);
+    const { role } = await assertNotebookWritable(user, orgId, notebookId);
 
     const body = (request.body || {}) as {
       type?: string;
@@ -311,6 +313,13 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     };
     const type = body.type?.trim();
     if (!type) return reply.code(400).send({ error: "type required" });
+
+    if (type === "compile" || type === "judge") {
+      const limited = limitCompileOrJudgeJob(user.uid, {
+        adminPlus: isOrgAdminPlus(role, user),
+      });
+      if (!limited.ok) return rateLimitReply(reply, limited);
+    }
 
     const resourceKey =
       body.resourceKey?.trim() ||
@@ -370,7 +379,11 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
   app.post("/org/:orgId/notebook/:notebookId/compile", async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
-    await assertNotebookWritable(user, orgId, notebookId);
+    const { role } = await assertNotebookWritable(user, orgId, notebookId);
+    const limited = limitCompileOrJudgeJob(user.uid, {
+      adminPlus: isOrgAdminPlus(role, user),
+    });
+    if (!limited.ok) return rateLimitReply(reply, limited);
 
     const result = await enqueueNotebookJob({
       orgId,

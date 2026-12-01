@@ -1,7 +1,7 @@
 # NFR-security: Security & tenancy
 
 Status: current  
-Related: [tenancy-acl](../../02-architecture/tenancy-acl.md), [FR-auth](../features/FR-auth.md), [FR-orgs](../features/FR-orgs.md)
+Related: [tenancy-acl](../../architecture/tenancy-acl.md), [FR-auth](../features/FR-auth.md), [FR-orgs](../features/FR-orgs.md), [security-route-checklist](../../ops/security-route-checklist.md), [security audit #47](../../ops/security-audit-47.md), [XSS/CSP/TipTap (S5)](../../ops/xss-csp-tiptap-audit.md)
 
 ## Requirement
 
@@ -12,23 +12,38 @@ Related: [tenancy-acl](../../02-architecture/tenancy-acl.md), [FR-auth](../featu
 
 ## Current implementation
 
-Identity bearer → Core `AuthPort` (Firebase adapter); Firestore paths for metadata; invite `expiresAt` + email match. Ports expansion: [ADR-009](../../02-architecture/decisions/ADR-009-platform-ports.md).
+Identity bearer → Core `AuthPort` (Firebase adapter); Firestore paths for metadata; invite `expiresAt` + email match. Ports expansion: [ADR-009](../../architecture/decisions/ADR-009-platform-ports.md).
+
+Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cosmetic (#61). Notebook create/settings/contributors are **admin+**; Compile/Judge are rate-limited (#46).
 
 ## Verification
 
 - Attempt restricted notebook without grant → omitted from list / 403
 - Accept expired invite → 400
 - Firestore client SDK write from browser → denied by rules
+- Org member cannot create notebook / PATCH settings → 403
+- Compile worker XeLaTeX runs with `-no-shell-escape`
 
 ## Gaps
 
 - Finer per-entry ACLs not required yet
-- In-memory rate limits are per Core instance (Cloud Run multi-instance is best-effort)
+- In-memory rate limits are per Core instance (Cloud Run multi-instance is best-effort) — #47 S2 deferred
+- CSP not yet deployed — #47 S5 audited ([xss-csp-tiptap-audit](../../ops/xss-csp-tiptap-audit.md)); enforce later
+- ~~Pub/Sub DLQ~~ — #47 S8 fixed (DLQ → Core failJob, no re-dispatch)
 
 ## Hardening (current)
 
-- Internal routes require `INTERNAL_SERVICE_SECRET` (fail closed; see [security-route-checklist](../../05-ops/security-route-checklist.md))
+- Internal routes require `INTERNAL_SERVICE_SECRET` (fail closed; see [security-route-checklist](../../ops/security-route-checklist.md))
 - Zod validation on invites, secondary email, entry create/patch
-- Rate limits on auth session, invites, secondary-email send
+- Rate limits on auth session, invites, secondary-email send, compile/judge enqueue
 - Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`
 - 5xx responses do not echo internal exception messages
+- XeLaTeX: `-no-shell-escape` (#47 S6)
+- Per-service Cloud Run SAs (`infra/terraform/iam.tf`) — #47 S3
+- BYOK outbound `baseUrl` SSRF guard (`assertSafeOutboundUrl`) — #47 S7
+
+## Accepted risks (#47)
+
+- **`allUsers` `run.invoker` on website / core / collab** — intentional for public HTTP; security relies on app-layer bearer auth. Compile and judge services are **not** public invokers (Pub/Sub OIDC only). Documented in Terraform next to the IAM members.
+- **TipTap / missing CSP** — schema allowlist + headers; CSP follow-up (S5 audit).
+- ~~Restricted notebook team N+1 (S10)~~ — optimized via denormalized `member.teamIds` in `requireNotebookAccess`.

@@ -5,7 +5,7 @@ Everything you write sits under an **organization**. Notebooks inherit org membe
 ## Organizations
 
 - Create an org from **Home**.
-- **People** lists active members and pending invites; alumni (when shown) are read-only.
+- **People** lists active members and pending invites; **Alumni** is a label for former/seasonal members — it does not change their access.
 - **Teams** group people for restricted notebook grants.
 - **Settings** covers org name, branding, and public-page options.
 - Org **owners** and **admins** manage invites, teams, and most notebook settings.

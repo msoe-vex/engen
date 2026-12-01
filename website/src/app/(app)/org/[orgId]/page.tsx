@@ -95,14 +95,16 @@ export default function OrgNotebooksPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-nb-title font-semibold text-nb-on-surface">Notebooks</h2>
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={busy}
-          onClick={() => setCreateOpen(true)}
-        >
-          <Plus size={14} /> Create notebook
-        </Button>
+        {canManage && (
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() => setCreateOpen(true)}
+          >
+            <Plus size={14} /> Create notebook
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3">
@@ -159,11 +161,17 @@ export default function OrgNotebooksPage() {
         {initialLoaded && !notebooks.length && (
           <EmptyState
             title="No notebooks yet"
-            description="Create a notebook to open the editor workspace."
+            description={
+              canManage
+                ? "Create a notebook to open the editor workspace."
+                : "Ask an org admin to create a notebook."
+            }
             action={
-              <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
-                Create notebook
-              </Button>
+              canManage ? (
+                <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
+                  Create notebook
+                </Button>
+              ) : undefined
             }
           />
         )}

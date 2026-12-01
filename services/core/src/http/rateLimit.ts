@@ -60,6 +60,26 @@ export function limitPrimaryEmailResend(uid: string): RateLimitResult {
   });
 }
 
+/**
+ * Compile / Judge enqueue (#46): shared per-uid bucket.
+ * - org member: 1 / 5 minutes
+ * - admin+ (owner/admin/service_admin): 1 / minute
+ */
+export function limitCompileOrJudgeJob(
+  uid: string,
+  opts: { adminPlus: boolean }
+): RateLimitResult {
+  return checkRateLimit(`compile-judge:uid:${uid}`, {
+    windowMs: opts.adminPlus ? 60_000 : 5 * 60_000,
+    max: 1,
+  });
+}
+
+/** Test helper — clear in-memory buckets between cases. */
+export function resetRateLimitBucketsForTests(): void {
+  buckets.clear();
+}
+
 export function rateLimitReply(
   reply: { code: (n: number) => { send: (b: unknown) => unknown; header?: (k: string, v: string) => unknown } },
   result: Extract<RateLimitResult, { ok: false }>

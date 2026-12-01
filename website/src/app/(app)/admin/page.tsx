@@ -157,7 +157,8 @@ export default function AdminPage() {
         prev.map((u) => {
           if (u.uid !== uid) return u;
           if (nextRole) return { ...u, platformRole: nextRole };
-          const { platformRole: _removed, ...rest } = u;
+          const rest = { ...u };
+          delete rest.platformRole;
           return rest;
         })
       );

@@ -29,6 +29,11 @@ done
 
 create_topic "notebook-jobs-compile"
 create_topic "notebook-jobs-judge"
+create_topic "notebook-jobs-compile-dlq"
+create_topic "notebook-jobs-judge-dlq"
 create_sub "notebook-jobs-compile-worker" "notebook-jobs-compile"
 create_sub "notebook-jobs-judge-worker" "notebook-jobs-judge"
+# Local workers use pull; DLQ→Core push is GCP-only (#47 S8). Topics exist for name parity.
+create_sub "notebook-jobs-compile-dlq-core" "notebook-jobs-compile-dlq"
+create_sub "notebook-jobs-judge-dlq-core" "notebook-jobs-judge-dlq"
 echo "pubsub-init done"

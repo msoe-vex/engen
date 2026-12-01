@@ -10,3 +10,4 @@
 - **Generic placeholders:** Remove specific placeholders (`"Raider Robotics..."`, `"Macbook..."`).
 - **Asset loading states:** Use gradient pulse skeletons instead of spinners when loading storage image assets.
 - **Real image assets in lists:** Display notebook and organization image assets in lists instead of generic icons.
+- **Design doc:** Update `website/DESIGN.MD` (or move/sync with `docs/`) to match current `globals.css` and `layout.tsx` tokens (`Inter` + `Inconsolata`, current layout/sidebar patterns).

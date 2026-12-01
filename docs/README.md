@@ -19,7 +19,7 @@ Cloud engineering notebook: Better Auth (Passkeys, MFA, Social OAuth), Firestore
 | [reference/](./reference/) | Exact contracts synced with code (`api-contracts.md`, `schema.md`, `env-vars.md`) |
 | [architecture/](./architecture/) | System design, tenancy/ACL, realtime, async jobs, and ADRs |
 | [specs/](./specs/) | Active feature (`FR-*`) and quality (`NFR-*`) specifications |
-| [ops/](./ops/) | Monitoring, security checklists, and incident runbooks |
+| [ops/](./ops/) | Monitoring, security checklists, incident runbooks, closed audit records ([#47](./ops/security-audit-47.md), [#48](./ops/privacy-audit-48.md)) |
 
 **How to update docs:** [CONTRIBUTING-DOCS.md](./CONTRIBUTING-DOCS.md) · **Agents:** [../AGENTS.md](../AGENTS.md)
 

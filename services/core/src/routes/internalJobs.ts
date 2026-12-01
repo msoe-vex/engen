@@ -1,5 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { assertInternalSecret } from "../http/internalAuth.js";
+import { assertInternalOrPubSubPush } from "../http/pubsubPushAuth.js";
+import {
+  decodePubSubPushData,
+  handleDeadLetterJob,
+  type JobWakeMessage,
+  type PubSubPushEnvelope,
+} from "../jobs/deadLetter.js";
 import { completeJob, failJob, getJob, updateJobProgress } from "../jobs/jobStore.js";
 
 /**
@@ -7,6 +14,32 @@ import { completeJob, failJob, getJob, updateJobProgress } from "../jobs/jobStor
  * Compile-specific snapshot/export stay on /internal/compile/*.
  */
 export async function registerInternalJobRoutes(app: FastifyInstance) {
+  /**
+   * #47 S8 — Pub/Sub dead-letter push (or test JSON).
+   * Marks the job failed + SSE; never re-publishes to worker topics.
+   */
+  app.post("/internal/jobs/dead-letter", async (request, reply) => {
+    const denied = await assertInternalOrPubSubPush(request, reply);
+    if (denied) return denied;
+
+    const body = (request.body || {}) as PubSubPushEnvelope & JobWakeMessage;
+    const fromPush = decodePubSubPushData(body);
+    const msg: JobWakeMessage = fromPush || {
+      jobId: body.jobId,
+      type: body.type,
+      orgId: body.orgId,
+      notebookId: body.notebookId,
+      payload: body.payload,
+    };
+
+    const result = await handleDeadLetterJob(msg);
+    if (result.status === "missing_fields") {
+      // Ack poison envelopes so Pub/Sub does not tight-loop the DLQ subscription.
+      return reply.code(200).send({ ok: true, ignored: true, reason: "missing_fields" });
+    }
+    return result;
+  });
+
   app.post("/internal/jobs/:jobId/progress", async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },

@@ -162,7 +162,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     // refs, email claims, invites, then profile + Better Auth user doc.
     // Website `DELETE /api/admin/users/:uid` should delete Better Auth sessions/accounts
     // after (or before) this Core cascade — see docs/reference/schema.md.
-    await cascadeDeleteUser(uid);
+    await cascadeDeleteUser(uid, null);
     return { status: "deleted", uid };
   });
 

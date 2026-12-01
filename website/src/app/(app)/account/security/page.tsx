@@ -14,16 +14,22 @@ import {
   Skeleton,
   TextField,
 } from "@/components/ui";
-import { authClient, getDevToken, linkSocial, useSession } from "@/lib/auth/client";
+import { authClient, getDevToken, linkSocial, signOut, useSession } from "@/lib/auth/client";
+import { cloudApi } from "@/lib/api/api";
 import { showNotification } from "@/components/overlays/Notification";
+import { useRouter } from "next/navigation";
 
 type LinkedAccount = { id: string; providerId: string };
 type PasskeyRecord = { id: string; name?: string | null; createdAt?: string | Date | null };
 
 export default function AccountSecurityPage() {
+  const router = useRouter();
   const { data: session, refetch: refetchSession } = useSession();
   const [accounts, setAccounts] = useState<LinkedAccount[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   // Password modal
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
@@ -265,6 +271,33 @@ export default function AccountSecurityPage() {
     }
   }
 
+  async function handleDeleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    if (deleteConfirm.trim().toLowerCase() !== "delete") return;
+    setDeletingAccount(true);
+    try {
+      await cloudApi.deleteMe();
+      const baRes = await fetch("/api/account", { method: "DELETE" });
+      if (!baRes.ok) {
+        const body = (await baRes.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || `Auth delete failed (${baRes.status})`);
+      }
+      await signOut();
+      showNotification("Your account has been deleted.", "success");
+      router.replace("/");
+    } catch (err) {
+      const msg = (err as Error).message || "Failed to delete account";
+      showNotification(
+        msg.includes("sole_owner") || msg.includes("solely own")
+          ? "Transfer ownership or delete organizations you solely own, then try again."
+          : msg,
+        "error"
+      );
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
+
   async function handleRenamePasskey(e: React.FormEvent) {
     e.preventDefault();
     if (!editingPasskeyId || !passkeyName.trim()) {
@@ -496,6 +529,28 @@ export default function AccountSecurityPage() {
         </ul>
       </section>
 
+      {/* Delete account */}
+      <section className="flex flex-wrap items-center justify-between gap-4 border-t border-nb-outline-variant/20 pt-6">
+        <div>
+          <h3 className="text-nb-body font-semibold text-nb-on-surface">Delete account</h3>
+          <p className="mt-0.5 text-nb-caption text-nb-on-surface-variant">
+            Permanently remove your profile, memberships, and sign-in credentials. Organizations you
+            solely own must be transferred or deleted first. Notebook content stays with its
+            organization until that org is deleted.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="danger"
+          onClick={() => {
+            setDeleteConfirm("");
+            setDeleteModalOpen(true);
+          }}
+        >
+          Delete account
+        </Button>
+      </section>
+
       {/* Password Modal */}
       <Dialog
         isOpen={passwordModalOpen}
@@ -686,6 +741,46 @@ export default function AccountSecurityPage() {
             </div>
           </form>
         )}
+      </Dialog>
+
+      <Dialog
+        isOpen={deleteModalOpen}
+        onClose={() => {
+          if (!deletingAccount) setDeleteModalOpen(false);
+        }}
+        title="Delete your account?"
+      >
+        <form onSubmit={(e) => void handleDeleteAccount(e)} className="space-y-4">
+          <Alert variant="error">
+            This cannot be undone. Your profile and org memberships are removed. Export any notebooks
+            you need first.
+          </Alert>
+          <TextField
+            label='Type "delete" to confirm'
+            value={deleteConfirm}
+            onChange={(e) => setDeleteConfirm(e.target.value)}
+            autoComplete="off"
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={deletingAccount}
+              onClick={() => setDeleteModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              variant="danger"
+              disabled={deletingAccount || deleteConfirm.trim().toLowerCase() !== "delete"}
+            >
+              {deletingAccount ? "Deleting…" : "Delete account"}
+            </Button>
+          </div>
+        </form>
       </Dialog>
 
       {/* Name Passkey Modal (after registration) */}

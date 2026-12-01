@@ -11,6 +11,7 @@ import {
   uploadCompileExport,
 } from "./coreClient.js";
 import { hydrateCompileSnapshot } from "./hydrateSnapshot.js";
+import { XELATEX_ARGS } from "./xelatexArgs.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -44,11 +45,11 @@ function runXeLatex(workDir: string) {
   for (let i = 0; i < runs; i++) {
     console.log(`[compile] xelatex pass ${i + 1}/${runs}…`);
     try {
-      execFileSync(
-        "xelatex",
-        ["-interaction=nonstopmode", "-halt-on-error", "main.tex"],
-        { cwd: workDir, stdio: "inherit" }
-      );
+      // #47 S6: never allow \write18 / shell-escape from notebook TeX
+      execFileSync("xelatex", [...XELATEX_ARGS], {
+        cwd: workDir,
+        stdio: "inherit",
+      });
     } catch (err) {
       const tail = latexLogTail(workDir);
       const base = err instanceof Error ? err.message : String(err);

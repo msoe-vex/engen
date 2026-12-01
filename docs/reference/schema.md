@@ -182,12 +182,14 @@ Legacy notebook fields `publicAccess` / `publicKey` / `publicExportId` may still
 
 URL: **`/o/:orgSlug/n/:key`** serves that link’s PDF via website → Core proxy. At most **10** compile exports (`MAX_COMPILE_EXPORTS`).
 
-### Org member alumni
+### Org member alumni (cosmetic only — #61)
 
 | Field | Notes |
 | --- | --- |
-| `org/{orgId}/member/{uid}.status` | `"active"` \| `"alumni"` (default active) |
+| `org/{orgId}/member/{uid}.status` | `"active"` \| `"alumni"` (default active) — **People/public roster label only** |
 | `org/{orgId}/member/{uid}.alumniAt?` | set when moved to alumni |
+
+Alumni status is **not** consulted by `requireOrgMember` / notebook ACL. Access follows `role` (+ notebook access mode / archive).
 
 ### Auth / user profile extras
 
@@ -203,7 +205,7 @@ URL: **`/o/:orgSlug/n/:key`** serves that link’s PDF via website → Core prox
 - **Invite accept** merges into an existing member (never full-replaces). Preserves `title`, `imageAssetId`, `status`, `alumniAt`, `public`, custom `displayName`; never demotes `role`.
 - **Remove member / delete org / delete user** clear `profile/{uid}/orgMembership/{orgId}` (and team memberships / contributor uids where applicable).
 - **Org rename/slug** refreshes denormalized fields on all membership summaries.
-- **User delete (dev/admin):** Core `cascadeDeleteUser` then website Better Auth `deleteUser` (sessions/accounts). Order either way is OK if both run; Core owns metadata, website owns BA.
+- **User delete (self-service or dev/admin):** Core `cascadeDeleteUser` (`DELETE /user/me` or `DELETE /admin/users/:uid`) then website Better Auth `deleteUser` (`DELETE /api/account` or `DELETE /api/admin/users/:uid`). Self-service refuses sole org owners. Order either way is OK if both run; Core owns metadata, website owns BA. Org notebooks are **not** deleted with the account.
 
 ### Profile vs org member identity (#42)
 

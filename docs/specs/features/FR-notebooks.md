@@ -12,7 +12,8 @@ Notebooks live under an org. **Settings** controls branding, phases, logo, and a
 ## Actors and permissions
 
 - Org members with notebook access (open org mode or restricted allowlist / teams)
-- Settings/Contributors edits: users who can PATCH the notebook (typically org admin + access)
+- Create notebook / Settings / Contributors list: **org admin+** only (#46). Members who edit entries are still **auto-added** to `contributorUids`.
+- Compile / Judge: any notebook writer; rate-limited (member 1/5m, admin+ 1/m)
 
 ## User-facing behavior
 

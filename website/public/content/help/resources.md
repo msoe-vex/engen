@@ -9,6 +9,11 @@
 - [Backup & ZIP](/help/data) · [Tips](/help/tips)
 - [About](/about)
 
+## Legal
+
+- [Privacy Policy](/privacy)
+- [Terms of Service](/terms)
+
 ## Project
 
 - Use **Report Issue** in the app chrome to open GitHub issues for bugs and feature requests.
@@ -16,4 +21,4 @@
 
 ## Privacy note
 
-Notebook content for signed-in cloud use is stored in the product’s backend (metadata + object storage) so teams can collaborate. Treat org membership and restricted ACL as your access boundary; use public PDF links only when you intend to share a compiled artifact.
+Notebook content for signed-in cloud use is stored in the product’s backend (metadata + object storage) so teams can collaborate. Treat org membership and restricted ACL as your access boundary; use public PDF links only when you intend to share a compiled artifact. See the full [Privacy Policy](/privacy) for retention, deletion, and subprocessors.

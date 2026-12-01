@@ -3,11 +3,16 @@ import type { DocumentData, DocumentStore, DocumentQueryOpts } from "@engineerin
 import { setDocumentStore } from "../src/db/documentStore.js";
 import {
   isServiceAdmin,
+  isOrgAdminPlus,
+  assertOrgAdminPlus,
   requireOrgMember,
   requireNotebookAccess,
-  getOrgRole,
 } from "../src/rbac.js";
 import type { SessionUser } from "../src/auth/authPort.js";
+import {
+  limitCompileOrJudgeJob,
+  resetRateLimitBucketsForTests,
+} from "../src/http/rateLimit.js";
 
 class MemoryDocumentStore implements DocumentStore {
   private docs = new Map<string, DocumentData>();
@@ -71,6 +76,7 @@ describe("Core RBAC & Permission Enforcement", () => {
   beforeEach(() => {
     memoryStore = new MemoryDocumentStore();
     setDocumentStore(memoryStore);
+    resetRateLimitBucketsForTests();
   });
 
   it("identifies service_admin correctly", () => {
@@ -103,14 +109,37 @@ describe("Core RBAC & Permission Enforcement", () => {
     expect(adminRole).toBe("admin");
   });
 
-  it("allows alumni members normally based on their role", async () => {
-    await memoryStore.set("org/org-xyz/member/user-123", { role: "member", status: "alumni" });
+  it("treats alumni as cosmetic — role ACL unchanged (#61 / #47 S1)", async () => {
+    await memoryStore.set("org/org-xyz/member/user-123", { role: "admin", status: "alumni" });
 
-    const role = await requireOrgMember(normalUser, "org-xyz", "member");
-    expect(role).toBe("member");
+    const role = await requireOrgMember(normalUser, "org-xyz", "admin");
+    expect(role).toBe("admin");
 
-    // Still enforces role hierarchy
-    await expect(requireOrgMember(normalUser, "org-xyz", "admin")).rejects.toThrow("forbidden");
+    const openNotebook = {
+      access: { mode: "org" as const, teamIds: [], userIds: [] },
+    };
+    await expect(
+      requireNotebookAccess(normalUser, "org-xyz", openNotebook, { write: true })
+    ).resolves.toBe("admin");
+  });
+
+  it("assertOrgAdminPlus matches #46 settings gate", () => {
+    expect(isOrgAdminPlus("member")).toBe(false);
+    expect(isOrgAdminPlus("admin")).toBe(true);
+    expect(isOrgAdminPlus("owner")).toBe(true);
+    expect(isOrgAdminPlus("member", serviceAdminUser)).toBe(true);
+    expect(() => assertOrgAdminPlus("member", normalUser)).toThrow(/Only admins/);
+    expect(() => assertOrgAdminPlus("admin", normalUser)).not.toThrow();
+  });
+
+  it("rate-limits compile/judge: member 1/5m, admin+ 1/m (#46)", () => {
+    expect(limitCompileOrJudgeJob("u1", { adminPlus: false }).ok).toBe(true);
+    const secondMember = limitCompileOrJudgeJob("u1", { adminPlus: false });
+    expect(secondMember.ok).toBe(false);
+
+    expect(limitCompileOrJudgeJob("admin-1", { adminPlus: true }).ok).toBe(true);
+    const secondAdmin = limitCompileOrJudgeJob("admin-1", { adminPlus: true });
+    expect(secondAdmin.ok).toBe(false);
   });
 
   it("enforces notebook access permissions", async () => {
@@ -141,8 +170,12 @@ describe("Core RBAC & Permission Enforcement", () => {
       requireNotebookAccess(normalUser, "org-1", teamRestrictedNotebook)
     ).rejects.toThrow("forbidden");
 
-    // Add user to team-a
-    await memoryStore.set("org/org-1/team/team-a/member/user-123", { uid: "user-123" });
+    // Denormalized member.teamIds (#47 S10) — no per-team doc reads required
+    await memoryStore.set("org/org-1/member/user-123", {
+      role: "member",
+      status: "active",
+      teamIds: ["team-a"],
+    });
     const accessTeam = await requireNotebookAccess(normalUser, "org-1", teamRestrictedNotebook);
     expect(accessTeam).toBe("member");
   });

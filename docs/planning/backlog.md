@@ -1,6 +1,6 @@
 # Backlog
 
-1:1 index of open GitHub issues (`msoe-vex/engen`), grouped and ordered by priority. Full details live in [`docs/planning/issues/`](./issues/).
+1:1 index of open GitHub issues (`msoe-vex/engen`), grouped and ordered by priority. Full details live in [`docs/planning/issues/`](./issues/). Closed **not planned** issues live in a separate section at the bottom (report kept; no active work).
 
 > **Guiding Principle: Consolidate & Simplify.** Eliminate duplicated, bloated, or one-off logic across the codebase — prefer shared helpers, central managers, and single sources of truth.
 
@@ -17,14 +17,12 @@
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#58](https://github.com/msoe-vex/engen/issues/58) | Audit billed services and optimize for cost savings | [58-audit-billed-services-and-optimize-for-cost-saving.md](./issues/58-audit-billed-services-and-optimize-for-cost-saving.md) |
-| [#46](https://github.com/msoe-vex/engen/issues/46) | Revisit Notebook & Org RBAC | [46-revisit-notebook-org-rbac.md](./issues/46-revisit-notebook-org-rbac.md) |
-| [#47](https://github.com/msoe-vex/engen/issues/47) | Full security audit | [47-full-security-audit.md](./issues/47-full-security-audit.md) |
-| [#48](https://github.com/msoe-vex/engen/issues/48) | Full privacy, legal & compliance audit | [48-full-privacy-legal-compliance-audit.md](./issues/48-full-privacy-legal-compliance-audit.md) |
+| — | *(none open)* | — |
 
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#60](https://github.com/msoe-vex/engen/issues/60) | Remove eslint-disable comments and fix underlying lint issues | [60-remove-eslint-disable-comments-and-fix-underlying.md](./issues/60-remove-eslint-disable-comments-and-fix-underlying.md) |
 | [#37](https://github.com/msoe-vex/engen/issues/37) | Frontend optimization & layout standardization | [37-frontend-optimization-layout-standardization.md](./issues/37-frontend-optimization-layout-standardization.md) |
 | [#38](https://github.com/msoe-vex/engen/issues/38) | Mobile & narrow-screen optimization | [38-mobile-narrow-screen-optimization.md](./issues/38-mobile-narrow-screen-optimization.md) |
 | [#39](https://github.com/msoe-vex/engen/issues/39) | Standardize Entry, Compile, and Judge sidebars | [39-standardize-entry-compile-and-judge-sidebars.md](./issues/39-standardize-entry-compile-and-judge-sidebars.md) |

@@ -465,6 +465,12 @@ function HomeInner() {
         <Link href="/help" className="hover:text-nb-primary transition-colors">
           Help &amp; Docs
         </Link>
+        <Link href="/privacy" className="hover:text-nb-primary transition-colors">
+          Privacy
+        </Link>
+        <Link href="/terms" className="hover:text-nb-primary transition-colors">
+          Terms
+        </Link>
         <a
           href={GITHUB_ISSUES_URL}
           target="_blank"

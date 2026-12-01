@@ -24,7 +24,9 @@ import {
 import type { NotificationPort } from "../notifications/notificationPort.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import {
+  cascadeDeleteUser,
   claimEmail,
+  listSoleOwnedOrgIds,
   PROFILE_AVATAR_ID,
   releaseEmailClaim,
   type HttpishError,
@@ -382,5 +384,25 @@ export async function registerUserRoutes(
       { merge: false }
     );
     return { ok: true };
+  });
+
+  /**
+   * Self-service account delete (#48 P1). Removes Core profile/memberships/email claims.
+   * Website must then delete Better Auth sessions/accounts (`DELETE /api/account`).
+   * Refuses when the caller is the sole owner of any organization.
+   */
+  app.delete("/user/me", async (request, reply) => {
+    const user = getUser(request);
+    const soleOwned = await listSoleOwnedOrgIds(user.uid);
+    if (soleOwned.length > 0) {
+      return reply.code(409).send({
+        error: "sole_owner",
+        message:
+          "Transfer ownership or delete organizations you solely own before deleting your account.",
+        orgIds: soleOwned,
+      });
+    }
+    await cascadeDeleteUser(user.uid, storage ?? null);
+    return { status: "deleted", uid: user.uid };
   });
 }

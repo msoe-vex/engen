@@ -502,6 +502,18 @@ export default function AboutPage({
                 Help & Docs
               </Link>
             )}
+            <Link
+              href="/privacy"
+              className="text-[10px] font-black uppercase tracking-widest text-nb-on-surface-variant hover:text-nb-primary transition-colors cursor-pointer"
+            >
+              Privacy
+            </Link>
+            <Link
+              href="/terms"
+              className="text-[10px] font-black uppercase tracking-widest text-nb-on-surface-variant hover:text-nb-primary transition-colors cursor-pointer"
+            >
+              Terms
+            </Link>
             <a
               href={GITHUB_ISSUES_URL}
               target="_blank"

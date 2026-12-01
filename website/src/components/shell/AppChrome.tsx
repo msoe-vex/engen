@@ -602,15 +602,6 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
                 )}
               </div>
 
-              <div className="flex items-center justify-center gap-3 border-t border-nb-outline-variant/20 pt-4 text-[11px] text-nb-on-surface-variant/70">
-                <Link href="/privacy" className="hover:text-nb-on-surface hover:underline">
-                  Privacy Policy
-                </Link>
-                <span>•</span>
-                <Link href="/terms" className="hover:text-nb-on-surface hover:underline">
-                  Terms of Service
-                </Link>
-              </div>
             </div>
           </div>
           {process.env.NODE_ENV === "development" && (
@@ -641,6 +632,12 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
             </Link>
             <Link href="/help" className="hover:text-nb-primary transition-colors">
               Help &amp; Docs
+            </Link>
+            <Link href="/privacy" className="hover:text-nb-primary transition-colors">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-nb-primary transition-colors">
+              Terms
             </Link>
             <a
               href={GITHUB_ISSUES_URL}

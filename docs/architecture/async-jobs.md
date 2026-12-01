@@ -35,10 +35,12 @@ flowchart LR
 
 ## Topics / subscriptions (local = GCP names)
 
-| Job type | Topic | Subscription |
-| --- | --- | --- |
-| compile | `notebook-jobs-compile` | `notebook-jobs-compile-worker` |
-| judge | `notebook-jobs-judge` | `notebook-jobs-judge-worker` |
+| Job type | Topic | Worker subscription | Dead-letter topic → Core |
+| --- | --- | --- | --- |
+| compile | `notebook-jobs-compile` | `notebook-jobs-compile-worker` | `notebook-jobs-compile-dlq` → `POST /internal/jobs/dead-letter` |
+| judge | `notebook-jobs-judge` | `notebook-jobs-judge-worker` | `notebook-jobs-judge-dlq` → `POST /internal/jobs/dead-letter` |
+
+After **5** failed push attempts, Pub/Sub forwards the message to the DLQ. Core marks the job **failed** (SSE `job.failed`) and **does not** re-publish to worker topics (#47 S8).
 
 Compose: `pubsub` emulator + `pubsub-init`. Env: `JOB_DISPATCH=pubsub`, `PUBSUB_EMULATOR_HOST`, `GOOGLE_CLOUD_PROJECT`.
 

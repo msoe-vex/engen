@@ -52,20 +52,21 @@ Auth: `Authorization: Bearer <Firebase ID token | local uid>`
 
 - `GET /health`
 - `GET /auth/session`
-- `POST /users/me/bootstrap`
-- `GET /users/me` — includes `secondaryEmails[]` (no verify tokens)
-- `PATCH /users/me` — `{ displayName?, imageAssetId?, preferences? }` — account defaults only; does **not** mutate org member overrides
+- `POST /user/me/bootstrap`
+- `GET /user/me` — includes `secondaryEmails[]` (no verify tokens)
+- `PATCH /user/me` — `{ displayName?, imageAssetId?, preferences? }` — account defaults only; does **not** mutate org member overrides
   Preferences (non-secret): `theme`, `defaultAuthors`, `genai.{enabled,provider,models,baseUrls}`, `lastOrgId`, `explorerSort`. **Never store API keys.**
-- `PUT /users/me/avatar` — binary image upload for account default photo; `GET /users/me/avatar/url`; `DELETE /users/me/avatar`
-- `POST /users/me/secondary-emails` `{ email }` — rejects **409 `email_taken`** if the address is another account’s primary or verified secondary (or already claimed); sends verify via `NotificationPort`
-- `POST /users/me/secondary-emails/verify` `{ token }`
-- `DELETE /users/me/secondary-emails/:email` — releases the email uniqueness claim
+- `DELETE /user/me` — self-service account wipe (Core metadata); **409 `sole_owner`** + `orgIds[]` if sole owner of any org. Website follows with `DELETE /api/account` (Better Auth for signed-in user only). Does **not** delete org notebooks (#48 P1).
+- `PUT /user/me/avatar` — binary image upload for account default photo; `GET /user/me/avatar/url`; `DELETE /user/me/avatar`
+- `POST /user/me/secondary-emails` `{ email }` — rejects **409 `email_taken`** if the address is another account’s primary or verified secondary (or already claimed); sends verify via `NotificationPort`
+- `POST /user/me/secondary-emails/verify` `{ token }`
+- `DELETE /user/me/secondary-emails/:email` — releases the email uniqueness claim
 
 ### Organizations
 
 - `GET/POST /orgs`
 - `GET/PATCH/DELETE /orgs/:orgId` — PATCH may include `name`, `slug` (unique), `publicPage` (`visibility`, `about` / legacy `mission`, `logoAssetId`, announcement, cta, `sections`). Name/slug changes refresh `profile/*/orgMembership/{orgId}` summaries. DELETE clears member reverse indexes.
-- `GET/POST /orgs/:orgId/members`, `PATCH/DELETE /orgs/:orgId/members/:uid` — PATCH `{ role?, status?: active|alumni, imageAssetId?, displayName?, title?, public? }`; alumni cannot mutate (403). DELETE also removes `profile/{uid}/orgMembership/{orgId}` (+ team memberships).
+- `GET/POST /orgs/:orgId/members`, `PATCH/DELETE /orgs/:orgId/members/:uid` — PATCH `{ role?, status?: active|alumni, imageAssetId?, displayName?, title?, public? }`. `status` / `alumniAt` are **cosmetic People labels only** — they do not change ACL/RBAC (#61). DELETE also removes `profile/{uid}/orgMembership/{orgId}` (+ team memberships).
 - `GET/PUT/DELETE /orgs/:orgId/donors|projects|events|social-links[/:itemId]` — org catalogs; each item has `public?: boolean` (default true). Site chrome + section gates via `PATCH /orgs/:orgId`.
 - `GET/POST /orgs/:orgId/invites`, `DELETE /orgs/:orgId/invites/:inviteId` — create may send email via `NotificationPort`; `status`: `pending`\|`accepted`\|`revoked` (DELETE soft-revokes pending invites)
 - `POST /invites/:inviteId/accept` — rejects expired/revoked invites; optional email match when invite has an email. **Merge-on-accept:** if already a member, preserves `title` / `imageAssetId` / `status` / `alumniAt` / `public` / custom `displayName` and never demotes role; refreshes email + membership index only.
@@ -95,11 +96,11 @@ Headless CMS endpoints for public organization data and published PDF documents.
 
 ### Notebooks
 
-- `GET/POST /orgs/:orgId/notebooks`
+- `GET/POST /orgs/:orgId/notebooks` — **POST create is org admin+ only** (#46)
 - `GET/PATCH/DELETE /orgs/:orgId/notebooks/:notebookId`  
-  PATCH fields include `name`, `title`, `subtitle`, `logoAssetId`, `folders`, `access`, `phases`, `latestExportId`, `archivedAt`, plus legacy share fields (`publicAccess` / `publicKey` / `publicExportId` / `revokePublic`) kept for older clients — prefer **Share links** APIs below  
+  PATCH (settings / ACL / branding / phases / `contributorUids` / legacy share fields) is **org admin+ only** (#46). Prefer **Share links** APIs below for publish.  
   Public URL shape: `/o/:orgSlug/n/:key` (per share link)  
-  DELETE cascades entries/assets/rubrics/judgments GCS blobs + subcollections
+  DELETE cascades entries/assets/rubrics/judgments GCS blobs + subcollections (admin+)
 - `POST /orgs/:orgId/notebooks/:notebookId/archive` — sets `archivedAt`, locks notebook into read-only mode (admins/owners only; blocks entry/folder/asset/contributor/rubric/judge/compile mutations with 403)
 - `POST /orgs/:orgId/notebooks/:notebookId/unarchive` — clears `archivedAt`, restores write permissions (admins/owners only)
 
@@ -111,9 +112,9 @@ Headless CMS endpoints for public organization data and published PDF documents.
 
 ### Notebook roster (credits)
 
-- Preferred: `PATCH /orgs/:orgId/notebooks/:notebookId` with `{ contributorUids: string[] }` (org member uids only; order = credits order)
+- Preferred: `PATCH /orgs/:orgId/notebooks/:notebookId` with `{ contributorUids: string[] }` (org member uids only; order = credits order) — **admin+**; members who edit entries are still auto-added via Core
 - `GET /orgs/:orgId/notebooks/:notebookId/members` — resolves `contributorUids` to display rows (`name`/`role`/`imageAssetId` from org members); falls back to legacy roster docs; `?trashed=1` for soft-deleted legacy only
-- Legacy: `POST/PATCH/DELETE …/members/:memberId` (+ restore/permanent) still accepted for old docs
+- Legacy: `POST/PATCH/DELETE …/members/:memberId` (+ restore/permanent) — **admin+**
 
 ### Entries
 
@@ -188,7 +189,7 @@ Over-limit bodies return **413**. Clients should preflight with `assertUploadSiz
 
 Firestore: `organizations/{orgId}/notebooks/{notebookId}/jobs/{jobId}` (+ `jobLocks/` for single-flight).
 
-- `POST /orgs/:orgId/notebooks/:notebookId/jobs` — `{ type, resourceKey?, payload? }` → `202 { jobId }` | `409 { jobId }` (in flight) | `503` (dispatch unavailable)
+- `POST /orgs/:orgId/notebooks/:notebookId/jobs` — `{ type, resourceKey?, payload? }` → `202 { jobId }` | `409 { jobId }` (in flight) | `503` (dispatch unavailable) | `429` rate_limited for `compile`/`judge` (member 1/5m, admin+ 1/m, shared per uid)
 - `GET /orgs/:orgId/notebooks/:notebookId/jobs/:jobId`
 - `POST …/compile` — shortcut for `{ type: "compile", resourceKey: "notebook" }`
 

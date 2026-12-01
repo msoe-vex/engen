@@ -81,6 +81,7 @@ import {
   requireNotebookAccess,
   canAccessNotebook,
   isServiceAdmin,
+  assertOrgAdminPlus,
   assertNotebookNotArchived,
 } from "../rbac.js";
 
@@ -133,7 +134,8 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
   app.post("/org/:orgId/notebooks", async (request, reply) => {
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
-    await requireOrgMember(user, orgId);
+    // #46: create notebooks is admin+ only
+    await requireOrgMember(user, orgId, "admin");
     const body = request.body as {
       name?: string;
       title?: string;
@@ -221,13 +223,13 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     if (!snap) return reply.code(404).send({ error: "not found" });
     const existing = withoutId(snap) as NotebookSummary;
     const callerRole = await requireNotebookAccess(user, orgId, existing);
+    // #46: settings + contributors list are admin+ (entry auto-add stays separate)
+    assertOrgAdminPlus(
+      callerRole,
+      user,
+      "Only admins and owners can edit notebook settings and contributors"
+    );
     const body = request.body as Partial<NotebookSummary>;
-    if (body.access !== undefined && callerRole !== "owner" && callerRole !== "admin" && !isServiceAdmin(user)) {
-      return reply.code(403).send({ error: "Only admins and owners can modify notebook access" });
-    }
-    if (body.archivedAt !== undefined && callerRole !== "owner" && callerRole !== "admin" && !isServiceAdmin(user)) {
-      return reply.code(403).send({ error: "Only admins and owners can archive or unarchive notebooks" });
-    }
     const patch: Record<string, unknown> = { updatedAt: nowIso() };
     for (const key of [
       "name",
@@ -255,15 +257,12 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       patch.contributorUids = uids;
     }
 
-    // Public share link (admin+)
+    // Public share link (already admin+ via assertOrgAdminPlus above)
     if (
       body.publicAccess !== undefined ||
       body.publicKey !== undefined ||
       (body as { revokePublic?: boolean }).revokePublic
     ) {
-      if (callerRole !== "owner" && callerRole !== "admin" && !isServiceAdmin(user)) {
-        return reply.code(403).send({ error: "Only admins and owners can publish notebooks" });
-      }
       // Link-share only: "public" is accepted as an alias of "unlisted".
       const rawAccess = body.publicAccess ?? existing.publicAccess ?? "off";
       if (rawAccess !== "off" && rawAccess !== "unlisted" && rawAccess !== "public") {
@@ -598,7 +597,8 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     const nb = await store().get(notebookPath(orgId, notebookId));
     if (!nb) return reply.code(404).send({ error: "not found" });
     const nbData = withoutId(nb) as NotebookSummary;
-    await requireNotebookAccess(user, orgId, nbData);
+    const role = await requireNotebookAccess(user, orgId, nbData);
+    assertOrgAdminPlus(role, user, "Only admins and owners can edit contributors");
     assertNotebookNotArchived(nbData);
     const body = request.body as Partial<NotebookMember> & { id?: string };
     const name = body.name?.trim();
@@ -626,7 +626,8 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     const nb = await store().get(notebookPath(orgId, notebookId));
     if (!nb) return reply.code(404).send({ error: "not found" });
     const nbData = withoutId(nb) as NotebookSummary;
-    await requireNotebookAccess(user, orgId, nbData);
+    const role = await requireNotebookAccess(user, orgId, nbData);
+    assertOrgAdminPlus(role, user, "Only admins and owners can edit contributors");
     assertNotebookNotArchived(nbData);
     const refPath = notebookMemberPath(orgId, notebookId, memberId);
     const snap = await store().get(refPath);
@@ -661,7 +662,8 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     const nb = await store().get(notebookPath(orgId, notebookId));
     if (!nb) return reply.code(404).send({ error: "not found" });
     const nbData = withoutId(nb) as NotebookSummary;
-    await requireNotebookAccess(user, orgId, nbData);
+    const role = await requireNotebookAccess(user, orgId, nbData);
+    assertOrgAdminPlus(role, user, "Only admins and owners can edit contributors");
     assertNotebookNotArchived(nbData);
     const refPath = notebookMemberPath(orgId, notebookId, memberId);
     const snap = await store().get(refPath);
@@ -687,7 +689,8 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       const nb = await store().get(notebookPath(orgId, notebookId));
       if (!nb) return reply.code(404).send({ error: "not found" });
       const nbData = withoutId(nb) as NotebookSummary;
-      await requireNotebookAccess(user, orgId, nbData);
+      const role = await requireNotebookAccess(user, orgId, nbData);
+      assertOrgAdminPlus(role, user, "Only admins and owners can edit contributors");
       assertNotebookNotArchived(nbData);
       const refPath = notebookMemberPath(orgId, notebookId, memberId);
       const snap = await store().get(refPath);
@@ -709,7 +712,8 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       const nb = await store().get(notebookPath(orgId, notebookId));
       if (!nb) return reply.code(404).send({ error: "not found" });
       const nbData = withoutId(nb) as NotebookSummary;
-      await requireNotebookAccess(user, orgId, nbData);
+      const role = await requireNotebookAccess(user, orgId, nbData);
+      assertOrgAdminPlus(role, user, "Only admins and owners can edit contributors");
       assertNotebookNotArchived(nbData);
       const refPath = notebookMemberPath(orgId, notebookId, memberId);
       const snap = await store().get(refPath);
