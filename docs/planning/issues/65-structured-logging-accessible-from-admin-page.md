@@ -16,7 +16,7 @@ Use **Option A (Cloud Logging API)** behind a **`LoggingPort`** abstraction:
 - **Request Correlation:** Propagate `x-request-id` / Cloud Trace context across `website` → `core` → `compile`/`judge` so a single user action can be traced end-to-end.
 
 ## Acceptance Criteria
-- [ ] `LoggingPort` interface + `GcpLoggingAdapter` / `MemoryLoggingAdapter` (and shared structured logger/redaction helper).
+- [ ] `LoggingPort` interface + `GcpLoggingAdapter` / `MemoryLoggingAdapter` (and verify no secrets/private data are logged across services).
 - [ ] `roles/logging.viewer` granted to `engen-run-core` in `infra/terraform/iam.tf`.
 - [ ] `GET /admin/logs` endpoint in `services/core` (service-admin only) with service, severity, and search filters.
 - [ ] Logs tab/section in `website/src/app/(app)/admin/page.tsx` with severity badges, filters, and expandable stack/context.

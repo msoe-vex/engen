@@ -259,3 +259,7 @@ Judge worker inference uses Core `/internal/ai/complete` (Vertex + BYOK dispatch
 ## Agents — removed
 
 Former `services/agents` deleted. Vertex proxy lives on Core; notebook Judge lives in `services/judge`.
+
+### `GET /admin/logs`
+Service-admin only. Queries Cloud Run structured logs via `LoggingPort` (`GcpLoggingAdapter` in production, `MemoryLoggingAdapter` locally).
+Query params: `service`, `severity` (`ALL`, `INFO`, `WARNING`, `ERROR`), `search`, `limit` (1–200).

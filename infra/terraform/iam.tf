@@ -40,6 +40,13 @@ resource "google_service_account_iam_member" "core_token_creator" {
   member             = "serviceAccount:${google_service_account.run["core"].email}"
 }
 
+# Core needs logging.viewer to query Cloud Run logs for /admin/logs.
+resource "google_project_iam_member" "core_logging_viewer" {
+  project = var.project_id
+  role    = "roles/logging.viewer"
+  member  = "serviceAccount:${google_service_account.run["core"].email}"
+}
+
 # Secret Manager — only SAs that mount APP_SECRETS_JSON.
 resource "google_secret_manager_secret_iam_member" "run_secret_accessor" {
   for_each  = toset(["core", "collab", "compile", "judge", "website"])
