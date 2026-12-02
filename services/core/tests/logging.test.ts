@@ -10,12 +10,19 @@ describe("LoggingPort & /admin/logs", () => {
     adapter.push({ timestamp: "2026-01-01T00:01:00Z", severity: "ERROR", service: "website", message: "boom" });
 
     const errors = await adapter.queryLogs({ severity: "ERROR" });
-    expect(errors).toHaveLength(1);
-    expect(errors[0].service).toBe("website");
+    expect(errors.entries).toHaveLength(1);
+    expect(errors.entries[0].service).toBe("website");
 
     const coreLogs = await adapter.queryLogs({ service: "core", search: "start" });
-    expect(coreLogs).toHaveLength(1);
-    expect(coreLogs[0].message).toBe("started");
+    expect(coreLogs.entries).toHaveLength(1);
+    expect(coreLogs.entries[0].message).toBe("started");
+
+    const page1 = await adapter.queryLogs({ limit: 1 });
+    expect(page1.entries).toHaveLength(1);
+    expect(page1.nextPageToken).toBe("1");
+    const page2 = await adapter.queryLogs({ limit: 1, pageToken: page1.nextPageToken });
+    expect(page2.entries).toHaveLength(1);
+    expect(page2.nextPageToken).toBeUndefined();
   });
 
   it("GET /admin/logs requires service_admin", async () => {

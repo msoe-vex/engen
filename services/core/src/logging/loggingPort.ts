@@ -15,11 +15,19 @@ export type LogQueryOptions = {
   service?: string;
   severity?: LogSeverity | string;
   search?: string;
+  since?: string;
+  until?: string;
   limit?: number;
+  pageToken?: string;
+};
+
+export type LogQueryResult = {
+  entries: LogEntryItem[];
+  nextPageToken?: string;
 };
 
 export interface LoggingPort {
-  queryLogs(opts?: LogQueryOptions): Promise<LogEntryItem[]>;
+  queryLogs(opts?: LogQueryOptions): Promise<LogQueryResult>;
 }
 
 /** In-memory ring buffer adapter for local development and unit tests. */
@@ -34,17 +42,21 @@ export class MemoryLoggingAdapter implements LoggingPort {
     }
   }
 
-  async queryLogs(opts: LogQueryOptions = {}): Promise<LogEntryItem[]> {
+  async queryLogs(opts: LogQueryOptions = {}): Promise<LogQueryResult> {
     const limit = Math.min(200, Math.max(1, opts.limit ?? 50));
+    const offset = opts.pageToken ? Math.max(0, Number(opts.pageToken) || 0) : 0;
     const search = (opts.search || "").trim().toLowerCase();
-    return this.entries
-      .filter((e) => {
-        if (opts.service && opts.service !== "all" && e.service !== opts.service) return false;
-        if (opts.severity && opts.severity !== "ALL" && e.severity !== opts.severity) return false;
-        if (search && !e.message.toLowerCase().includes(search)) return false;
-        return true;
-      })
-      .slice(0, limit);
+    const filtered = this.entries.filter((e) => {
+      if (opts.service && opts.service !== "all" && e.service !== opts.service) return false;
+      if (opts.severity && opts.severity !== "ALL" && e.severity !== opts.severity) return false;
+      if (opts.since && e.timestamp < opts.since) return false;
+      if (opts.until && e.timestamp > opts.until) return false;
+      if (search && !e.message.toLowerCase().includes(search)) return false;
+      return true;
+    });
+    const page = filtered.slice(offset, offset + limit);
+    const nextPageToken = offset + limit < filtered.length ? String(offset + limit) : undefined;
+    return { entries: page, nextPageToken };
   }
 }
 
@@ -56,9 +68,16 @@ export class GcpLoggingAdapter implements LoggingPort {
     this.logging = new Logging(projectId ? { projectId } : undefined);
   }
 
-  async queryLogs(opts: LogQueryOptions = {}): Promise<LogEntryItem[]> {
+  async queryLogs(opts: LogQueryOptions = {}): Promise<LogQueryResult> {
     const limit = Math.min(200, Math.max(1, opts.limit ?? 50));
-    const filters: string[] = ['resource.type="cloud_run_revision"'];
+    const since = opts.since || new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const filters: string[] = [
+      'resource.type="cloud_run_revision"',
+      `timestamp>="${since}"`,
+    ];
+    if (opts.until) {
+      filters.push(`timestamp<="${opts.until}"`);
+    }
     if (opts.service && opts.service !== "all") {
       const safeService = opts.service.replace(/[^a-zA-Z0-9_-]/g, "");
       if (safeService) filters.push(`resource.labels.service_name="${safeService}"`);
@@ -72,13 +91,15 @@ export class GcpLoggingAdapter implements LoggingPort {
       filters.push(`(textPayload:"${escaped}" OR jsonPayload.msg:"${escaped}" OR jsonPayload.message:"${escaped}")`);
     }
 
-    const [entries] = await this.logging.getEntries({
+    const [entries, , apiResponse] = await this.logging.getEntries({
       filter: filters.join(" AND "),
       orderBy: "timestamp desc",
       pageSize: limit,
+      pageToken: opts.pageToken || undefined,
+      autoPaginate: false,
     });
 
-    return entries.map((entry) => {
+    const mapped = entries.map((entry) => {
       const meta = entry.metadata || {};
       const data = entry.data as Record<string, unknown> | string | undefined;
       const service = String(meta.resource?.labels?.service_name || "unknown");
@@ -107,6 +128,10 @@ export class GcpLoggingAdapter implements LoggingPort {
         details,
       };
     });
+
+    const nextPageToken =
+      (apiResponse as { nextPageToken?: string } | undefined)?.nextPageToken || undefined;
+    return { entries: mapped, nextPageToken };
   }
 }
 

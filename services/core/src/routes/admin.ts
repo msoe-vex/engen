@@ -17,15 +17,20 @@ export async function registerAdminRoutes(app: FastifyInstance, logging?: Loggin
       service?: string;
       severity?: string;
       search?: string;
+      since?: string;
+      until?: string;
       limit?: string;
+      pageToken?: string;
     };
-    const entries = await logs.queryLogs({
+    return logs.queryLogs({
       service: q.service,
       severity: q.severity,
       search: q.search,
+      since: q.since,
+      until: q.until,
       limit: q.limit ? Number(q.limit) : 50,
+      pageToken: q.pageToken,
     });
-    return { entries };
   });
 
   app.get("/admin/metrics", async (request) => {
