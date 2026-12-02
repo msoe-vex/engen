@@ -15,6 +15,7 @@
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#65](https://github.com/msoe-vex/engen/issues/65) | Structured logging accessible from /admin page | [65-structured-logging-accessible-from-admin-page.md](./issues/65-structured-logging-accessible-from-admin-page.md) |
 
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
