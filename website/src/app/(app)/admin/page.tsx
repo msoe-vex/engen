@@ -77,6 +77,12 @@ export default function AdminPage() {
   const [logService, setLogService] = useState("all");
   const [logSeverity, setLogSeverity] = useState("ALL");
   const [logSearch, setLogSearch] = useState("");
+  const [logRange, setLogRange] = useState<"1h" | "24h" | "7d" | "custom">("24h");
+  const [logSince, setLogSince] = useState("");
+  const [logUntil, setLogUntil] = useState("");
+  const [logLimit, setLogLimit] = useState(50);
+  const [logPageStack, setLogPageStack] = useState<string[]>([]);
+  const [logNextToken, setLogNextToken] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,15 +98,32 @@ export default function AdminPage() {
     queueMicrotask(() => {
       if (!cancelled) setLogsLoading(true);
     });
+    const currentToken = logPageStack[logPageStack.length - 1];
+    let sinceIso: string | undefined;
+    let untilIso: string | undefined;
+    if (logRange === "1h") sinceIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    else if (logRange === "24h") sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    else if (logRange === "7d") sinceIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    else {
+      if (logSince) sinceIso = new Date(logSince).toISOString();
+      if (logUntil) untilIso = new Date(logUntil).toISOString();
+    }
+
     void cloudApi
       .adminLogs({
         service: logService,
         severity: logSeverity,
         search: logSearch || undefined,
-        limit: 50,
+        since: sinceIso,
+        until: untilIso,
+        limit: logLimit,
+        pageToken: currentToken,
       })
       .then((res) => {
-        if (!cancelled) setLogs(res.entries || []);
+        if (!cancelled) {
+          setLogs(res.entries || []);
+          setLogNextToken(res.nextPageToken);
+        }
       })
       .catch((err) => {
         if (!cancelled) setError((err as Error).message);
@@ -111,7 +134,7 @@ export default function AdminPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab, logService, logSeverity, logSearch, reloadToken]);
+  }, [tab, logService, logSeverity, logSearch, logRange, logSince, logUntil, logLimit, logPageStack, reloadToken]);
 
   useEffect(() => {
     let cancelled = false;
@@ -675,6 +698,56 @@ export default function AdminPage() {
                   placeholder="Search log messages…"
                   className="min-w-[200px] flex-1 rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-3 py-1.5 text-sm"
                 />
+                <select
+                  value={logRange}
+                  onChange={(e) => {
+                    setLogRange(e.target.value as "1h" | "24h" | "7d" | "custom");
+                    setLogPageStack([]);
+                  }}
+                  className="rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-3 py-1.5 text-sm"
+                >
+                  <option value="1h">Last 1 hour</option>
+                  <option value="24h">Last 24 hours</option>
+                  <option value="7d">Last 7 days</option>
+                  <option value="custom">Custom range</option>
+                </select>
+                {logRange === "custom" && (
+                  <>
+                    <input
+                      type="datetime-local"
+                      value={logSince}
+                      onChange={(e) => {
+                        setLogSince(e.target.value);
+                        setLogPageStack([]);
+                      }}
+                      className="rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-2 py-1.5 text-xs"
+                      aria-label="Start time"
+                    />
+                    <input
+                      type="datetime-local"
+                      value={logUntil}
+                      onChange={(e) => {
+                        setLogUntil(e.target.value);
+                        setLogPageStack([]);
+                      }}
+                      className="rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-2 py-1.5 text-xs"
+                      aria-label="End time"
+                    />
+                  </>
+                )}
+                <select
+                  value={logLimit}
+                  onChange={(e) => {
+                    setLogLimit(Number(e.target.value));
+                    setLogPageStack([]);
+                  }}
+                  className="rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-3 py-1.5 text-sm"
+                >
+                  <option value={25}>25 / page</option>
+                  <option value={50}>50 / page</option>
+                  <option value={100}>100 / page</option>
+                  <option value={200}>200 / page</option>
+                </select>
                 <Button size="sm" variant="secondary" onClick={() => setReloadToken((t) => t + 1)}>
                   <RefreshCw size={14} className="mr-1.5" />
                   Refresh
@@ -700,6 +773,28 @@ export default function AdminPage() {
                       <p className="font-mono text-nb-on-surface break-all">{entry.message}</p>
                     </div>
                   ))}
+                </div>
+              )}
+              {(logPageStack.length > 0 || logNextToken) && (
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={logPageStack.length === 0 || logsLoading}
+                    onClick={() => setLogPageStack((s) => s.slice(0, -1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={!logNextToken || logsLoading}
+                    onClick={() => {
+                      if (logNextToken) setLogPageStack((s) => [...s, logNextToken]);
+                    }}
+                  >
+                    Next
+                  </Button>
                 </div>
               )}
             </div>
