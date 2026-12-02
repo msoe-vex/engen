@@ -797,6 +797,24 @@ export const cloudApi = {
       }>
     >("/admin/users"),
   adminMetrics: () => coreFetch<Record<string, number>>("/admin/metrics"),
+  adminLogs: (opts?: { service?: string; severity?: string; search?: string; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (opts?.service) q.set("service", opts.service);
+    if (opts?.severity) q.set("severity", opts.severity);
+    if (opts?.search) q.set("search", opts.search);
+    if (opts?.limit) q.set("limit", String(opts.limit));
+    const qs = q.toString();
+    return coreFetch<{
+      entries: Array<{
+        timestamp: string;
+        severity: string;
+        service: string;
+        message: string;
+        requestId?: string;
+        details?: Record<string, unknown>;
+      }>;
+    }>(`/admin/logs${qs ? `?${qs}` : ""}`);
+  },
   adminOrgs: () =>
     coreFetch<
       Array<{

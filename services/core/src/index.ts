@@ -33,7 +33,12 @@ loadAppSecretsFromEnv();
 
 /** Default 64 MiB — assets, logos, and compiled PDF exports share this Fastify limit. */
 const bodyLimit = Number(process.env.BODY_LIMIT_BYTES || MAX_UPLOAD_BYTES);
-const app = Fastify({ logger: true, bodyLimit });
+const app = Fastify({
+  logger: {
+    redact: ["req.headers.authorization", "req.headers.cookie"],
+  },
+  bodyLimit,
+});
 
 assertInternalSecretBootConfig(app.log);
 

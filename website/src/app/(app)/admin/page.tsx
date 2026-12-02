@@ -33,7 +33,7 @@ import { platformRoleLabel } from "@/lib/workspace/roles";
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 
-type AdminTab = "users" | "orgs" | "metrics";
+type AdminTab = "users" | "orgs" | "metrics" | "logs";
 
 export default function AdminPage() {
   const { data: session } = useAppSession();
@@ -63,6 +63,20 @@ export default function AdminPage() {
     }>
   >([]);
   const [metrics, setMetrics] = useState<Record<string, number> | null>(null);
+  const [logs, setLogs] = useState<
+    Array<{
+      timestamp: string;
+      severity: string;
+      service: string;
+      message: string;
+      requestId?: string;
+      details?: Record<string, unknown>;
+    }>
+  >([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logService, setLogService] = useState("all");
+  const [logSeverity, setLogSeverity] = useState("ALL");
+  const [logSearch, setLogSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +85,33 @@ export default function AdminPage() {
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [userToDelete, setUserToDelete] = useState<{ uid: string; email?: string } | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    if (tab !== "logs") return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setLogsLoading(true);
+    });
+    void cloudApi
+      .adminLogs({
+        service: logService,
+        severity: logSeverity,
+        search: logSearch || undefined,
+        limit: 50,
+      })
+      .then((res) => {
+        if (!cancelled) setLogs(res.entries || []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError((err as Error).message);
+      })
+      .finally(() => {
+        if (!cancelled) setLogsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, logService, logSeverity, logSearch, reloadToken]);
 
   useEffect(() => {
     let cancelled = false;
@@ -304,6 +345,7 @@ export default function AdminPage() {
             { id: "users", label: "Users", count: users.length },
             { id: "orgs", label: "Organizations", count: orgs.length },
             { id: "metrics", label: "Traffic & Latency" },
+            { id: "logs", label: "Logs" },
           ]}
         />
       </div>
@@ -597,6 +639,68 @@ export default function AdminPage() {
                 </div>
               ) : (
                 <EmptyState title="No metrics available" description="Metrics store has not recorded requests yet." />
+              )}
+            </div>
+          )}
+
+          {/* TAB 4: LOGS */}
+          {tab === "logs" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  value={logService}
+                  onChange={(e) => setLogService(e.target.value)}
+                  className="rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-3 py-1.5 text-sm"
+                >
+                  <option value="all">All services</option>
+                  <option value="core">core</option>
+                  <option value="website">website</option>
+                  <option value="collab">collab</option>
+                  <option value="compile">compile</option>
+                  <option value="judge">judge</option>
+                </select>
+                <select
+                  value={logSeverity}
+                  onChange={(e) => setLogSeverity(e.target.value)}
+                  className="rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-3 py-1.5 text-sm"
+                >
+                  <option value="ALL">All severities</option>
+                  <option value="INFO">INFO+</option>
+                  <option value="WARNING">WARNING+</option>
+                  <option value="ERROR">ERROR</option>
+                </select>
+                <input
+                  value={logSearch}
+                  onChange={(e) => setLogSearch(e.target.value)}
+                  placeholder="Search log messages…"
+                  className="min-w-[200px] flex-1 rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-3 py-1.5 text-sm"
+                />
+                <Button size="sm" variant="secondary" onClick={() => setReloadToken((t) => t + 1)}>
+                  <RefreshCw size={14} className="mr-1.5" />
+                  Refresh
+                </Button>
+              </div>
+              {logsLoading ? (
+                <div className="flex min-h-[200px] items-center justify-center">
+                  <Spinner size={24} />
+                </div>
+              ) : logs.length === 0 ? (
+                <EmptyState title="No logs found" description="No matching log entries for the selected filters." />
+              ) : (
+                <div className="divide-y divide-nb-outline-variant/20 rounded-nb-xl border border-nb-outline-variant/30 bg-nb-surface">
+                  {logs.map((entry, idx) => (
+                    <div key={`${entry.timestamp}-${idx}`} className="p-3 text-xs space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={entry.severity === "ERROR" ? "danger" : entry.severity === "WARNING" ? "tertiary" : "neutral"}>
+                          {entry.severity}
+                        </Badge>
+                        <span className="font-mono font-semibold text-nb-primary">{entry.service}</span>
+                        <span className="font-mono text-nb-on-surface-variant">{entry.timestamp}</span>
+                      </div>
+                      <p className="font-mono text-nb-on-surface break-all">{entry.message}</p>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           )}

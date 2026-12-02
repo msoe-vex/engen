@@ -6,8 +6,28 @@ import { requireServiceAdmin } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
 import { getMetrics } from "../metrics/store.js";
 import { cascadeDeleteUser } from "./cascades.js";
+import { createLoggingPort, type LoggingPort } from "../logging/loggingPort.js";
 
-export async function registerAdminRoutes(app: FastifyInstance) {
+export async function registerAdminRoutes(app: FastifyInstance, logging?: LoggingPort) {
+  const logs = logging ?? createLoggingPort();
+
+  app.get("/admin/logs", async (request) => {
+    requireServiceAdmin(getUser(request));
+    const q = request.query as {
+      service?: string;
+      severity?: string;
+      search?: string;
+      limit?: string;
+    };
+    const entries = await logs.queryLogs({
+      service: q.service,
+      severity: q.severity,
+      search: q.search,
+      limit: q.limit ? Number(q.limit) : 50,
+    });
+    return { entries };
+  });
+
   app.get("/admin/metrics", async (request) => {
     requireServiceAdmin(getUser(request));
     const snapshot = getMetrics();
