@@ -31,8 +31,7 @@ export class BetterAuthAdapter implements AuthPort {
     let emailVerified = false;
     let sessionExpiryMs = now + SESSION_CACHE_TTL_MS;
 
-    const allowDevFallback =
-      process.env.NODE_ENV !== "production" && process.env.AUTH_FALLBACK === "true";
+    const allowDevFallback = process.env.NODE_ENV !== "production";
 
     if (allowDevFallback && (trimmed === "service-admin" || trimmed.includes("|"))) {
       // Local dev / test fallback: bearer token is "service-admin" or "uid|email"

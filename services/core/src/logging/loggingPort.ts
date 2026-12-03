@@ -137,7 +137,7 @@ export class GcpLoggingAdapter implements LoggingPort {
 
 export function createLoggingPort(): LoggingPort {
   const projectId = process.env.GCP_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT;
-  if (projectId && process.env.NODE_ENV === "production") {
+  if (projectId) {
     return new GcpLoggingAdapter(projectId);
   }
   return new MemoryLoggingAdapter();
