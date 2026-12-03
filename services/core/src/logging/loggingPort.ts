@@ -43,12 +43,14 @@ export class MemoryLoggingAdapter implements LoggingPort {
   }
 
   async queryLogs(opts: LogQueryOptions = {}): Promise<LogQueryResult> {
+    const rank: Record<string, number> = { DEFAULT: 0, INFO: 1, WARNING: 2, ERROR: 3 };
+    const minRank = opts.severity && opts.severity !== "ALL" ? (rank[opts.severity] ?? 0) : 0;
     const limit = Math.min(200, Math.max(1, opts.limit ?? 50));
     const offset = opts.pageToken ? Math.max(0, Number(opts.pageToken) || 0) : 0;
     const search = (opts.search || "").trim().toLowerCase();
     const filtered = this.entries.filter((e) => {
       if (opts.service && opts.service !== "all" && e.service !== opts.service) return false;
-      if (opts.severity && opts.severity !== "ALL" && e.severity !== opts.severity) return false;
+      if (opts.severity && opts.severity !== "ALL" && (rank[e.severity] ?? 0) < minRank) return false;
       if (opts.since && e.timestamp < opts.since) return false;
       if (opts.until && e.timestamp > opts.until) return false;
       if (search && !e.message.toLowerCase().includes(search)) return false;
