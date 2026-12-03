@@ -252,6 +252,7 @@ export function CloudNotebookJudge() {
     }
     setBusy(true);
     setError(null);
+    let toastStarted = false;
     try {
       const inference = await resolveJudgeInferenceBody();
       const { jobId, judgmentId } = await cloudApi.startJudge(orgId, notebookId, {
@@ -264,10 +265,15 @@ export function CloudNotebookJudge() {
         successLabel: "Judge finished",
         kind: "judge-score",
       });
+      toastStarted = true;
       await waitForScoreJob(jobId, judgmentId);
     } catch (err) {
-      dismissNotebookJobToast({ kind: "judge-score", error: (err as Error).message });
-      setError((err as Error).message);
+      const message = (err as Error).message;
+      if (toastStarted) {
+        dismissNotebookJobToast({ kind: "judge-score", error: message });
+      } else {
+        setError(message);
+      }
     } finally {
       setBusy(false);
       setStatus("");

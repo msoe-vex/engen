@@ -2,7 +2,9 @@
 
 Cloud-native collaborative engineering notebook built with a microservices architecture on **Google Cloud Run**: **Next.js + Better Auth** (`website`), **Fastify REST/SSE API** (`core`), **Hocuspocus/Yjs WebSocket** (`collab`), **XeLaTeX PDF worker** (`compile`), and **AI Rubric Judge worker** (`judge`), backed by **Firestore**, **Cloud Storage**, **Cloud Pub/Sub**, and **Resend**.
 
-Live deployment: **https://engen.msoevex.com**
+Live deployment: **https://engen.msoevex.com** · **[Final Project Report](docs/report.md)**
+
+![ENGen Cloud Architecture Overview](docs/architecture/diagrams/cloud_overview.jpg)
 
 ---
 

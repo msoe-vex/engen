@@ -39,7 +39,35 @@ async function coreFetchOnce<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(`${res.status} ${body}`);
+    const err = new Error(`${res.status} ${body}`) as Error & {
+      status?: number;
+      retryAfterSec?: number;
+      code?: string;
+    };
+    err.status = res.status;
+    try {
+      const parsed = JSON.parse(body) as {
+        code?: string;
+        retryAfterSec?: number;
+        error?: string;
+      };
+      if (parsed && typeof parsed === "object") {
+        if (typeof parsed.code === "string") err.code = parsed.code;
+        if (typeof parsed.retryAfterSec === "number") {
+          err.retryAfterSec = parsed.retryAfterSec;
+        }
+        if (res.status === 429 && typeof parsed.retryAfterSec === "number") {
+          const sec = Math.max(1, Math.ceil(parsed.retryAfterSec));
+          const mins = Math.floor(sec / 60);
+          const rem = sec % 60;
+          const wait = mins > 0 ? (rem > 0 ? `${mins}m ${rem}s` : `${mins}m`) : `${sec}s`;
+          err.message = `Rate limit reached. You can run again in ${wait}.`;
+        }
+      }
+    } catch {
+      // Non-JSON error body; keep raw status + body message.
+    }
+    throw err;
   }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
