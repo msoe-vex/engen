@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 export type PublicNavSections = {
@@ -39,8 +40,7 @@ export function PublicOrgChrome({
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-6">
         <Link href={`/o/${slug}`} className="flex min-w-0 items-center gap-3 hover:opacity-90">
           {logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <Image unoptimized width={64} height={64}
               src={logoUrl}
               alt=""
               className="h-12 w-12 shrink-0 rounded-nb-lg object-cover ring-1 ring-nb-outline-variant/40"

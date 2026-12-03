@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { PublicOrgChrome, type PublicNavSections } from "@/components/public/PublicOrgChrome";
 import { cloudApi } from "@/lib/api/api";
@@ -82,8 +83,7 @@ export default function PublicEventsPage() {
               className="flex items-start gap-3 rounded-lg border border-nb-outline-variant/30 px-4 py-3"
             >
               {typeof e.imageUrl === "string" && e.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <Image unoptimized width={64} height={64}
                   src={e.imageUrl}
                   alt=""
                   className="h-12 w-12 shrink-0 rounded-nb-md object-cover"

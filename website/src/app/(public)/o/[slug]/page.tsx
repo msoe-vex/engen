@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PublicOrgChrome } from "@/components/public/PublicOrgChrome";
@@ -149,8 +150,7 @@ export default function PublicOrgHomePage() {
                   className="flex items-center gap-2 rounded-lg border border-nb-outline-variant/30 px-3 py-2"
                 >
                   {d.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={d.imageUrl} alt="" className="h-8 w-8 rounded object-cover" />
+                    <Image unoptimized width={64} height={64} src={d.imageUrl} alt="" className="h-8 w-8 rounded object-cover" />
                   ) : null}
                   {d.url ? (
                     <a href={d.url} target="_blank" rel="noreferrer" className="hover:text-nb-primary">
@@ -171,8 +171,7 @@ export default function PublicOrgHomePage() {
               {projects.slice(0, 6).map((p) => (
                 <li key={p.id} className="flex items-start gap-3">
                   {p.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <Image unoptimized width={64} height={64}
                       src={p.imageUrl}
                       alt=""
                       className="h-12 w-12 shrink-0 rounded-nb-md object-cover"
@@ -202,8 +201,7 @@ export default function PublicOrgHomePage() {
               {members.slice(0, 6).map((m) => (
                 <li key={m.id} className="rounded-xl border border-nb-outline-variant/30 p-4">
                   {m.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <Image unoptimized width={64} height={64}
                       src={m.imageUrl}
                       alt=""
                       className="mb-3 h-16 w-16 rounded-nb-lg object-cover"
@@ -232,8 +230,7 @@ export default function PublicOrgHomePage() {
               {events.slice(0, 5).map((e) => (
                 <li key={e.id} className="flex items-start gap-3">
                   {e.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <Image unoptimized width={64} height={64}
                       src={e.imageUrl}
                       alt=""
                       className="h-10 w-10 shrink-0 rounded-nb-md object-cover"
@@ -280,8 +277,7 @@ export default function PublicOrgHomePage() {
                   className="inline-flex items-center gap-1.5 text-nb-primary hover:underline"
                 >
                   {s.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={s.imageUrl} alt="" className="h-5 w-5 rounded object-cover" />
+                    <Image unoptimized width={64} height={64} src={s.imageUrl} alt="" className="h-5 w-5 rounded object-cover" />
                   ) : null}
                   {s.label || "Link"}
                 </a>

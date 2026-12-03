@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Image from "next/image";
 import { Camera, Trash2 } from "lucide-react";
 import { Button } from "./Button";
 import { cn } from "./cn";
@@ -48,8 +49,7 @@ export function ImageField({
         }}
       />
       {previewUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Image unoptimized width={64} height={64}
           src={previewUrl}
           alt=""
           className={cn(box, "rounded-nb-lg object-cover ring-1 ring-nb-outline-variant/40")}

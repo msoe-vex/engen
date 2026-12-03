@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { PublicOrgChrome, type PublicNavSections } from "@/components/public/PublicOrgChrome";
 import { cloudApi } from "@/lib/api/api";
@@ -79,8 +80,7 @@ export default function PublicProjectsPage() {
           {projects.map((p) => (
             <li key={String(p.id)} className="flex gap-4 border-b border-nb-outline-variant/20 pb-6">
               {typeof p.imageUrl === "string" && p.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <Image unoptimized width={64} height={64}
                   src={p.imageUrl}
                   alt=""
                   className="h-20 w-20 shrink-0 rounded-nb-lg object-cover"

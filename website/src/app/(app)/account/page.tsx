@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import {
@@ -33,7 +34,7 @@ export default function AccountProfilePage() {
   const [, setAccountsLoading] = useState(true);
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
 
-  function refreshProfile() {
+  const refreshProfile = useCallback(() => {
     return cloudApi
       .me()
       .then(async (u) => {
@@ -66,7 +67,7 @@ export default function AccountProfilePage() {
         setEmail(session?.user?.email || "");
         setAvatarUrl(null);
       });
-  }
+  }, [session?.user?.name, session?.user?.email]);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,8 +94,7 @@ export default function AccountProfilePage() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.user?.id, session?.user?.email]);
+  }, [session?.user, refreshProfile]);
 
   useEffect(() => {
     const token = searchParams.get("verifyEmail");
@@ -106,8 +106,7 @@ export default function AccountProfilePage() {
         return refreshProfile();
       })
       .catch((err) => showNotification((err as Error).message, "error"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, refreshProfile]);
 
   const isDirty = displayName.trim() !== initialDisplayName.trim();
 
@@ -237,8 +236,7 @@ export default function AccountProfilePage() {
         <div className="flex items-center gap-4">
           <div className="h-16 w-16 overflow-hidden rounded-full bg-nb-surface-variant/40">
             {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+              <Image unoptimized width={64} height={64} src={avatarUrl} alt="" className="h-full w-full object-cover" />
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">

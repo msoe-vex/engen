@@ -44,7 +44,7 @@ Full steps: **[docs/guides/local-development.md](docs/guides/local-development.m
 ```bash
 # Terminal 1 — start emulators & backend services
 cd infra
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build core collab compile judge
 
 # Terminal 2 — start Next.js website
 cd website && npm install && npm run dev

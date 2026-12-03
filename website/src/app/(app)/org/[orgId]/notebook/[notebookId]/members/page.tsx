@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import {
   DndContext,
   closestCenter,
@@ -67,8 +68,7 @@ function SortableContributor({
       )}
       <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-nb-lg bg-nb-surface-low">
         {row.photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={row.photoUrl} alt="" className="h-full w-full object-cover" />
+          <Image unoptimized width={64} height={64} src={row.photoUrl} alt="" className="h-full w-full object-cover" />
         ) : (
           <UserRound size={18} className="text-nb-on-surface-variant" />
         )}
@@ -184,8 +184,7 @@ export default function NotebookContributorsPage() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orgId, notebookId]);
+  }, [orgId, notebookId, notebookSummary, refresh, setError]);
 
   async function persist(next: ContributorRow[]) {
     setRows(next);

@@ -28,17 +28,18 @@ import {
   TabNav,
 } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
-import { cloudApi } from "@/lib/api/api";
+import { cloudApi, collabWsUrl } from "@/lib/api/api";
 import { platformRoleLabel } from "@/lib/workspace/roles";
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 
-type AdminTab = "users" | "orgs" | "metrics" | "logs";
+type AdminTab = "summary" | "users" | "orgs" | "metrics" | "logs";
 
 export default function AdminPage() {
   const { data: session } = useAppSession();
   const currentUid = session?.user?.id || getDevToken()?.split("|")[0];
-  const [tab, setTab] = useState<AdminTab>("users");
+  const [tab, setTab] = useState<AdminTab>("summary");
+  const [collabStatus, setCollabStatus] = useState<"checking" | "online" | "offline">("checking");
   const [users, setUsers] = useState<
     Array<{
       uid: string;
@@ -83,6 +84,10 @@ export default function AdminPage() {
   const [logLimit, setLogLimit] = useState(50);
   const [logPageStack, setLogPageStack] = useState<string[]>([]);
   const [logNextToken, setLogNextToken] = useState<string | undefined>(undefined);
+  const [expandedLogIdx, setExpandedLogIdx] = useState<number | null>(null);
+  const [logWindowStart, setLogWindowStart] = useState<string>(() =>
+    new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,21 +98,32 @@ export default function AdminPage() {
   const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+    const httpUrl = collabWsUrl()
+      .replace(/^wss:\/\//, "https://")
+      .replace(/^ws:\/\//, "http://")
+      .replace(/\/$/, "");
+    fetch(`${httpUrl}/health`, { method: "GET", mode: "no-cors" })
+      .then(() => {
+        if (!cancelled) setCollabStatus("online");
+      })
+      .catch(() => {
+        if (!cancelled) setCollabStatus("offline");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
+
+  useEffect(() => {
     if (tab !== "logs") return;
     let cancelled = false;
     queueMicrotask(() => {
       if (!cancelled) setLogsLoading(true);
     });
     const currentToken = logPageStack[logPageStack.length - 1];
-    let sinceIso: string | undefined;
-    let untilIso: string | undefined;
-    if (logRange === "1h") sinceIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    else if (logRange === "24h") sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    else if (logRange === "7d") sinceIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    else {
-      if (logSince) sinceIso = new Date(logSince).toISOString();
-      if (logUntil) untilIso = new Date(logUntil).toISOString();
-    }
+    const sinceIso = logRange === "custom" ? (logSince ? new Date(logSince).toISOString() : undefined) : logWindowStart;
+    const untilIso = logRange === "custom" && logUntil ? new Date(logUntil).toISOString() : undefined;
 
     void cloudApi
       .adminLogs({
@@ -134,7 +150,7 @@ export default function AdminPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab, logService, logSeverity, logSearch, logRange, logSince, logUntil, logLimit, logPageStack, reloadToken]);
+  }, [tab, logService, logSeverity, logSearch, logRange, logSince, logUntil, logWindowStart, logLimit, logPageStack, reloadToken]);
 
   useEffect(() => {
     let cancelled = false;
@@ -300,64 +316,8 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Top Level Metric Summary Cards */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
-        <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
-            <Users size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
-              Registered Users
-            </p>
-            <p className="text-2xl font-black text-nb-on-surface">{users.length}</p>
-          </div>
-        </Card>
-
-        <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <Building2 size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
-              Organizations
-            </p>
-            <p className="text-2xl font-black text-nb-on-surface">{orgs.length}</p>
-          </div>
-        </Card>
-
-        <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
-            <Activity size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
-              Total Requests
-            </p>
-            <p className="text-2xl font-black text-nb-on-surface">
-              {metrics?.totalRequests ?? "0"}
-            </p>
-          </div>
-        </Card>
-
-        <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-            <Server size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
-              Core Service
-            </p>
-            <p className="text-lg font-bold text-nb-on-surface flex items-center gap-1.5 mt-0.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              Connected
-            </p>
-          </div>
-        </Card>
-      </div>
-
       {/* Main Tabs Navigation */}
-      <div className="mt-8">
+      <div className="mt-6">
         <TabNav
           activeId={tab}
           onSelect={(id) => {
@@ -365,6 +325,7 @@ export default function AdminPage() {
             setSearch("");
           }}
           items={[
+            { id: "summary", label: "Summary" },
             { id: "users", label: "Users", count: users.length },
             { id: "orgs", label: "Organizations", count: orgs.length },
             { id: "metrics", label: "Traffic & Latency" },
@@ -379,6 +340,87 @@ export default function AdminPage() {
         </div>
       ) : (
         <div className="mt-6">
+          {/* TAB 0: SUMMARY */}
+          {tab === "summary" && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  <Users size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Registered Users
+                  </p>
+                  <p className="text-2xl font-black text-nb-on-surface">{users.length}</p>
+                </div>
+              </Card>
+
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <Building2 size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Organizations
+                  </p>
+                  <p className="text-2xl font-black text-nb-on-surface">{orgs.length}</p>
+                </div>
+              </Card>
+
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                  <Activity size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Total Requests
+                  </p>
+                  <p className="text-2xl font-black text-nb-on-surface">
+                    {metrics?.totalRequests ?? "0"}
+                  </p>
+                </div>
+              </Card>
+
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  <Server size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Core Service
+                  </p>
+                  <p className="text-lg font-bold text-nb-on-surface flex items-center gap-1.5 mt-0.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    Online
+                  </p>
+                </div>
+              </Card>
+
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                  <Server size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Collab Service
+                  </p>
+                  <p className="text-lg font-bold text-nb-on-surface flex items-center gap-1.5 mt-0.5">
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${
+                        collabStatus === "online"
+                          ? "bg-emerald-500"
+                          : collabStatus === "offline"
+                            ? "bg-red-500"
+                            : "bg-amber-400"
+                      }`}
+                    />
+                    {collabStatus === "online" ? "Online" : collabStatus === "offline" ? "Offline" : "Checking…"}
+                  </p>
+                </div>
+              </Card>
+            </div>
+          )}
+
           {/* TAB 1: USERS */}
           {tab === "users" && (
             <div className="space-y-4">
@@ -701,7 +743,11 @@ export default function AdminPage() {
                 <select
                   value={logRange}
                   onChange={(e) => {
-                    setLogRange(e.target.value as "1h" | "24h" | "7d" | "custom");
+                    const next = e.target.value as "1h" | "24h" | "7d" | "custom";
+                    setLogRange(next);
+                    if (next === "1h") setLogWindowStart(new Date(Date.now() - 60 * 60 * 1000).toISOString());
+                    else if (next === "24h") setLogWindowStart(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+                    else if (next === "7d") setLogWindowStart(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString());
                     setLogPageStack([]);
                   }}
                   className="rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-3 py-1.5 text-sm"
@@ -761,18 +807,61 @@ export default function AdminPage() {
                 <EmptyState title="No logs found" description="No matching log entries for the selected filters." />
               ) : (
                 <div className="divide-y divide-nb-outline-variant/20 rounded-nb-xl border border-nb-outline-variant/30 bg-nb-surface">
-                  {logs.map((entry, idx) => (
-                    <div key={`${entry.timestamp}-${idx}`} className="p-3 text-xs space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone={entry.severity === "ERROR" ? "danger" : entry.severity === "WARNING" ? "tertiary" : "neutral"}>
-                          {entry.severity}
-                        </Badge>
-                        <span className="font-mono font-semibold text-nb-primary">{entry.service}</span>
-                        <span className="font-mono text-nb-on-surface-variant">{entry.timestamp}</span>
+                  {logs.map((entry, idx) => {
+                    const isOpen = expandedLogIdx === idx;
+                    const sevClass =
+                      entry.severity === "ERROR"
+                        ? "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30"
+                        : entry.severity === "WARNING"
+                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                          : entry.severity === "INFO"
+                            ? "bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30"
+                            : "bg-nb-surface-mid text-nb-on-surface-variant border-nb-outline-variant/40";
+                    return (
+                      <div key={`${entry.timestamp}-${idx}`} className="p-3 text-xs space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedLogIdx(isOpen ? null : idx)}
+                          className="w-full text-left flex flex-col gap-1 cursor-pointer"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase ${sevClass}`}>
+                              {entry.severity}
+                            </span>
+                            <span className="font-mono font-semibold text-nb-primary">{entry.service}</span>
+                            <span className="font-mono text-nb-on-surface-variant" title={entry.timestamp}>
+                              {new Date(entry.timestamp).toLocaleString()}
+                            </span>
+                            {entry.details && (
+                              <span className="ml-auto text-[10px] text-nb-on-surface-variant">
+                                {isOpen ? "Hide details" : "Show details"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-mono text-nb-on-surface break-all">{entry.message}</p>
+                        </button>
+                        {isOpen && entry.details && (
+                          <div className="mt-2 space-y-1.5">
+                            <div className="flex justify-end">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(JSON.stringify(entry.details, null, 2));
+                                  showNotification("Copied log JSON", "success");
+                                }}
+                              >
+                                Copy JSON
+                              </Button>
+                            </div>
+                            <pre className="max-h-64 overflow-auto rounded-nb-lg bg-nb-surface-low p-2.5 text-[11px] font-mono text-nb-on-surface-variant border border-nb-outline-variant/20">
+                              {JSON.stringify(entry.details, null, 2)}
+                            </pre>
+                          </div>
+                        )}
                       </div>
-                      <p className="font-mono text-nb-on-surface break-all">{entry.message}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
               {(logPageStack.length > 0 || logNextToken) && (

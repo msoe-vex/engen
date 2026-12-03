@@ -43,12 +43,14 @@ export class MemoryLoggingAdapter implements LoggingPort {
   }
 
   async queryLogs(opts: LogQueryOptions = {}): Promise<LogQueryResult> {
+    const rank: Record<string, number> = { DEFAULT: 0, INFO: 1, WARNING: 2, ERROR: 3 };
+    const minRank = opts.severity && opts.severity !== "ALL" ? (rank[opts.severity] ?? 0) : 0;
     const limit = Math.min(200, Math.max(1, opts.limit ?? 50));
     const offset = opts.pageToken ? Math.max(0, Number(opts.pageToken) || 0) : 0;
     const search = (opts.search || "").trim().toLowerCase();
     const filtered = this.entries.filter((e) => {
       if (opts.service && opts.service !== "all" && e.service !== opts.service) return false;
-      if (opts.severity && opts.severity !== "ALL" && e.severity !== opts.severity) return false;
+      if (opts.severity && opts.severity !== "ALL" && (rank[e.severity] ?? 0) < minRank) return false;
       if (opts.since && e.timestamp < opts.since) return false;
       if (opts.until && e.timestamp > opts.until) return false;
       if (search && !e.message.toLowerCase().includes(search)) return false;
@@ -116,8 +118,27 @@ export class GcpLoggingAdapter implements LoggingPort {
       if (typeof data === "string") {
         message = data;
       } else if (data && typeof data === "object") {
-        message = String(data.msg || data.message || JSON.stringify(data));
-        details = data;
+        if ("type_url" in data && typeof data.type_url === "string") {
+          const shortType = data.type_url.split(".").pop() || data.type_url;
+          message = `[${shortType}] ${meta.logName ? String(meta.logName).split("/").pop() : "audit event"}`;
+          details = { type_url: data.type_url, logName: meta.logName };
+        } else {
+          message = String(data.msg || data.message || JSON.stringify(data));
+          details = data;
+        }
+      }
+      if (!message && meta.httpRequest) {
+        const h = meta.httpRequest as {
+          requestMethod?: string;
+          requestUrl?: string;
+          status?: number;
+          latency?: string | { seconds?: number; nanos?: number };
+        };
+        message = `${h.requestMethod || "HTTP"} ${h.requestUrl || ""} → ${h.status ?? ""}`.trim();
+        details = { ...(details || {}), httpRequest: meta.httpRequest };
+      }
+      if (!message) {
+        message = meta.logName ? `[${String(meta.logName).split("/").pop()}]` : "(empty log entry)";
       }
       return {
         timestamp,
@@ -137,8 +158,26 @@ export class GcpLoggingAdapter implements LoggingPort {
 
 export function createLoggingPort(): LoggingPort {
   const projectId = process.env.GCP_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT;
-  if (projectId) {
+  if (projectId && process.env.NODE_ENV === "production") {
     return new GcpLoggingAdapter(projectId);
   }
-  return new MemoryLoggingAdapter();
+  const adapter = new MemoryLoggingAdapter();
+  if (process.env.NODE_ENV !== "test") {
+    const now = Date.now();
+    adapter.push({
+      timestamp: new Date(now - 120_000).toISOString(),
+      severity: "INFO",
+      service: "core",
+      message: "Local dev mode: MemoryLoggingAdapter active (Cloud Logging used in production)",
+      details: { env: process.env.NODE_ENV || "development" },
+    });
+    adapter.push({
+      timestamp: new Date(now - 60_000).toISOString(),
+      severity: "WARNING",
+      service: "compile",
+      message: "Example warning log for local UI preview",
+      details: { sample: true },
+    });
+  }
+  return adapter;
 }

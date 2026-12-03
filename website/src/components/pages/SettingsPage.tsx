@@ -176,9 +176,7 @@ export default function SettingsPage({ onClose, isEmbedded = false }: SettingsPa
 
   useEffect(() => {
     void hydratePreferencesFromServer((t) => setTheme(t)).finally(() => setPrefsReady(true));
-    // Run once on mount to populate preferences
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [setTheme]);
 
   useEffect(() => {
     if (!prefsReady || !mounted) return;

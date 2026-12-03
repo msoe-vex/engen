@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
+import Image from "next/image";
 import { Camera, Check, Copy, KeyRound, Mail, Shield, Trash2, UserPlus, Users } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
@@ -384,8 +385,7 @@ export default function OrgPeoplePage() {
               >
                 <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-nb-lg bg-nb-surface-low text-nb-on-surface-variant">
                   {photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photoUrl} alt="" className="h-full w-full object-cover" />
+                    <Image unoptimized width={64} height={64} src={photoUrl} alt="" className="h-full w-full object-cover" />
                   ) : isTargetOwner ? (
                     <KeyRound size={16} />
                   ) : (
@@ -520,8 +520,7 @@ export default function OrgPeoplePage() {
                 >
                   <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-nb-lg bg-nb-surface-low text-nb-on-surface-variant">
                     {photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={photoUrl} alt="" className="h-full w-full object-cover" />
+                      <Image unoptimized width={64} height={64} src={photoUrl} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <Users size={16} />
                     )}
