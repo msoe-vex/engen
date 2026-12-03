@@ -19,7 +19,6 @@
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#37](https://github.com/msoe-vex/engen/issues/37) | Frontend optimization & layout standardization | [37-frontend-optimization-layout-standardization.md](./issues/37-frontend-optimization-layout-standardization.md) |
 | [#38](https://github.com/msoe-vex/engen/issues/38) | Mobile & narrow-screen optimization | [38-mobile-narrow-screen-optimization.md](./issues/38-mobile-narrow-screen-optimization.md) |
 | [#39](https://github.com/msoe-vex/engen/issues/39) | Standardize Entry, Compile, and Judge sidebars | [39-standardize-entry-compile-and-judge-sidebars.md](./issues/39-standardize-entry-compile-and-judge-sidebars.md) |
 | [#40](https://github.com/msoe-vex/engen/issues/40) | Standardize object action menus & context menus | [40-standardize-object-action-menus-context-menus.md](./issues/40-standardize-object-action-menus-context-menus.md) |
