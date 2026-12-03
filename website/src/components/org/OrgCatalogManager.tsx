@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { showNotification } from "@/components/overlays/Notification";
@@ -242,8 +243,7 @@ export function OrgCatalogManager({
             <li key={item.id} className="flex items-start justify-between gap-3 px-4 py-3">
               <div className="flex min-w-0 items-start gap-3">
                 {thumb ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image unoptimized width={64} height={64}
                     src={thumb}
                     alt=""
                     className="mt-0.5 h-10 w-10 shrink-0 rounded-nb-md object-cover ring-1 ring-nb-outline-variant/30"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { PublicOrgChrome, type PublicNavSections } from "@/components/public/PublicOrgChrome";
 import { cloudApi } from "@/lib/api/api";
@@ -80,8 +81,7 @@ export default function PublicMembersPage() {
             <li key={String(m.id)} className="flex gap-3 rounded-xl border border-nb-outline-variant/30 p-4">
               <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-nb-surface-low">
                 {typeof m.imageUrl === "string" && m.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={m.imageUrl} alt="" className="h-full w-full object-cover" />
+                  <Image unoptimized width={64} height={64} src={m.imageUrl} alt="" className="h-full w-full object-cover" />
                 ) : null}
               </div>
               <div className="min-w-0">

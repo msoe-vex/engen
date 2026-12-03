@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type MouseEvent as ReactMouseEvent, Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Building2, BookOpen, Mail, Plus, ArrowRight, Edit2, Share2, Trash2, Users } from "lucide-react";
@@ -376,8 +377,7 @@ function HomeInner() {
         {invitePreview && (
           <div className="flex items-center gap-4 py-2">
             {invitePreview.orgLogoAssetId ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <Image unoptimized width={64} height={64}
                 src={`${assetsBaseUrl()}/public/assets/${invitePreview.orgLogoAssetId}`}
                 alt={invitePreview.orgName}
                 className="h-12 w-12 rounded-xl object-cover border border-nb-outline-variant shrink-0"

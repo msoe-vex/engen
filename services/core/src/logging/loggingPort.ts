@@ -116,8 +116,27 @@ export class GcpLoggingAdapter implements LoggingPort {
       if (typeof data === "string") {
         message = data;
       } else if (data && typeof data === "object") {
-        message = String(data.msg || data.message || JSON.stringify(data));
-        details = data;
+        if ("type_url" in data && typeof data.type_url === "string") {
+          const shortType = data.type_url.split(".").pop() || data.type_url;
+          message = `[${shortType}] ${meta.logName ? String(meta.logName).split("/").pop() : "audit event"}`;
+          details = { type_url: data.type_url, logName: meta.logName };
+        } else {
+          message = String(data.msg || data.message || JSON.stringify(data));
+          details = data;
+        }
+      }
+      if (!message && meta.httpRequest) {
+        const h = meta.httpRequest as {
+          requestMethod?: string;
+          requestUrl?: string;
+          status?: number;
+          latency?: string | { seconds?: number; nanos?: number };
+        };
+        message = `${h.requestMethod || "HTTP"} ${h.requestUrl || ""} → ${h.status ?? ""}`.trim();
+        details = { ...(details || {}), httpRequest: meta.httpRequest };
+      }
+      if (!message) {
+        message = meta.logName ? `[${String(meta.logName).split("/").pop()}]` : "(empty log entry)";
       }
       return {
         timestamp,

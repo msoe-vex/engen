@@ -83,6 +83,10 @@ export default function AdminPage() {
   const [logLimit, setLogLimit] = useState(50);
   const [logPageStack, setLogPageStack] = useState<string[]>([]);
   const [logNextToken, setLogNextToken] = useState<string | undefined>(undefined);
+  const [expandedLogIdx, setExpandedLogIdx] = useState<number | null>(null);
+  const [logWindowStart, setLogWindowStart] = useState<string>(() =>
+    new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,15 +103,8 @@ export default function AdminPage() {
       if (!cancelled) setLogsLoading(true);
     });
     const currentToken = logPageStack[logPageStack.length - 1];
-    let sinceIso: string | undefined;
-    let untilIso: string | undefined;
-    if (logRange === "1h") sinceIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    else if (logRange === "24h") sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    else if (logRange === "7d") sinceIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    else {
-      if (logSince) sinceIso = new Date(logSince).toISOString();
-      if (logUntil) untilIso = new Date(logUntil).toISOString();
-    }
+    const sinceIso = logRange === "custom" ? (logSince ? new Date(logSince).toISOString() : undefined) : logWindowStart;
+    const untilIso = logRange === "custom" && logUntil ? new Date(logUntil).toISOString() : undefined;
 
     void cloudApi
       .adminLogs({
@@ -134,7 +131,7 @@ export default function AdminPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab, logService, logSeverity, logSearch, logRange, logSince, logUntil, logLimit, logPageStack, reloadToken]);
+  }, [tab, logService, logSeverity, logSearch, logRange, logSince, logUntil, logWindowStart, logLimit, logPageStack, reloadToken]);
 
   useEffect(() => {
     let cancelled = false;
@@ -701,7 +698,11 @@ export default function AdminPage() {
                 <select
                   value={logRange}
                   onChange={(e) => {
-                    setLogRange(e.target.value as "1h" | "24h" | "7d" | "custom");
+                    const next = e.target.value as "1h" | "24h" | "7d" | "custom";
+                    setLogRange(next);
+                    if (next === "1h") setLogWindowStart(new Date(Date.now() - 60 * 60 * 1000).toISOString());
+                    else if (next === "24h") setLogWindowStart(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+                    else if (next === "7d") setLogWindowStart(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString());
                     setLogPageStack([]);
                   }}
                   className="rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface px-3 py-1.5 text-sm"
@@ -761,18 +762,45 @@ export default function AdminPage() {
                 <EmptyState title="No logs found" description="No matching log entries for the selected filters." />
               ) : (
                 <div className="divide-y divide-nb-outline-variant/20 rounded-nb-xl border border-nb-outline-variant/30 bg-nb-surface">
-                  {logs.map((entry, idx) => (
-                    <div key={`${entry.timestamp}-${idx}`} className="p-3 text-xs space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone={entry.severity === "ERROR" ? "danger" : entry.severity === "WARNING" ? "tertiary" : "neutral"}>
-                          {entry.severity}
-                        </Badge>
-                        <span className="font-mono font-semibold text-nb-primary">{entry.service}</span>
-                        <span className="font-mono text-nb-on-surface-variant">{entry.timestamp}</span>
+                  {logs.map((entry, idx) => {
+                    const isOpen = expandedLogIdx === idx;
+                    const sevClass =
+                      entry.severity === "ERROR"
+                        ? "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30"
+                        : entry.severity === "WARNING"
+                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                          : entry.severity === "INFO"
+                            ? "bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30"
+                            : "bg-nb-surface-mid text-nb-on-surface-variant border-nb-outline-variant/40";
+                    return (
+                      <div key={`${entry.timestamp}-${idx}`} className="p-3 text-xs space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedLogIdx(isOpen ? null : idx)}
+                          className="w-full text-left flex flex-col gap-1 cursor-pointer"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase ${sevClass}`}>
+                              {entry.severity}
+                            </span>
+                            <span className="font-mono font-semibold text-nb-primary">{entry.service}</span>
+                            <span className="font-mono text-nb-on-surface-variant">{entry.timestamp}</span>
+                            {entry.details && (
+                              <span className="ml-auto text-[10px] text-nb-on-surface-variant">
+                                {isOpen ? "Hide details" : "Show details"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-mono text-nb-on-surface break-all">{entry.message}</p>
+                        </button>
+                        {isOpen && entry.details && (
+                          <pre className="mt-2 max-h-64 overflow-auto rounded-nb-lg bg-nb-surface-low p-2.5 text-[11px] font-mono text-nb-on-surface-variant border border-nb-outline-variant/20">
+                            {JSON.stringify(entry.details, null, 2)}
+                          </pre>
+                        )}
                       </div>
-                      <p className="font-mono text-nb-on-surface break-all">{entry.message}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
               {(logPageStack.length > 0 || logNextToken) && (
