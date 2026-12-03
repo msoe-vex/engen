@@ -28,17 +28,18 @@ import {
   TabNav,
 } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
-import { cloudApi } from "@/lib/api/api";
+import { cloudApi, collabWsUrl } from "@/lib/api/api";
 import { platformRoleLabel } from "@/lib/workspace/roles";
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 
-type AdminTab = "users" | "orgs" | "metrics" | "logs";
+type AdminTab = "summary" | "users" | "orgs" | "metrics" | "logs";
 
 export default function AdminPage() {
   const { data: session } = useAppSession();
   const currentUid = session?.user?.id || getDevToken()?.split("|")[0];
-  const [tab, setTab] = useState<AdminTab>("users");
+  const [tab, setTab] = useState<AdminTab>("summary");
+  const [collabStatus, setCollabStatus] = useState<"checking" | "online" | "offline">("checking");
   const [users, setUsers] = useState<
     Array<{
       uid: string;
@@ -95,6 +96,24 @@ export default function AdminPage() {
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [userToDelete, setUserToDelete] = useState<{ uid: string; email?: string } | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const httpUrl = collabWsUrl()
+      .replace(/^wss:\/\//, "https://")
+      .replace(/^ws:\/\//, "http://")
+      .replace(/\/$/, "");
+    fetch(`${httpUrl}/health`, { method: "GET", mode: "no-cors" })
+      .then(() => {
+        if (!cancelled) setCollabStatus("online");
+      })
+      .catch(() => {
+        if (!cancelled) setCollabStatus("offline");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
 
   useEffect(() => {
     if (tab !== "logs") return;
@@ -297,64 +316,8 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Top Level Metric Summary Cards */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
-        <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
-            <Users size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
-              Registered Users
-            </p>
-            <p className="text-2xl font-black text-nb-on-surface">{users.length}</p>
-          </div>
-        </Card>
-
-        <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <Building2 size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
-              Organizations
-            </p>
-            <p className="text-2xl font-black text-nb-on-surface">{orgs.length}</p>
-          </div>
-        </Card>
-
-        <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
-            <Activity size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
-              Total Requests
-            </p>
-            <p className="text-2xl font-black text-nb-on-surface">
-              {metrics?.totalRequests ?? "0"}
-            </p>
-          </div>
-        </Card>
-
-        <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-            <Server size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
-              Core Service
-            </p>
-            <p className="text-lg font-bold text-nb-on-surface flex items-center gap-1.5 mt-0.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              Connected
-            </p>
-          </div>
-        </Card>
-      </div>
-
       {/* Main Tabs Navigation */}
-      <div className="mt-8">
+      <div className="mt-6">
         <TabNav
           activeId={tab}
           onSelect={(id) => {
@@ -362,6 +325,7 @@ export default function AdminPage() {
             setSearch("");
           }}
           items={[
+            { id: "summary", label: "Summary" },
             { id: "users", label: "Users", count: users.length },
             { id: "orgs", label: "Organizations", count: orgs.length },
             { id: "metrics", label: "Traffic & Latency" },
@@ -376,6 +340,87 @@ export default function AdminPage() {
         </div>
       ) : (
         <div className="mt-6">
+          {/* TAB 0: SUMMARY */}
+          {tab === "summary" && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  <Users size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Registered Users
+                  </p>
+                  <p className="text-2xl font-black text-nb-on-surface">{users.length}</p>
+                </div>
+              </Card>
+
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <Building2 size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Organizations
+                  </p>
+                  <p className="text-2xl font-black text-nb-on-surface">{orgs.length}</p>
+                </div>
+              </Card>
+
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                  <Activity size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Total Requests
+                  </p>
+                  <p className="text-2xl font-black text-nb-on-surface">
+                    {metrics?.totalRequests ?? "0"}
+                  </p>
+                </div>
+              </Card>
+
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  <Server size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Core Service
+                  </p>
+                  <p className="text-lg font-bold text-nb-on-surface flex items-center gap-1.5 mt-0.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    Online
+                  </p>
+                </div>
+              </Card>
+
+              <Card className="flex items-center gap-3.5 p-4 border border-nb-outline-variant/30 bg-nb-surface shadow-xs">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                  <Server size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
+                    Collab Service
+                  </p>
+                  <p className="text-lg font-bold text-nb-on-surface flex items-center gap-1.5 mt-0.5">
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${
+                        collabStatus === "online"
+                          ? "bg-emerald-500"
+                          : collabStatus === "offline"
+                            ? "bg-red-500"
+                            : "bg-amber-400"
+                      }`}
+                    />
+                    {collabStatus === "online" ? "Online" : collabStatus === "offline" ? "Offline" : "Checking…"}
+                  </p>
+                </div>
+              </Card>
+            </div>
+          )}
+
           {/* TAB 1: USERS */}
           {tab === "users" && (
             <div className="space-y-4">
@@ -784,7 +829,9 @@ export default function AdminPage() {
                               {entry.severity}
                             </span>
                             <span className="font-mono font-semibold text-nb-primary">{entry.service}</span>
-                            <span className="font-mono text-nb-on-surface-variant">{entry.timestamp}</span>
+                            <span className="font-mono text-nb-on-surface-variant" title={entry.timestamp}>
+                              {new Date(entry.timestamp).toLocaleString()}
+                            </span>
                             {entry.details && (
                               <span className="ml-auto text-[10px] text-nb-on-surface-variant">
                                 {isOpen ? "Hide details" : "Show details"}
@@ -794,9 +841,23 @@ export default function AdminPage() {
                           <p className="font-mono text-nb-on-surface break-all">{entry.message}</p>
                         </button>
                         {isOpen && entry.details && (
-                          <pre className="mt-2 max-h-64 overflow-auto rounded-nb-lg bg-nb-surface-low p-2.5 text-[11px] font-mono text-nb-on-surface-variant border border-nb-outline-variant/20">
-                            {JSON.stringify(entry.details, null, 2)}
-                          </pre>
+                          <div className="mt-2 space-y-1.5">
+                            <div className="flex justify-end">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(JSON.stringify(entry.details, null, 2));
+                                  showNotification("Copied log JSON", "success");
+                                }}
+                              >
+                                Copy JSON
+                              </Button>
+                            </div>
+                            <pre className="max-h-64 overflow-auto rounded-nb-lg bg-nb-surface-low p-2.5 text-[11px] font-mono text-nb-on-surface-variant border border-nb-outline-variant/20">
+                              {JSON.stringify(entry.details, null, 2)}
+                            </pre>
+                          </div>
                         )}
                       </div>
                     );

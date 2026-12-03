@@ -156,8 +156,26 @@ export class GcpLoggingAdapter implements LoggingPort {
 
 export function createLoggingPort(): LoggingPort {
   const projectId = process.env.GCP_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT;
-  if (projectId) {
+  if (projectId && process.env.NODE_ENV === "production") {
     return new GcpLoggingAdapter(projectId);
   }
-  return new MemoryLoggingAdapter();
+  const adapter = new MemoryLoggingAdapter();
+  if (process.env.NODE_ENV !== "test") {
+    const now = Date.now();
+    adapter.push({
+      timestamp: new Date(now - 120_000).toISOString(),
+      severity: "INFO",
+      service: "core",
+      message: "Local dev mode: MemoryLoggingAdapter active (Cloud Logging used in production)",
+      details: { env: process.env.NODE_ENV || "development" },
+    });
+    adapter.push({
+      timestamp: new Date(now - 60_000).toISOString(),
+      severity: "WARNING",
+      service: "compile",
+      message: "Example warning log for local UI preview",
+      details: { sample: true },
+    });
+  }
+  return adapter;
 }
