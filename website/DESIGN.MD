@@ -18,7 +18,8 @@ colors:
   outline-variant: '#c4c7c5'
 
 typography:
-  font-family: 'Work Sans, sans-serif'
+  font-family: 'Inter, sans-serif'
+  mono-family: 'Inconsolata, monospace'
   headings:
     font-weight: 700
     letter-spacing: '-0.02em'

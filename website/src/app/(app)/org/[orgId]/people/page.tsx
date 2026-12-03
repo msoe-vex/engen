@@ -37,6 +37,16 @@ export default function OrgPeoplePage() {
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   const [photoMember, setPhotoMember] = useState<MemberSummary | null>(null);
+  const [editMember, setEditMember] = useState<MemberSummary | null>(null);
+  const [editDisplayName, setEditDisplayName] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editBusy, setEditBusy] = useState(false);
+
+  function openEditMember(m: MemberSummary) {
+    setEditMember(m);
+    setEditDisplayName(m.displayName || "");
+    setEditTitle(m.title || "");
+  }
 
   const currentUid = session?.user?.id || getDevToken()?.split("|")[0];
   const isOwner = org?.role === "owner";
@@ -422,38 +432,13 @@ export default function OrgPeoplePage() {
                 </div>
 
                 {(m.uid === currentUid || (canManage && (isOwner || !isTargetOwner))) && (
-                  <input
-                    className="w-32 rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface-low px-2 py-1.5 text-nb-label"
-                    placeholder="Display name"
-                    defaultValue={m.displayName || ""}
-                    title="Organization display name"
-                    onBlur={(e) => {
-                      const next = e.target.value.trim();
-                      if (next === (m.displayName || "")) return;
-                      void cloudApi
-                        .patchMember(orgId, m.uid, { displayName: next })
-                        .then(refresh)
-                        .catch((err) => setError((err as Error).message));
-                    }}
-                  />
+                  <Button size="sm" variant="ghost" onClick={() => openEditMember(m)}>
+                    Edit
+                  </Button>
                 )}
 
                 {canManage && (isOwner || !isTargetOwner) && (
                   <>
-                    <input
-                      className="w-28 rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface-low px-2 py-1.5 text-nb-label"
-                      placeholder="Title"
-                      defaultValue={m.title || ""}
-                      title="Credits / public title"
-                      onBlur={(e) => {
-                        const next = e.target.value.trim();
-                        if (next === (m.title || "")) return;
-                        void cloudApi
-                          .patchMember(orgId, m.uid, { title: next || null })
-                          .then(refresh)
-                          .catch((err) => setError((err as Error).message));
-                      }}
-                    />
                     <button
                       type="button"
                       className={`rounded-nb-lg border px-2 py-1.5 text-nb-caption font-semibold ${
@@ -536,36 +521,9 @@ export default function OrgPeoplePage() {
                     </div>
                   </div>
                   {(m.uid === currentUid || (canManage && (isOwner || m.role !== "owner"))) && (
-                    <input
-                      className="w-32 rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface-low px-2 py-1.5 text-nb-label"
-                      placeholder="Display name"
-                      defaultValue={m.displayName || ""}
-                      title="Organization display name"
-                      onBlur={(e) => {
-                        const next = e.target.value.trim();
-                        if (next === (m.displayName || "")) return;
-                        void cloudApi
-                          .patchMember(orgId, m.uid, { displayName: next })
-                          .then(refresh)
-                          .catch((err) => setError((err as Error).message));
-                      }}
-                    />
-                  )}
-                  {canManage && (isOwner || m.role !== "owner") && (
-                    <input
-                      className="w-28 rounded-nb-lg border border-nb-outline-variant/40 bg-nb-surface-low px-2 py-1.5 text-nb-label"
-                      placeholder="Title"
-                      defaultValue={m.title || ""}
-                      title="Credits / public title"
-                      onBlur={(e) => {
-                        const next = e.target.value.trim();
-                        if (next === (m.title || "")) return;
-                        void cloudApi
-                          .patchMember(orgId, m.uid, { title: next || null })
-                          .then(refresh)
-                          .catch((err) => setError((err as Error).message));
-                      }}
-                    />
+                    <Button size="sm" variant="ghost" onClick={() => openEditMember(m)}>
+                      Edit
+                    </Button>
                   )}
                   {(canManage || m.uid === currentUid) && (
                     <DropdownMenu items={memberMenuItems(m)} />
@@ -685,6 +643,60 @@ export default function OrgPeoplePage() {
         }}
       />
 
+      <Dialog
+        isOpen={Boolean(editMember)}
+        onClose={() => setEditMember(null)}
+        title="Edit member"
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setEditMember(null)} disabled={editBusy}>
+              Cancel
+            </Button>
+            <Button
+              disabled={editBusy}
+              onClick={() => {
+                if (!editMember) return;
+                setEditBusy(true);
+                const payload: { displayName?: string; title?: string | null } = {
+                  displayName: editDisplayName.trim(),
+                };
+                if (canManage && (isOwner || editMember.role !== "owner")) {
+                  payload.title = editTitle.trim() || null;
+                }
+                void cloudApi
+                  .patchMember(orgId, editMember.uid, payload)
+                  .then(() => {
+                    setEditMember(null);
+                    refresh();
+                  })
+                  .catch((err) => setError((err as Error).message))
+                  .finally(() => setEditBusy(false));
+              }}
+            >
+              {editBusy ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-1">
+          <TextField
+            label="Display name"
+            value={editDisplayName}
+            onChange={(e) => setEditDisplayName(e.target.value)}
+            placeholder="Member display name"
+          />
+          {editMember && canManage && (isOwner || editMember.role !== "owner") && (
+            <TextField
+              label="Title"
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              placeholder="Credits / public title"
+            />
+          )}
+        </div>
+      </Dialog>
+
       <ConfirmationDialog
         isOpen={Boolean(removeMember)}
         title="Remove person?"
@@ -703,6 +715,60 @@ export default function OrgPeoplePage() {
         }}
       />
 
+      <Dialog
+        isOpen={Boolean(editMember)}
+        onClose={() => setEditMember(null)}
+        title="Edit member"
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setEditMember(null)} disabled={editBusy}>
+              Cancel
+            </Button>
+            <Button
+              disabled={editBusy}
+              onClick={() => {
+                if (!editMember) return;
+                setEditBusy(true);
+                const payload: { displayName?: string; title?: string | null } = {
+                  displayName: editDisplayName.trim(),
+                };
+                if (canManage && (isOwner || editMember.role !== "owner")) {
+                  payload.title = editTitle.trim() || null;
+                }
+                void cloudApi
+                  .patchMember(orgId, editMember.uid, payload)
+                  .then(() => {
+                    setEditMember(null);
+                    refresh();
+                  })
+                  .catch((err) => setError((err as Error).message))
+                  .finally(() => setEditBusy(false));
+              }}
+            >
+              {editBusy ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-1">
+          <TextField
+            label="Display name"
+            value={editDisplayName}
+            onChange={(e) => setEditDisplayName(e.target.value)}
+            placeholder="Member display name"
+          />
+          {editMember && canManage && (isOwner || editMember.role !== "owner") && (
+            <TextField
+              label="Title"
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              placeholder="Credits / public title"
+            />
+          )}
+        </div>
+      </Dialog>
+
       <ConfirmationDialog
         isOpen={Boolean(revokeInvite)}
         title="Revoke invite?"
@@ -720,6 +786,60 @@ export default function OrgPeoplePage() {
             .catch((err) => setError((err as Error).message));
         }}
       />
+
+      <Dialog
+        isOpen={Boolean(editMember)}
+        onClose={() => setEditMember(null)}
+        title="Edit member"
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setEditMember(null)} disabled={editBusy}>
+              Cancel
+            </Button>
+            <Button
+              disabled={editBusy}
+              onClick={() => {
+                if (!editMember) return;
+                setEditBusy(true);
+                const payload: { displayName?: string; title?: string | null } = {
+                  displayName: editDisplayName.trim(),
+                };
+                if (canManage && (isOwner || editMember.role !== "owner")) {
+                  payload.title = editTitle.trim() || null;
+                }
+                void cloudApi
+                  .patchMember(orgId, editMember.uid, payload)
+                  .then(() => {
+                    setEditMember(null);
+                    refresh();
+                  })
+                  .catch((err) => setError((err as Error).message))
+                  .finally(() => setEditBusy(false));
+              }}
+            >
+              {editBusy ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-1">
+          <TextField
+            label="Display name"
+            value={editDisplayName}
+            onChange={(e) => setEditDisplayName(e.target.value)}
+            placeholder="Member display name"
+          />
+          {editMember && canManage && (isOwner || editMember.role !== "owner") && (
+            <TextField
+              label="Title"
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              placeholder="Credits / public title"
+            />
+          )}
+        </div>
+      </Dialog>
 
       <ConfirmationDialog
         isOpen={Boolean(selfDemotionPending)}
