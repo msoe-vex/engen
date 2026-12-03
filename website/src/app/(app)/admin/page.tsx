@@ -281,7 +281,7 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl font-sans pb-16">
+    <div className="mx-auto w-full min-w-0 max-w-6xl font-sans pb-16">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader
           backHref="/"

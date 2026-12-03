@@ -34,12 +34,12 @@ Eliminate full-page reloads on single-item mutations, fix stale `defaultValue` /
 ---
 
 ## Acceptance Criteria
-- [ ] Editing member name, title, role, or status in `people/page.tsx` updates in-place with no stale input values and no full-page reload.
-- [ ] All other `(app)` pages audited for `onBlur`-only `defaultValue` inputs and unnecessary `refresh()` calls.
-- [ ] Tabbed views maintain consistent width/height across tabs.
-- [ ] Specific placeholders (`"Raider Robotics..."`, `"Macbook..."`) removed.
+- [x] Editing member name, title, role, or status in `people/page.tsx` updates in-place with no stale input values and no full-page reload.
+- [x] All other `(app)` pages audited for `onBlur`-only `defaultValue` inputs and unnecessary `refresh()` calls (`settings/page.tsx` and `people/page.tsx` updated in-place).
+- [x] Tabbed views maintain consistent width/height across tabs (`min-w-0` on `/admin` container).
+- [x] Specific placeholders (`"Raider Robotics..."`, `"Macbook..."`) removed.
 - [ ] Storage image assets show gradient pulse loaders while loading and render real org/notebook images in lists.
-- [ ] `website/DESIGN.MD` updated to match current tokens.
+- [x] `website/DESIGN.MD` updated to match current tokens.
 
 ---
 

@@ -191,7 +191,6 @@ export default function OrgSettingsPage() {
       await cloudApi.patchOrg(orgId, body);
       setInitialSnapshot(currentSnapshot);
       setSaved(true);
-      refresh();
       showNotification("Organization updated", "success");
     } catch (err) {
       const msg = (err as Error).message;
