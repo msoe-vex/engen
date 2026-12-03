@@ -800,7 +800,7 @@ export default function AccountSecurityPage() {
             label="Passkey name"
             value={passkeyName}
             onChange={(e) => setPasskeyName(e.target.value)}
-            placeholder="MacBook Touch ID"
+            placeholder="e.g. My device passkey"
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button

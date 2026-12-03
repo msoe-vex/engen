@@ -423,6 +423,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       const { role } = await assertNotebookWritable(user, orgId, notebookId);
       const limited = limitCompileOrJudgeJob(user.uid, {
         adminPlus: isOrgAdminPlus(role, user),
+        kind: "judge",
       });
       if (!limited.ok) return rateLimitReply(reply, limited);
 
@@ -559,6 +560,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
     const { role } = await assertNotebookWritable(user, orgId, notebookId);
     const limited = limitCompileOrJudgeJob(user.uid, {
       adminPlus: isOrgAdminPlus(role, user),
+      kind: "judge",
     });
     if (!limited.ok) return rateLimitReply(reply, limited);
 

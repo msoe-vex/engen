@@ -281,7 +281,7 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl font-sans pb-16">
+    <div className="mx-auto w-full min-w-0 max-w-6xl font-sans pb-16">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader
           backHref="/"
@@ -799,7 +799,7 @@ export default function AdminPage() {
                   Refresh
                 </Button>
               </div>
-              {logsLoading ? (
+              {logsLoading && logs.length === 0 ? (
                 <div className="flex min-h-[200px] items-center justify-center">
                   <Spinner size={24} />
                 </div>

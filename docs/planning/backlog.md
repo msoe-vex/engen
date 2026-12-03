@@ -15,12 +15,10 @@
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#65](https://github.com/msoe-vex/engen/issues/65) | Structured logging accessible from /admin page | [65-structured-logging-accessible-from-admin-page.md](./issues/65-structured-logging-accessible-from-admin-page.md) |
 
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#60](https://github.com/msoe-vex/engen/issues/60) | Remove eslint-disable comments and fix underlying lint issues | [60-remove-eslint-disable-comments-and-fix-underlying.md](./issues/60-remove-eslint-disable-comments-and-fix-underlying.md) |
 | [#37](https://github.com/msoe-vex/engen/issues/37) | Frontend optimization & layout standardization | [37-frontend-optimization-layout-standardization.md](./issues/37-frontend-optimization-layout-standardization.md) |
 | [#38](https://github.com/msoe-vex/engen/issues/38) | Mobile & narrow-screen optimization | [38-mobile-narrow-screen-optimization.md](./issues/38-mobile-narrow-screen-optimization.md) |
 | [#39](https://github.com/msoe-vex/engen/issues/39) | Standardize Entry, Compile, and Judge sidebars | [39-standardize-entry-compile-and-judge-sidebars.md](./issues/39-standardize-entry-compile-and-judge-sidebars.md) |

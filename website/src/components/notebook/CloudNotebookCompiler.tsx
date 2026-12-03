@@ -244,6 +244,7 @@ export function CloudNotebookCompiler() {
     setProgress(0);
     setError(null);
     jobIdRef.current = null;
+    let toastStarted = false;
     try {
       const enqueued = await cloudApi.startCompile(orgId, notebookId);
       trackNotebookJobToast({
@@ -252,16 +253,20 @@ export function CloudNotebookCompiler() {
         successLabel: "Compile finished",
         kind: "compile",
       });
+      toastStarted = true;
       await runServerCompile(enqueued.jobId);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      dismissNotebookJobToast({ kind: "compile", error: message });
-      setError(
+      const displayMessage =
         process.env.NODE_ENV === "development" &&
-          /compile_service_unavailable|503|not configured/i.test(message)
+        /compile_service_unavailable|503|not configured/i.test(message)
           ? "Server compile unavailable. Start Compose `compile` (XeLaTeX worker) — there is no in-browser fallback."
-          : message
-      );
+          : message;
+      if (toastStarted) {
+        dismissNotebookJobToast({ kind: "compile", error: displayMessage });
+      } else {
+        setError(displayMessage);
+      }
       setLog(message);
     } finally {
       setBusy(false);
