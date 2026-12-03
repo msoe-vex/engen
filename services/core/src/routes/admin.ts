@@ -177,9 +177,8 @@ export async function registerAdminRoutes(app: FastifyInstance, logging?: Loggin
       return reply.code(400).send({ error: "Cannot delete your own account" });
     }
 
-    // Only allow user deletion in dev / non-prod environments or when DEV_ADMIN_DELETE=true
-    const isDev = process.env.NODE_ENV !== "production" || process.env.DEV_ADMIN_DELETE === "true";
-    if (!isDev) {
+    // Only allow user deletion in dev / non-prod environments
+    if (process.env.NODE_ENV === "production") {
       return reply.code(403).send({ error: "User deletion is only available in development mode" });
     }
 

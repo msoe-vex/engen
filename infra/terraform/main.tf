@@ -248,6 +248,10 @@ resource "google_cloud_run_v2_service" "core" {
         value = var.project_id
       }
       env {
+        name  = "NODE_ENV"
+        value = "production"
+      }
+      env {
         name  = "GCP_PROJECT_ID"
         value = var.project_id
       }
@@ -310,6 +314,10 @@ resource "google_cloud_run_v2_service" "collab" {
       env {
         name  = "FIREBASE_PROJECT_ID"
         value = var.project_id
+      }
+      env {
+        name  = "NODE_ENV"
+        value = "production"
       }
       env {
         name  = "GCP_PROJECT_ID"
@@ -453,6 +461,10 @@ resource "google_cloud_run_v2_service" "website" {
       env {
         name  = "FIREBASE_PROJECT_ID"
         value = var.project_id
+      }
+      env {
+        name  = "NODE_ENV"
+        value = "production"
       }
       env {
         name  = "GCP_PROJECT_ID"
