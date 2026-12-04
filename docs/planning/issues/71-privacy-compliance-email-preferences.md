@@ -1,0 +1,62 @@
+# #71 — Privacy, legal compliance & email preferences
+
+- **GitHub Issue:** https://github.com/msoe-vex/engen/issues/71
+- **Priority:** P3
+- **Status:** Open
+
+## Goal
+Address privacy, legal compliance, and email-preference gaps across the website, Core API, and transactional emails.
+
+---
+
+## Detailed Plan
+
+### 1. Self-Host Fonts (No Google Fonts IP Leakage)
+- **Problem:** Loading `Inter` / `Inconsolata` from `fonts.googleapis.com` sends user IP addresses to Google on every page load.
+- **Plan:**
+  - Switch `website/src/app/layout.tsx` from `next/font/google` (or `<link>` tags) to `next/font/local` (or `@fontsource/inter` + `@fontsource/inconsolata` bundled into `website/`).
+  - Verify no runtime requests go to `fonts.googleapis.com` or `fonts.gstatic.com` in browser DevTools / CSP.
+
+### 2. Minimum Age & Children's Privacy (COPPA / GDPR-K)
+- **Problem:** Terms & Privacy Policy should explicitly state minimum age requirements and children's privacy handling.
+- **Plan:**
+  - State in `/legal/terms` and `/legal/privacy` that users must be at least 13 years old (or the applicable minimum age in their jurisdiction) to use the service, and that accounts found to belong to underage users will be removed (no separate DOB/age input at sign-up, matching GitHub's approach).
+
+### 3. Copyright / DMCA Agent & Uploaded Photo Policy
+- **Problem:** Users can upload photos/assets (avatars, org logos, notebook images, donor/project/event photos) without a designated DMCA/copyright agent or takedown workflow.
+- **Plan:**
+  - Designate a Copyright / DMCA Agent contact (email + physical/mailing address if required) in `/legal/terms` and `/legal/dmca` (or `/legal/copyright`).
+  - Add an upload attestation / notice reminding users they must own or have rights to uploaded media.
+  - Add an admin/operator takedown workflow (delete/disable offending asset IDs in GCS + Firestore and log the action).
+
+### 4. Auto-Renewal Disclosure Note (Developer Docs)
+- **Plan:**
+  - Add a clear note in developer docs (`docs/`) stating that if paid subscriptions are introduced in the future, auto-renewal terms, billing cadence, and cancellation instructions must be disclosed upfront before checkout (and in confirmation/renewal emails). Do **not** add this to `/legal/terms` until subscriptions actually exist.
+
+### 5. Unsubscribe / Email Preferences Link & Account Settings UI
+- **Problem:** Transactional/notification emails lack an unsubscribe / preferences link, and users have no UI to manage email preferences.
+- **Plan:**
+  - **Backend (`services/core`):**
+    - Add `emailPreferences` on `user/{uid}` (e.g., `{ productUpdates: boolean, orgInvites: boolean, judgeNotifications: boolean }`; security/verification/2FA emails remain mandatory).
+    - Add `GET /user/me/email-preferences` and `PATCH /user/me/email-preferences` (plus a signed-token `GET/POST /email/unsubscribe?token=...` endpoint so one-click unsubscribe works without logging in).
+    - Update `services/core/src/notifications/templates.ts` to include an **Unsubscribe / Email preferences** footer link on non-essential emails.
+  - **Frontend (`website`):**
+    - Add an **Email Preferences** section in `website/src/app/(app)/account/preferences/page.tsx` (or account settings) with toggles for each optional email category.
+    - Add a `/unsubscribe` page handling the signed token link and confirming the updated preference.
+
+### 6. Legal & Privacy Audit Checklist (Verify Existing Coverage)
+- **Plan:** Double-check `/legal/privacy` and `/legal/terms` to confirm all of the following are already covered:
+  - **GDPR / CCPA data rights & subprocessors:** Account/data export & permanent deletion, plus subprocessor list (GCP / Firestore / GCS, Gemini AI, email provider).
+  - **AI / LLM data disclosure:** Explicit note that AI Judge submissions are sent to Gemini and how/whether data is retained.
+  - **User content license:** Limited license in `/legal/terms` to host, display, compile (XeLaTeX), and process (AI Judge) user content.
+  - **Data retention & breach notification:** Retention windows for server/admin logs, trashed items, and backups, plus breach notification process.
+  - **Cookies & local storage:** Disclosure of strictly necessary Better Auth session cookies and `localStorage` preferences.
+
+---
+
+## Acceptance Criteria
+- [ ] Zero runtime requests to `fonts.googleapis.com` / `fonts.gstatic.com` (fonts self-hosted).
+- [ ] `/legal/terms` and `/legal/privacy` explicitly state the 13+ minimum age requirement and children's privacy policy.
+- [ ] Copyright/DMCA agent contact and takedown policy published in legal docs; asset takedown supported.
+- [ ] Auto-renewal disclosure requirement documented for future subscriptions.
+- [ ] Non-essential emails include an unsubscribe/preferences link, and users can manage email preferences in account settings.

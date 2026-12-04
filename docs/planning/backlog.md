@@ -25,6 +25,7 @@
 | [#43](https://github.com/msoe-vex/engen/issues/43) | Organization public details & image assets (Donors, Projects, Events) | [43-organization-public-details-image-assets-donors-p.md](./issues/43-organization-public-details-image-assets-donors-p.md) |
 | [#44](https://github.com/msoe-vex/engen/issues/44) | Interactive onboarding & tutorial rework | [44-interactive-onboarding-tutorial-rework.md](./issues/44-interactive-onboarding-tutorial-rework.md) |
 | [#45](https://github.com/msoe-vex/engen/issues/45) | Update About page | [45-update-about-page.md](./issues/45-update-about-page.md) |
+| [#71](https://github.com/msoe-vex/engen/issues/71) | Privacy, legal compliance & email preferences | [71-privacy-compliance-email-preferences.md](./issues/71-privacy-compliance-email-preferences.md) |
 
 ## P4 — Compiler & Editing Enhancements
 | Issue | Title | Details |
