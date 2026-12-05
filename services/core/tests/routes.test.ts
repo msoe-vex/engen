@@ -88,6 +88,25 @@ describe("Core API routes", () => {
     await registerOrgRoutes(app, storage, createNotificationPort());
   });
 
+  it("allows members to leave only themselves and protects the last owner", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "member" });
+    await store.set("org/o1/member/owner", { uid: "owner", role: "owner" });
+    await store.set("profile/u1/orgMembership/o1", { orgId: "o1", role: "member" });
+    const headers = { authorization: "Bearer user-tok" };
+    const forbidden = await app.inject({ method: "DELETE", url: "/org/o1/members/owner", headers });
+    expect(forbidden.statusCode).toBe(403);
+    const leave = await app.inject({ method: "DELETE", url: "/org/o1/members/u1", headers });
+    expect(leave.statusCode).toBe(200);
+    expect(await store.get("org/o1/member/u1")).toBeNull();
+    expect(await store.get("profile/u1/orgMembership/o1")).toBeNull();
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.delete("org/o1/member/owner");
+    const lastOwner = await app.inject({ method: "DELETE", url: "/org/o1/members/u1", headers });
+    expect(lastOwner.statusCode).toBe(400);
+    expect(await store.get("org/o1/member/u1")).toBeTruthy();
+  });
+
   it("POST /user/me/bootstrap creates profile/{uid} without touching user/{uid}", async () => {
     await store.set("user/u1", { id: "u1", email: "u1@example.com", name: "BetterAuth Name" });
 

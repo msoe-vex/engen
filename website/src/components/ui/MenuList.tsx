@@ -18,7 +18,7 @@ export function MenuList({
   const actionIndices: number[] = [];
   let counter = 0;
   for (const item of items) {
-    if (item.separator) {
+    if (item.separator || item.disabled) {
       actionIndices.push(-1);
     } else {
       actionIndices.push(counter);
@@ -43,7 +43,7 @@ export function MenuList({
           <button
             key={item.id}
             ref={(el) => {
-              if (itemRefs) itemRefs.current[idx] = el;
+              if (itemRefs && idx >= 0) itemRefs.current[idx] = el;
             }}
             type="button"
             role="menuitem"

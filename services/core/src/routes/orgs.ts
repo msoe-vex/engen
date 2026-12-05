@@ -553,7 +553,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
   app.delete("/org/:orgId/members/:uid", async (request, reply) => {
     const user = getUser(request);
     const { orgId, uid } = request.params as { orgId: string; uid: string };
-    const callerRole = await requireOrgMember(user, orgId, "admin");
+    const callerRole = await requireOrgMember(user, orgId, user.uid === uid ? "member" : "admin");
     const snap = await store().get(memberPath(orgId, uid));
     if (!snap) return reply.code(404).send({ error: "not found" });
     const targetMember = withoutId(snap) as unknown as OrgMember;

@@ -30,6 +30,7 @@ import {
 } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
 import { cloudApi } from "@/lib/api/api";
+import { useEntryActions } from "@/components/notebook/useEntryActions";
 import { patchEditorChrome } from "@/lib/workspace/editorChromeStore";
 import { formatCloudError } from "@/lib/api/errors";
 import { getIdToken } from "@/lib/auth/client";
@@ -68,11 +69,10 @@ export default function EntryPage() {
     refresh,
     setEntries,
     setError,
-    showConfirm,
-    showPrompt,
     isNarrowViewport,
     openMobileExplorer,
   } = useNotebookWorkspace();
+  const entryActions = useEntryActions();
   const meta = entries[entryId];
   const docName = collabDocName(orgId, notebookId, entryId);
   const basePath = `/org/${orgId}/notebook/${notebookId}`;
@@ -184,6 +184,7 @@ export default function EntryPage() {
         if (body.phase !== undefined) next.phase = (body.phase as string | null) ?? null;
         if (body.authors !== undefined) next.authors = body.authors as string[];
         if (body.isTemplate !== undefined) next.isTemplate = Boolean(body.isTemplate);
+        if (body.hidden !== undefined) next.hidden = Boolean(body.hidden);
         const metaErrors = validateEntryMetadataFields(next, phasesRecord);
         const { validationErrors, isValid } = mergeMetadataValidationErrors(
           next.validationErrors,
@@ -473,46 +474,7 @@ export default function EntryPage() {
           >
             <ChevronDown size={16} />
           </button>
-          {!isArchived && (
-            <DropdownMenu
-              items={[
-                {
-                  id: "rename",
-                  label: "Rename",
-                  onSelect: () =>
-                    showPrompt("Rename entry", title, (next) => {
-                      setTitleDraft(next);
-                      patchMeta({ title: next });
-                    }),
-                },
-                {
-                  id: "template",
-                  label: meta?.isTemplate ? "Unset template" : "Mark as template",
-                  onSelect: () => patchMeta({ isTemplate: !meta?.isTemplate }),
-                },
-                {
-                  id: "delete",
-                  label: "Delete",
-                  danger: true,
-                  onSelect: () =>
-                    showConfirm(
-                      "Delete entry?",
-                      `Delete "${title}"? This cannot be undone.`,
-                      () => {
-                        void cloudApi
-                          .deleteEntry(orgId, notebookId, entryId)
-                          .then(() => {
-                            refresh();
-                            router.push(basePath);
-                          })
-                          .catch((err) => setError((err as Error).message));
-                      },
-                      "danger"
-                    ),
-                },
-              ]}
-            />
-          )}
+          <DropdownMenu items={entryActions(entryId)} />
         </div>
 
         <div

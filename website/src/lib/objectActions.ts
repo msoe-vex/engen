@@ -9,6 +9,31 @@ export type ObjectActionBuilder<TItem, TContext = undefined> = (
   ctx: TContext
 ) => MenuItem[];
 
+export interface OrgActionContext {
+  canManage: boolean;
+  onOpen: () => void;
+  onPeople: () => void;
+  onSettings?: () => void;
+  onRename?: () => void;
+  onLeave?: () => void;
+  onDelete?: () => void;
+}
+
+export const getOrgActions: ObjectActionBuilder<unknown, OrgActionContext> = (_org, ctx) => {
+  const items: MenuItem[] = [
+    { id: "open", label: "Open", onSelect: ctx.onOpen },
+    { id: "people", label: "People", onSelect: ctx.onPeople },
+  ];
+  if (ctx.canManage && ctx.onSettings) items.push({ id: "settings", label: "Settings", onSelect: ctx.onSettings });
+  if (ctx.canManage && ctx.onRename) items.push({ id: "rename", label: "Rename", onSelect: ctx.onRename });
+  if (ctx.onLeave) items.push({ id: "leave", label: "Leave organization", danger: true, onSelect: ctx.onLeave });
+  if (ctx.canManage && ctx.onDelete) {
+    items.push({ id: "sep", separator: true });
+    items.push({ id: "delete", label: "Delete", danger: true, onSelect: ctx.onDelete });
+  }
+  return items;
+};
+
 export interface OrgMemberActionContext {
   canManage: boolean;
   isTargetLastOwner: boolean;
@@ -57,6 +82,7 @@ export interface NotebookActionContext {
   onShare?: () => void;
   onSettings?: () => void;
   onRename?: () => void;
+  onExport?: () => void;
   onToggleArchive?: () => void;
   onDelete?: () => void;
 }
@@ -80,6 +106,7 @@ export const getNotebookActions: ObjectActionBuilder<unknown, NotebookActionCont
   if (ctx.canManage && ctx.onRename) {
     items.push({ id: "rename", label: "Rename", onSelect: ctx.onRename });
   }
+  if (ctx.onExport) items.push({ id: "export", label: "Export ZIP", onSelect: ctx.onExport });
   if (ctx.canManage && ctx.onToggleArchive) {
     items.push({
       id: "archive",
@@ -172,25 +199,21 @@ export const getInviteActions: ObjectActionBuilder<unknown, InviteActionContext>
   return items;
 };
 
-export interface NotebookMemberActionContext {
+export interface NotebookContributorActionContext {
   canManage: boolean;
-  onChangeRole?: () => void;
-  onRemove?: () => void;
+  onEditUser: () => void;
+  onRemove: () => void;
 }
 
-export const getNotebookMemberActions: ObjectActionBuilder<
+export const getNotebookContributorActions: ObjectActionBuilder<
   unknown,
-  NotebookMemberActionContext
-> = (_member, ctx) => {
+  NotebookContributorActionContext
+> = (_contributor, ctx) => {
   if (!ctx.canManage) return [];
-  const items: MenuItem[] = [];
-  if (ctx.onChangeRole) {
-    items.push({ id: "role", label: "Change role", onSelect: ctx.onChangeRole });
-  }
-  if (ctx.onRemove) {
-    items.push({ id: "remove", label: "Remove from notebook", danger: true, onSelect: ctx.onRemove });
-  }
-  return items;
+  return [
+    { id: "edit-user", label: "Edit user", onSelect: ctx.onEditUser },
+    { id: "remove", label: "Remove from notebook", danger: true, onSelect: ctx.onRemove },
+  ];
 };
 
 export interface TrashItemActionContext {

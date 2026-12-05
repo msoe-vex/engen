@@ -15,6 +15,7 @@ Anyone with notebook access may trash, restore, and purge entries/rubrics (same 
 
 - Explorer / bulk delete → **Move to Trash** (sets `deletedAt`); toast links to Trash
 - Judge rubric context menu → **Move to Trash**
+- Trashed entries and rubrics expose Restore and Delete permanently through the same overflow and right-click menus; actions are unavailable while the notebook is archived.
 - `/orgs/:orgId/notebooks/:notebookId/trash` — list trashed entries, rubrics, contributors, phases; Restore; Delete forever; Empty trash
 - Notebook section nav includes **Trash**
 - Opening a trashed entry URL shows restore / open Trash (editor disabled)

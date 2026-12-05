@@ -1,17 +1,19 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, DropdownMenu, type MenuItem } from "@/components/ui";
 import type { RubricRecord } from "@/lib/api/api";
 
 type Props = {
   rubrics: RubricRecord[];
   onOpenRubric: (id: string) => void;
   onNewRubric: () => void;
+  getActions: (rubric: RubricRecord) => MenuItem[];
+  onContextMenu: (event: React.MouseEvent, rubric: RubricRecord) => void;
   isArchived?: boolean;
 };
 
-export function RubricsGridView({ rubrics, onOpenRubric, onNewRubric, isArchived }: Props) {
+export function RubricsGridView({ rubrics, onOpenRubric, onNewRubric, getActions, onContextMenu, isArchived }: Props) {
   if (rubrics.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
@@ -45,7 +47,7 @@ export function RubricsGridView({ rubrics, onOpenRubric, onNewRubric, isArchived
 
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {rubrics.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} className="relative" onContextMenu={(event) => onContextMenu(event, r)}>
             <button
               type="button"
               onClick={() => onOpenRubric(r.id)}
@@ -60,6 +62,7 @@ export function RubricsGridView({ rubrics, onOpenRubric, onNewRubric, isArchived
                   : "No matrix yet"}
               </span>
             </button>
+            <DropdownMenu className="absolute right-2 top-2" items={getActions(r)} />
           </li>
         ))}
       </ul>

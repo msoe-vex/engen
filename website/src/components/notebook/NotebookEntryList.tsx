@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getEntryActions } from "@/lib/objectActions";
+import { useEntryActions } from "@/components/notebook/useEntryActions";
 import {
   useEffect,
   useMemo,
@@ -30,7 +30,6 @@ import {
 import {
   ChevronDown,
   ChevronRight,
-  Copy,
   FileText,
   Folder,
   FolderOpen,
@@ -895,6 +894,7 @@ export function NotebookEntryList({
     optimisticEntryId,
     setOptimisticEntryId,
   } = useNotebookWorkspace();
+  const entryActions = useEntryActions();
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -1356,25 +1356,7 @@ export function NotebookEntryList({
       });
   }
 
-  function duplicateEntry(id: string) {
-    const meta = entries[id];
-    createEntry({
-      title: `${meta?.title || "Entry"} (copy)`,
-      isTemplate: Boolean(meta?.isTemplate),
-      fromId: id,
-    });
-  }
 
-  function deleteEntry(id: string) {
-    const meta = entries[id];
-    const label = meta?.isTemplate ? "template" : "entry";
-    showConfirm(
-      `Move ${label} to Trash?`,
-      `Move “${meta?.title || "Untitled"}” to Trash? You can restore it later.`,
-      () => moveEntriesToTrash([id]),
-      "danger"
-    );
-  }
 
   function moveEntry(id: string, folderId: string | null) {
     const srcFolder = entries[id]?.folderId ?? null;
@@ -1431,9 +1413,6 @@ export function NotebookEntryList({
     setRenaming({ kind: "folder", id: folderId });
   }
 
-  function renameEntry(entryId: string) {
-    setRenaming({ kind: "entry", id: entryId });
-  }
 
   function deleteFolder(folderId: string) {
     const name = folders[folderId]?.name ?? "Folder";
@@ -1496,38 +1475,8 @@ export function NotebookEntryList({
     ];
   }
 
-  function getEntryMenuItems(id: string, e: EntryMeta): MenuItem[] {
-    if (isArchived) {
-      return getEntryActions(e, {
-        canEdit: false,
-        onOpen: () => router.push(`${basePath}/entry/${id}`),
-      });
-    }
-    return getEntryActions(e, {
-      canEdit: true,
-      isTemplate: Boolean(e.isTemplate),
-      omitFromCompile: Boolean(e.hidden),
-      onOpen: () => router.push(`${basePath}/entry/${id}`),
-      onRename: () => renameEntry(id),
-      onToggleOmitFromCompile: e.isTemplate
-        ? undefined
-        : () => {
-            void cloudApi
-              .patchEntry(orgId, notebookId, id, { hidden: !e.hidden })
-              .then(() => refresh())
-              .catch((err) =>
-                showNotification((err as Error).message || "Update failed", "error")
-              );
-          },
-      onDuplicate: () => duplicateEntry(id),
-      onMove: () =>
-        openMoveDialog({
-          mode: "entry",
-          entryId: id,
-          excludeFolderId: e.folderId ?? null,
-        }),
-      onTrash: () => deleteEntry(id),
-    });
+  function getEntryMenuItems(id: string): MenuItem[] {
+    return entryActions(id);
   }
 
   function getFolderMenuItems(fid: string): MenuItem[] {
@@ -1572,11 +1521,11 @@ export function NotebookEntryList({
     });
   }
 
-  function handleEntryContextMenu(e: ReactMouseEvent, id: string, entryMeta: EntryMeta) {
+  function handleEntryContextMenu(e: ReactMouseEvent, id: string) {
     e.preventDefault();
     e.stopPropagation();
     const bulk =
-      selectedIds.size > 1 && selectedIds.has(id) ? getBulkMenuItems() : getEntryMenuItems(id, entryMeta);
+      selectedIds.size > 1 && selectedIds.has(id) ? getBulkMenuItems() : getEntryMenuItems(id);
     if (!bulk.length) return;
     setContextMenu({
       x: e.clientX,
@@ -1762,8 +1711,8 @@ export function NotebookEntryList({
     }
   }
 
-  function entryMenu(id: string, e: EntryMeta) {
-    return <DropdownMenu items={getEntryMenuItems(id, e)} />;
+  function entryMenu(id: string) {
+    return <DropdownMenu items={getEntryMenuItems(id)} />;
   }
 
   function renderEntryList(
@@ -1780,13 +1729,14 @@ export function NotebookEntryList({
             selected={selectedIds.has(id)}
             basePath={basePath}
             entry={e}
-            menu={entryMenu(id, e)}
+            menu={entryMenu(id)}
             phases={phases}
             indent={indent}
             renaming={renaming?.kind === "entry" && renaming.id === id}
             onRenameCommit={(title) => commitRename({ kind: "entry", id }, title)}
             onRenameCancel={() => setRenaming(null)}
-            onContextMenu={(evt) => handleEntryContextMenu(evt, id, e)}
+            // eslint-disable-next-line react-hooks/refs -- refs are read in the event handler, not during render
+            onContextMenu={(evt) => handleEntryContextMenu(evt, id)}
             onSelectClick={handleSelectClick}
             onOpenIntent={(entryId) => setOptimisticEntryId?.(entryId)}
             isOverEntry={dragOverId === id}

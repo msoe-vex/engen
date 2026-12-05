@@ -14,6 +14,7 @@ import {
   MoreVertical,
   Settings2,
   Sun,
+  Upload,
   UserRound,
 } from "lucide-react";
 import { GITHUB_ISSUES_URL } from "@/lib/constants";
@@ -843,6 +844,9 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
                     </button>
                   )}
               </div>
+            )}
+            {ws?.onImport && (
+              <button type="button" className={iconBtn} onClick={ws.onImport} title="Import ZIP" aria-label="Import ZIP"><Upload size={16} /><span className="hidden sm:inline">Import ZIP</span></button>
             )}
             {ws && (
               <DropdownMenu

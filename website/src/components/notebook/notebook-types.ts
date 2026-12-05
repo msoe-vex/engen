@@ -66,6 +66,7 @@ export type NotebookWorkspaceState = {
     onConfirm: (value: string) => void,
     label?: string
   ) => void;
+  showMoveEntry: (entryId: string) => void;
   /** Viewport below `md` — mobile shell (drawer explorer, no split). */
   isNarrowViewport?: boolean;
   /** Open the entry-list drawer while an entry is open (phone). */

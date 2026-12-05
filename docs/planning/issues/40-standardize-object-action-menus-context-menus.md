@@ -1,7 +1,16 @@
 # #40 — Standardize object action menus & context menus
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/40
-- **Status:** Done
+- **Status:** Open — extending Trash lifecycle and filters.
+
+Shared builders cover organization and notebook lists and headers, entry explorer/calendar/editor, entry and rubric Trash, contributors, and Judge. The member editor combines profile, role, and photo controls. Contributors are a credits list, not an access-role list. Asset management is outside this issue's scope. Calendar date actions remain additional to the common entry actions; ZIP import is a separate notebook header control.
+
+## Plan
+- Consolidate object actions and connect the same actions to their existing dropdown and context-menu surfaces, preserving permissions and confirmation flows.
+- Cover action availability and destructive operations with tests; verify website checks.
+- Update feature and API documentation. Leaving an organization requires allowing members to remove their own membership while retaining the last-owner guard.
+- Add an opt-in Trashable lifecycle for entries, rubrics, grades, and compiled publications, with type-specific restore and purge behavior and a server-side requirement that purge only accepts trashed objects.
+- Add Trash filters for object type, name, and deletion date. Preserve access to previously trashed legacy contributors and phases.
 
 ## Details
 Define a shared action/menu interface per object type across cards, sidebars, and headers so every surface renders the exact same options for a given object and permission level.
@@ -11,8 +20,7 @@ Define a shared action/menu interface per object type across cards, sidebars, an
 - **Notebooks:** Open, Rename / Setup, Duplicate / Export, Archive / Unarchive, Delete.
 - **Entries:** Open, Rename, Toggle omit-from-compile, Duplicate, Move to Trash.
 - **Org Members & Invites:** Edit member (Display name, Title, Role, Photo), Mark active / alumni, Remove; Resend / Revoke invite.
-- **Notebook Members:** Change role, Remove from notebook.
-- **Assets / Files:** Preview, Copy link / Insert, Rename, Delete.
+- **Notebook Contributors:** Edit user (open organization People), Remove from notebook.
 - **Trash Items (Entries & Rubrics):** Restore, Delete permanently.
 - **Judge Rubrics & Grades:** Run judge, Edit rubric, Delete rubric; View grade, Delete grade.
 
@@ -24,9 +32,9 @@ Define a shared action/menu interface per object type across cards, sidebars, an
   - Both consume the exact same `MenuItem[]` array from the builder.
 
 ### 3. Where It Will Be Used
-- **Cards & Grids:** Home/Org notebook cards, Rubric cards, Asset gallery items.
+- **Cards & Grids:** Home/Org notebook cards, Rubric cards.
 - **Sidebar & Explorer:** Notebook switcher, Entry explorer list, Calendar entry items.
-- **Tables & Lists:** Org People (`people/page.tsx`), Notebook Members, Trash, Judge Grades.
+- **Tables & Lists:** Org People (`people/page.tsx`), Notebook Contributors, Trash, Judge Grades.
 - **Page Headers:** Notebook header, Entry editor header, Org header.
 
 ### 4. Org People Consolidation (`website/src/app/(app)/org/[orgId]/people/page.tsx`)

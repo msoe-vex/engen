@@ -2,15 +2,7 @@
 
 /** NotebookShell registers workspace chrome into AppChrome (single top bar). */
 
-import type { ReactNode } from "react";
-
-export type WorkspaceHeaderMenuItem = {
-  id: string;
-  label: string;
-  icon?: ReactNode;
-  danger?: boolean;
-  onSelect: () => void;
-};
+import type { MenuItem } from "@/components/ui/menuTypes";
 
 export type WorkspaceHeaderNavItem = {
   id: string;
@@ -24,7 +16,8 @@ export type WorkspaceHeaderState = {
   orgName: string;
   notebookName: string;
   isArchived?: boolean;
-  menuItems: WorkspaceHeaderMenuItem[];
+  menuItems: MenuItem[];
+  onImport?: () => void;
 } | null;
 
 type Listener = () => void;

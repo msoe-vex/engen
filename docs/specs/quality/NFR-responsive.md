@@ -20,6 +20,7 @@ Related: [NFR-accessibility](./NFR-accessibility.md), FR-notebooks, FR-explorer,
 - Layout class contracts live in `website/src/lib/notebook/mobileLayout.ts` (unit-tested).
 - Calendar week mode on narrow (existing `matchMedia`).
 - Compile / Share / Account shells tuned for narrow widths.
+- Home organization and recent notebook names, organization notebook names, and member names and titles wrap within their rows instead of truncating on narrow screens.
 
 ## Verification
 

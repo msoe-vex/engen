@@ -7,7 +7,7 @@ import type { ProjectPhase } from "@engineering-notebook/shared";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import { isEntryTrashed } from "@/components/notebook/notebook-types";
-import { Button, DropdownMenu, EmptyState } from "@/components/ui";
+import { Button, ContextMenu, DropdownMenu, EmptyState, type MenuItem } from "@/components/ui";
 import { getTrashItemActions } from "@/lib/objectActions";
 import { showNotification } from "@/components/overlays/Notification";
 import {
@@ -39,6 +39,7 @@ export default function NotebookTrashPage() {
   const [busy, setBusy] = useState(false);
   const [trashedRubrics, setTrashedRubrics] = useState<RubricRecord[]>([]);
   const [trashedMembers, setTrashedMembers] = useState<NotebookMemberSummary[]>([]);
+  const [ctx, setCtx] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
   const trashed = useMemo(
     () =>
@@ -280,10 +281,21 @@ export default function NotebookTrashPage() {
 
       {totalCount > 0 ? (
         <ul className="divide-y divide-nb-outline-variant/20 overflow-hidden rounded-nb-xl border border-nb-outline-variant/30 bg-nb-surface">
-          {trashed.map(([id, e]) => (
+          {trashed.map(([id, e]) => {
+            const items = getTrashItemActions(e, {
+              canManage: !busy && !isArchived,
+              onRestore: () => restoreOne(id),
+              onDeleteForever: () => setPurgeId(id),
+            });
+            return (
             <li
               key={`entry-${id}`}
               className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-nb-body"
+              onContextMenu={(event) => {
+                if (!items.length) return;
+                event.preventDefault();
+                setCtx({ x: event.clientX, y: event.clientY, items });
+              }}
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium text-nb-on-surface">
@@ -305,19 +317,24 @@ export default function NotebookTrashPage() {
                     : null}
                 </div>
               </div>
-              <DropdownMenu
-                items={getTrashItemActions(e, {
-                  canManage: !busy && !isArchived,
-                  onRestore: () => restoreOne(id),
-                  onDeleteForever: () => setPurgeId(id),
-                })}
-              />
+              {items.length > 0 && <DropdownMenu items={items} />}
             </li>
-          ))}
-          {trashedRubrics.map((r) => (
+          ); })}
+          {trashedRubrics.map((r) => {
+            const items = getTrashItemActions(r, {
+              canManage: !busy && !isArchived,
+              onRestore: () => restoreRubric(r.id),
+              onDeleteForever: () => setPurgeRubricId(r.id),
+            });
+            return (
             <li
               key={`rubric-${r.id}`}
               className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-nb-body"
+              onContextMenu={(event) => {
+                if (!items.length) return;
+                event.preventDefault();
+                setCtx({ x: event.clientX, y: event.clientY, items });
+              }}
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium text-nb-on-surface">
@@ -335,27 +352,9 @@ export default function NotebookTrashPage() {
                     : null}
                 </div>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || isArchived}
-                  onClick={() => restoreRubric(r.id)}
-                >
-                  <RotateCcw size={14} /> Restore
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="text-nb-danger"
-                  disabled={busy || isArchived}
-                  onClick={() => setPurgeRubricId(r.id)}
-                >
-                  Delete forever
-                </Button>
-              </div>
+              {items.length > 0 && <DropdownMenu items={items} />}
             </li>
-          ))}
+          ); })}
           {trashedMembers.map((m) => (
             <li
               key={`member-${m.id}`}
@@ -448,6 +447,13 @@ export default function NotebookTrashPage() {
         />
       )}
 
+      <ContextMenu
+        open={Boolean(ctx)}
+        x={ctx?.x ?? 0}
+        y={ctx?.y ?? 0}
+        items={ctx?.items ?? []}
+        onClose={() => setCtx(null)}
+      />
       <ConfirmationDialog
         isOpen={Boolean(purgeId)}
         title="Delete forever?"

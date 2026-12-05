@@ -17,11 +17,12 @@ Notebooks live under an org. **Settings** controls branding, phases, logo, and a
 
 ## User-facing behavior
 
-- `/orgs/:orgId` — notebook list, creation with immediate permission configuration (Entire organization vs Restricted), and delete; notebook rows support right-click / ⋯ (Open, Share…, Settings, Rename, Delete)
+- `/orgs/:orgId` — notebook list, creation with immediate permission configuration (Entire organization vs Restricted), and delete; home and organization notebook rows expose the same actions through right-click / ⋯ as the notebook header, including export and archive.
 - Quick **Share…** option in notebook options menus (org dashboard and home recent notebooks) allows modifying ACL directly without opening the notebook or going to Settings
 - `/…/setup` — **Settings**: name, title, subtitle, logo upload → `logoAssetId`, phases CRUD (compact rows; icon button opens glyph grid + color presets), access (alias `/settings`); share-link Off / Anyone with the link (PDF binding on Compile)
 - Notebook chrome **Share** dialog: entire org vs restricted; search/add org people and teams
-- `/…/members` — **Contributors**: ordered org member uids (`notebook.contributorUids`); display name / title / photo resolve from org People (`resolveMemberIdentity`, with profile fallback for legacy unset rows); picker is org members only
+- Notebook header actions use the shared notebook menu, including settings, rename, archive or unarchive, ZIP export, and delete. ZIP import is a separate header control for administrators on editable notebooks.
+- `/…/members` — **Contributors**: ordered org member uids (`notebook.contributorUids`); display name / title / photo resolve from org People (`resolveMemberIdentity`, with profile fallback for legacy unset rows); picker is org members only. Contributor menus offer removal from the credits list and a link to organization People for editing.
 - Section nav (Entries / Calendar / Compile / Contributors / Settings): **slim strip** with icons under AppChrome on ≥ `md`; **bottom tab bar** with icons on phone (&lt; `md`) — see [NFR-responsive](../quality/NFR-responsive.md). Notebook home shows recent entries (phase glyph + color); section shortcuts live in the strip/tabs only. Phone entry view: horizontally scrolling format toolbar, overlay entry-list drawer, overlay comments panel; no horizontal page scroll at ~375px.
 - **Archiving & Read-Only**: Admins/owners can archive a notebook from Settings or the org notebook menu. When archived:
   - An amber banner appears in the shell header and breadcrumbs.

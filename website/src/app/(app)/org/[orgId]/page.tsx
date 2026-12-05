@@ -4,7 +4,7 @@ import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getNotebookActions } from "@/lib/objectActions";
-import { ArrowRight, BookOpen, Edit2, Plus, Settings, Share2, Trash2 } from "lucide-react";
+import { ArrowRight, BookOpen, Plus } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
 import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
@@ -41,6 +41,7 @@ export default function OrgNotebooksPage() {
       onShare: canManage ? () => setShareNb(nb) : undefined,
       onSettings: () => router.push(`/org/${orgId}/notebook/${nb.id}/setup`),
       onRename: () => setRenameNb(nb),
+      onExport: () => router.push(`/org/${orgId}/notebook/${nb.id}?action=export`),
       onToggleArchive: () => {
         if (nb.archivedAt) {
           setUnarchiveNb(nb);
@@ -105,8 +106,8 @@ export default function OrgNotebooksPage() {
                 <BookOpen size={22} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-sm font-bold text-nb-on-surface">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="min-w-0 break-words text-sm font-bold text-nb-on-surface">
                     {nb.title || nb.name}
                   </h3>
                   {nb.archivedAt && (
@@ -183,7 +184,7 @@ export default function OrgNotebooksPage() {
           setRenameNb(null);
           if (!id) return;
           void cloudApi
-            .patchNotebook(orgId, id, { name })
+            .patchNotebook(orgId, id, { name, title: name })
             .then(refresh)
             .catch((err) => setError((err as Error).message));
         }}

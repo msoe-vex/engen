@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   BookOpen,
   Calendar,
@@ -11,7 +11,13 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
-import { Button, EmptyState, LoadingBlock, TabNav } from "@/components/ui";
+import { Button, DropdownMenu, EmptyState, LoadingBlock, TabNav } from "@/components/ui";
+import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
+import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
+import { cloudApi } from "@/lib/api/api";
+import { getOrgActions } from "@/lib/objectActions";
+import { useAppSession } from "@/lib/auth/sessionContext";
+import { getDevToken } from "@/lib/auth/client";
 import {
   OrgWorkspaceProvider,
   useOrgWorkspace,
@@ -28,7 +34,14 @@ function OrgChrome({ children }: { children: ReactNode }) {
     initialLoaded,
     orgUnavailable,
     canManage,
+    canDeleteOrg,
+    refresh,
+    setError,
   } = useOrgWorkspace();
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const { data: session } = useAppSession();
 
   const activeTab = pathname.includes("/settings") || pathname.includes("/public")
     ? "settings"
@@ -89,7 +102,29 @@ function OrgChrome({ children }: { children: ReactNode }) {
             </p>
           )}
         </div>
+        {org && <DropdownMenu ariaLabel="Organization actions" items={getOrgActions(org, {
+          canManage,
+          onOpen: () => router.push(`/org/${orgId}`),
+          onPeople: () => router.push(`/org/${orgId}/people`),
+          onSettings: () => router.push(`/org/${orgId}/settings`),
+          onRename: () => setRenameOpen(true),
+          onLeave: () => setLeaveOpen(true),
+          onDelete: canDeleteOrg ? () => setDeleteOpen(true) : undefined,
+        })} />}
       </div>
+      <TextPromptDialog isOpen={renameOpen} title="Rename organization" label="Organization name" initialValue={org?.name || ""} confirmLabel="Save" onCancel={() => setRenameOpen(false)} onConfirm={(name) => {
+        setRenameOpen(false);
+        void cloudApi.patchOrg(orgId, { name }).then(refresh).catch((err) => setError((err as Error).message));
+      }} />
+      <ConfirmationDialog isOpen={deleteOpen} title="Delete organization?" message="This permanently deletes the organization and its notebooks." confirmLabel="Delete organization" confirmText={org?.name} variant="danger" onCancel={() => setDeleteOpen(false)} onConfirm={() => {
+        setDeleteOpen(false);
+        void cloudApi.deleteOrg(orgId).then(() => router.push("/")).catch((err) => setError((err as Error).message));
+      }} />
+      <ConfirmationDialog isOpen={leaveOpen} title="Leave organization?" message="You will lose access to this organization and its notebooks." confirmLabel="Leave organization" variant="danger" onCancel={() => setLeaveOpen(false)} onConfirm={() => {
+        const uid = session?.user?.id || getDevToken()?.split("|")[0];
+        setLeaveOpen(false);
+        if (uid) void cloudApi.removeMember(orgId, uid).then(() => router.push("/")).catch((err) => setError((err as Error).message));
+      }} />
 
       <TabNav
         activeId={activeTab}

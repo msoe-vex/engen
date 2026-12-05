@@ -20,7 +20,7 @@ import { resolveJudgeInferenceBody } from "@/components/judge/resolveJudgeInfere
 import { getGradeActions, getRubricActions } from "@/lib/objectActions";
 import { RubricsGridView } from "@/components/judge/RubricsGridView";
 import { showNotification } from "@/components/overlays/Notification";
-import { Alert, Button, ContextMenu, IconButton } from "@/components/ui";
+import { Alert, Button, ContextMenu, DropdownMenu, IconButton } from "@/components/ui";
 import type { MenuItem } from "@/components/ui/menuTypes";
 import {
   cloudApi,
@@ -504,15 +504,16 @@ export function CloudNotebookJudge() {
               </p>
             ) : (
               <ul className="mb-2 flex flex-col gap-0.5">
+                {/* eslint-disable-next-line react-hooks/refs -- menu callbacks run only after selection */}
                 {rubrics.map((r) => {
                   const active = selection.kind === "rubric" && selection.id === r.id;
                   return (
-                    <li key={r.id}>
+                    <li key={r.id} className="flex items-center">
                       <button
                         type="button"
                         onClick={() => navigate({ kind: "rubric", id: r.id })}
                         onContextMenu={(e) => onRubricContextMenu(e, r)}
-                        className={`flex h-[26px] w-full items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
+                        className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
                           active
                             ? "bg-nb-primary/15 font-medium text-nb-primary"
                             : "text-nb-on-surface hover:bg-nb-surface/80"
@@ -533,6 +534,7 @@ export function CloudNotebookJudge() {
                           </span>
                         ) : null}
                       </button>
+                      <DropdownMenu items={rubricMenuItems(r)} />
                     </li>
                   );
                 })}
@@ -589,12 +591,12 @@ export function CloudNotebookJudge() {
                       ? `${g.totalPoints ?? 0}/${g.totalMaxPoints ?? 0}`
                       : g.status || "…";
                   return (
-                    <li key={g.id}>
+                    <li key={g.id} className="flex items-center">
                       <button
                         type="button"
                         onClick={() => navigate({ kind: "grade", id: g.id })}
                         onContextMenu={(e) => onGradeContextMenu(e, g)}
-                        className={`flex h-[26px] w-full items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
+                        className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
                           active
                             ? "bg-nb-primary/15 font-medium text-nb-primary"
                             : "text-nb-on-surface hover:bg-nb-surface/80"
@@ -612,6 +614,7 @@ export function CloudNotebookJudge() {
                           {g.status === "failed" ? " · Failed" : ""}
                         </span>
                       </button>
+                      <DropdownMenu items={gradeMenuItems(g)} />
                     </li>
                   );
                 })}
@@ -624,15 +627,19 @@ export function CloudNotebookJudge() {
           {!listsReady ? (
             <p className="text-nb-caption text-nb-on-surface-variant">Loading…</p>
           ) : selection.kind === "grade" && selectedGrade ? (
+            <div onContextMenu={(event) => onGradeContextMenu(event, selectedGrade)}>
+            <div className="flex justify-end"><DropdownMenu ariaLabel="Grade actions" items={gradeMenuItems(selectedGrade)} /></div>
+            {
             selectedGrade.status === "completed" ? (
               <JudgmentResultView judgment={selectedGrade} basePath={basePath} />
             ) : selectedGrade.status === "failed" ? (
               <Alert variant="error">{selectedGrade.error || "Judge failed"}</Alert>
             ) : (
               <p className="text-nb-caption text-nb-on-surface-variant">Grade in progress…</p>
-            )
+            )}
+            </div>
           ) : selection.kind === "rubric" && selectedRubric ? (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4" onContextMenu={(event) => onRubricContextMenu(event, selectedRubric)}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-nb-title font-bold text-nb-on-surface">
@@ -644,8 +651,10 @@ export function CloudNotebookJudge() {
                       : "Matrix not ready"}
                   </p>
                 </div>
-                {!isArchived && (
-                  <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
+                    {/* eslint-disable-next-line react-hooks/refs -- callbacks use refs only when a menu action runs */}
+                    <DropdownMenu ariaLabel="Rubric actions" items={rubricMenuItems(selectedRubric)} />
+                    {!isArchived && <>
                     <Button
                       variant="secondary"
                       size="sm"
@@ -684,8 +693,8 @@ export function CloudNotebookJudge() {
                         {busy ? "Judging…" : "Run judge"}
                       </Button>
                     )}
+                    </>}
                   </div>
-                )}
               </div>
               {selectedRubric.error && (
                 <Alert variant="error">{selectedRubric.error}</Alert>
@@ -704,6 +713,8 @@ export function CloudNotebookJudge() {
               rubrics={rubrics}
               onOpenRubric={(id) => navigate({ kind: "rubric", id })}
               onNewRubric={openNewRubric}
+              getActions={rubricMenuItems}
+              onContextMenu={onRubricContextMenu}
               isArchived={isArchived}
             />
           ) : (
@@ -713,6 +724,8 @@ export function CloudNotebookJudge() {
               basePath={basePath}
               onOpenGrade={(id) => navigate({ kind: "grade", id })}
               onNewRubric={openNewRubric}
+              getActions={gradeMenuItems}
+              onContextMenu={onGradeContextMenu}
               isArchived={isArchived}
             />
           )}
