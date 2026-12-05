@@ -202,6 +202,7 @@ export type CompileExportSummary = {
   createdBy?: string;
   byteSize?: number;
   label?: string;
+  deletedAt?: string | null;
 };
 
 export type NotebookShareLinkSummary = {
@@ -904,14 +905,14 @@ export const cloudApi = {
       byteSize: number;
     }>;
   },
-  listCompileExports: (orgId: string, notebookId: string) =>
+  listCompileExports: (orgId: string, notebookId: string, opts?: { trashed?: boolean }) =>
     coreFetch<{
       exports: CompileExportSummary[];
       latestExportId?: string | null;
       publicExportId?: string | null;
       publicAccess?: "off" | "unlisted" | "public";
       publicKey?: string | null;
-    }>(`/org/${orgId}/notebook/${notebookId}/exports`),
+    }>(`/org/${orgId}/notebook/${notebookId}/exports${opts?.trashed ? "?trashed=1" : ""}`),
   getExportPdfUrl: (orgId: string, notebookId: string, exportId = "latest") =>
     coreFetch<{ url: string; exportId: string }>(
       `/org/${orgId}/notebook/${notebookId}/exports/${exportId}/url`
@@ -935,6 +936,10 @@ export const cloudApi = {
     }>(`/org/${orgId}/notebook/${notebookId}/exports/${exportId}`, {
       method: "DELETE",
     }),
+  restoreCompileExport: (orgId: string, notebookId: string, exportId: string) =>
+    coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}/exports/${exportId}/restore`, { method: "POST" }),
+  purgeCompileExport: (orgId: string, notebookId: string, exportId: string) =>
+    coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}/exports/${exportId}/permanent`, { method: "DELETE" }),
   saveCompileExport: (
     orgId: string,
     notebookId: string,
@@ -1190,6 +1195,7 @@ export const cloudApi = {
     } catch (err) {
       // Best-effort cleanup if enqueue failed before the job ran.
       try {
+        await cloudApi.trashRubric(orgId, notebookId, doc.id);
         await cloudApi.purgeRubric(orgId, notebookId, doc.id);
       } catch {
         /* ignore */
@@ -1198,8 +1204,8 @@ export const cloudApi = {
     }
   },
 
-  listJudgments: (orgId: string, notebookId: string) =>
-    coreFetch<JudgmentRecord[]>(`/org/${orgId}/notebook/${notebookId}/judgments`),
+  listJudgments: (orgId: string, notebookId: string, opts?: { trashed?: boolean }) =>
+    coreFetch<JudgmentRecord[]>(`/org/${orgId}/notebook/${notebookId}/judgments${opts?.trashed ? "?trashed=1" : ""}`),
 
   getJudgment: (orgId: string, notebookId: string, judgmentId: string) =>
     coreFetch<JudgmentRecord>(
@@ -1211,6 +1217,10 @@ export const cloudApi = {
       `/org/${orgId}/notebook/${notebookId}/judgments/${judgmentId}`,
       { method: "DELETE" }
     ),
+  restoreJudgment: (orgId: string, notebookId: string, judgmentId: string) =>
+    coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}/judgments/${judgmentId}/restore`, { method: "POST" }),
+  purgeJudgment: (orgId: string, notebookId: string, judgmentId: string) =>
+    coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}/judgments/${judgmentId}/permanent`, { method: "DELETE" }),
 
   clearJudgments: (orgId: string, notebookId: string) =>
     coreFetch<{ ok: boolean; deleted: number }>(
@@ -1309,6 +1319,7 @@ export type JudgmentRecord = {
   }>;
   error?: string;
   createdAt?: string;
+  deletedAt?: string | null;
 };
 
 export function collabWsUrl(): string {

@@ -326,7 +326,7 @@ export function CloudNotebookJudge() {
         if (selection.kind === "grade" && selection.id === id) {
           navigate({ kind: "home-grades" });
         }
-        showNotification("Grade deleted", "success");
+        showNotification("Grade moved to Trash", "success");
       })
       .catch((err) => setError((err as Error).message))
       .finally(() => setBusy(false));
@@ -375,7 +375,7 @@ export function CloudNotebookJudge() {
     return getGradeActions(g, {
       canManage: !isArchived,
       onView: () => navigate({ kind: "grade", id: g.id }),
-      onDelete: !isArchived
+      onDelete: !isArchived && g.status !== "running"
         ? () =>
             setConfirm({
               kind: "delete-grade",
@@ -772,11 +772,11 @@ export function CloudNotebookJudge() {
 
       <ConfirmationDialog
         isOpen={confirm?.kind === "delete-grade"}
-        title="Delete grade?"
-        message={`Permanently delete the grade for “${
+        title="Move grade to Trash?"
+        message={`Move the grade for “${
           confirm?.kind === "delete-grade" ? confirm.name : ""
-        }”? This cannot be undone.`}
-        confirmLabel="Delete"
+        }” to Trash? You can restore it later.`}
+        confirmLabel="Move to Trash"
         variant="danger"
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
@@ -789,9 +789,9 @@ export function CloudNotebookJudge() {
       <ConfirmationDialog
         isOpen={confirm?.kind === "clear-grades"}
         title="Clear all past grades?"
-        message={`Permanently delete ${grades.length} ${
+        message={`Move completed and failed grades to Trash? Running grades will remain. ${grades.length} ${
           grades.length === 1 ? "grade" : "grades"
-        }? This cannot be undone.`}
+        } currently listed.`}
         confirmLabel="Clear all"
         variant="danger"
         onCancel={() => setConfirm(null)}

@@ -1,9 +1,13 @@
 # #40 — Standardize object action menus & context menus
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/40
-- **Status:** Open — extending Trash lifecycle and filters.
+- **Status:** Implemented locally; awaiting review and merge.
 
 Shared builders cover organization and notebook lists and headers, entry explorer/calendar/editor, entry and rubric Trash, contributors, and Judge. The member editor combines profile, role, and photo controls. Contributors are a credits list, not an access-role list. Asset management is outside this issue's scope. Calendar date actions remain additional to the common entry actions; ZIP import is a separate notebook header control.
+
+## Trashable interface
+
+`Trashable` is a separate persisted-data interface implemented structurally by entry metadata, rubrics, grades, and compiled publications. Its `deletedAt` timestamp identifies items in Trash. Each object's service handles its own restore and permanent cleanup; permanent-delete routes reject live objects. Trash can be filtered by type, name, and deletion date. Legacy trashed contributors and phases remain accessible for recovery, but new removals do not use this contract. See [FR-trash](../../specs/features/FR-trash.md) for lifecycle behavior.
 
 ## Plan
 - Consolidate object actions and connect the same actions to their existing dropdown and context-menu surfaces, preserving permissions and confirmation flows.

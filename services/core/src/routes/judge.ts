@@ -395,12 +395,9 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       const existing = await store().get(path);
       if (!existing) return reply.code(404).send({ error: "not found" });
       const prev = existing as unknown as NotebookRubric;
+      if (!prev.deletedAt) return reply.code(409).send({ error: "rubric must be in trash before permanent deletion" });
       if (prev.sourceGcsPath) {
-        try {
-          await storage.deleteObject(prev.sourceGcsPath);
-        } catch (err) {
-          console.warn("[judge] delete rubric source failed", prev.sourceGcsPath, err);
-        }
+        await storage.deleteObject(prev.sourceGcsPath);
       }
       await store().delete(path);
       return { ok: true };
@@ -490,8 +487,9 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookAccess(user, orgId, notebookId);
+    const trashed = String((request.query as { trashed?: string }).trashed || "") === "1";
     const docs = await store().query(judgmentsCollection(orgId, notebookId));
-    return docs.sort((a, b) =>
+    return docs.filter((doc) => Boolean(doc.deletedAt) === trashed).sort((a, b) =>
       String((b as { createdAt?: string }).createdAt || "").localeCompare(
         String((a as { createdAt?: string }).createdAt || "")
       )
@@ -509,7 +507,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       };
       await assertNotebookAccess(user, orgId, notebookId);
       const doc = await store().get(judgmentPath(orgId, notebookId, judgmentId));
-      if (!doc) return reply.code(404).send({ error: "not found" });
+      if (!doc || doc.deletedAt) return reply.code(404).send({ error: "not found" });
       return doc;
     }
   );
@@ -528,7 +526,8 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       const path = judgmentPath(orgId, notebookId, judgmentId);
       const existing = await store().get(path);
       if (!existing) return reply.code(404).send({ error: "not found" });
-      await store().delete(path);
+      if (existing.status === "running") return reply.code(409).send({ error: "cannot trash a running grade" });
+      if (!existing.deletedAt) await store().update(path, { deletedAt: nowIso() });
       return { ok: true };
     }
   );
@@ -539,13 +538,37 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookWritable(user, orgId, notebookId);
     const docs = await store().query(judgmentsCollection(orgId, notebookId));
+    const active = docs.filter((d) => !d.deletedAt && d.status !== "running");
+    const deletedAt = nowIso();
     await store().batch(
-      docs.map((d) => ({
-        op: "delete" as const,
+      active.map((d) => ({
+        op: "update" as const,
         path: judgmentPath(orgId, notebookId, String(d.id)),
+        data: { deletedAt },
       }))
     );
-    return { ok: true, deleted: docs.length };
+    return { ok: true, deleted: active.length };
+  });
+
+  app.post("/org/:orgId/notebook/:notebookId/judgments/:judgmentId/restore", async (request, reply) => {
+    const { orgId, notebookId, judgmentId } = request.params as { orgId: string; notebookId: string; judgmentId: string };
+    await assertNotebookWritable(getUser(request), orgId, notebookId);
+    const path = judgmentPath(orgId, notebookId, judgmentId);
+    const existing = await store().get(path);
+    if (!existing) return reply.code(404).send({ error: "not found" });
+    if (existing.deletedAt) await store().update(path, { deletedAt: null });
+    return { ok: true };
+  });
+
+  app.delete("/org/:orgId/notebook/:notebookId/judgments/:judgmentId/permanent", async (request, reply) => {
+    const { orgId, notebookId, judgmentId } = request.params as { orgId: string; notebookId: string; judgmentId: string };
+    await assertNotebookWritable(getUser(request), orgId, notebookId);
+    const path = judgmentPath(orgId, notebookId, judgmentId);
+    const existing = await store().get(path);
+    if (!existing) return reply.code(404).send({ error: "not found" });
+    if (!existing.deletedAt) return reply.code(409).send({ error: "grade must be in trash before permanent deletion" });
+    await store().delete(path);
+    return { ok: true };
   });
 
   /**

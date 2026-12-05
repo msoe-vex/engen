@@ -718,6 +718,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       const refPath = notebookMemberPath(orgId, notebookId, memberId);
       const snap = await store().get(refPath);
       if (!snap) return reply.code(404).send({ error: "not found" });
+      if (!snap.deletedAt) return reply.code(409).send({ error: "contributor must be in trash before permanent deletion" });
       await store().delete(refPath);
       return { ok: true };
     }

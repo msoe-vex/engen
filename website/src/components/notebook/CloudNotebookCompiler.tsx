@@ -414,7 +414,7 @@ export function CloudNotebookCompiler() {
           latestExportId: result.latestExportId || undefined,
         });
       }
-      showNotification("Version deleted", "success");
+      showNotification("Version moved to Trash", "success");
       const next = await loadExports(result.latestExportId || undefined);
       await Promise.all([loadPdf(next), loadShareLinks()]);
       refresh();
@@ -999,14 +999,14 @@ export function CloudNotebookCompiler() {
 
       <ConfirmationDialog
         isOpen={Boolean(deleteExportId)}
-        title="Delete version?"
+        title="Move version to Trash?"
         message={
           shareLinks.some((l) => l.exportId === deleteExportId)
             ? "Share links pointing at this version will move to the next latest PDF, or be revoked if none remain."
-            : "Delete this saved PDF?"
+            : "Move this saved PDF to Trash? You can restore it later."
         }
         variant="danger"
-        confirmLabel="Delete"
+        confirmLabel="Move to Trash"
         onConfirm={() => void confirmDeleteVersion()}
         onCancel={() => setDeleteExportId(null)}
       />

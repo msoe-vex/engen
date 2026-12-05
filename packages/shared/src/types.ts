@@ -303,8 +303,14 @@ export type ProjectPhase = {
  * - `date` + `order` → compile / calendar sequence (date primary; `order` is same-day tiebreaker, rearranged in calendar)
  * - `folderId` + `explorerOrder` → file-explorer tree (sibling position within a folder; unrelated to compile)
  */
+/** Persisted lifecycle marker for objects that can be restored from Trash. */
+export interface Trashable {
+  deletedAt?: string | null;
+}
+
 /** Current entry metadata (`schemaVersion` 5). */
 export type EntryMetadata = {
+  deletedAt?: Trashable["deletedAt"];
 
   title: string;
   authors: string[];
@@ -332,11 +338,6 @@ export type EntryMetadata = {
   tipTapRev?: number;
   yjsGcsPath?: string;
   yjsRev?: number;
-  /**
-   * Soft-delete timestamp (ISO). When set, entry is in Trash — hidden from explorer,
-   * calendar, and compile until restored or permanently purged.
-   */
-  deletedAt?: string | null;
   /** Denormalized open (unresolved) comment thread count for explorer filters. */
   openCommentCount?: number;
   /** Denormalized total comment threads (including resolved). */
@@ -396,6 +397,7 @@ export type NotebookSummary = {
 
 /** One compiled PDF version under a notebook. */
 export type CompileExport = {
+  deletedAt?: Trashable["deletedAt"];
   id: string;
   createdAt: string;
   createdBy?: string;
@@ -490,6 +492,7 @@ export type RubricMatrix = {
 
 /** Rubric document (Firestore). Source files are temporary during extract only. */
 export type NotebookRubric = {
+  deletedAt?: Trashable["deletedAt"];
   id: string;
   orgId: string;
   notebookId: string;
@@ -501,8 +504,6 @@ export type NotebookRubric = {
   matrix?: RubricMatrix;
   status: "uploaded" | "normalizing" | "ready" | "failed";
   error?: string;
-  /** Soft-delete timestamp (ISO). When set, rubric is in Trash. */
-  deletedAt?: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -525,6 +526,7 @@ export type JudgeCategoryResult = {
 
 /** Server judge grade / past run (job type `judge`, Firestore `judgments/{id}`). */
 export type Judgment = {
+  deletedAt?: Trashable["deletedAt"];
   id: string;
   orgId: string;
   notebookId: string;

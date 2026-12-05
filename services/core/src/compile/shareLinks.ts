@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   notebookPath,
+  compileExportPath,
   notebookShareLinkPath,
   notebookShareLinksCollection,
   publicNotebookKeyPath,
@@ -105,6 +106,8 @@ export async function createShareLink(opts: {
   if (!exportId || exportId === "latest") {
     throw Object.assign(new Error("exportId required"), { statusCode: 400 });
   }
+  const publication = await store.get(compileExportPath(opts.orgId, opts.notebookId, exportId));
+  if (!publication || publication.deletedAt) throw Object.assign(new Error("publication not found"), { statusCode: 404 });
 
   const visibility = opts.visibility === "public" ? "public" : "unlisted";
   const key = randomUUID();
@@ -182,6 +185,8 @@ export async function updateShareLink(opts: {
     if (!exportId || exportId === "latest") {
       throw Object.assign(new Error("exportId required"), { statusCode: 400 });
     }
+    const publication = await store.get(compileExportPath(opts.orgId, opts.notebookId, exportId));
+    if (!publication || publication.deletedAt) throw Object.assign(new Error("publication not found"), { statusCode: 404 });
     patch.exportId = exportId;
   }
   if (opts.visibility !== undefined) {

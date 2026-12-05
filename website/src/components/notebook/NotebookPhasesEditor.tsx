@@ -20,9 +20,11 @@ import { CSS } from "@dnd-kit/utilities";
 import * as LucideIcons from "lucide-react";
 import { GripVertical, Plus, Search, Shapes, Trash2, type LucideIcon } from "lucide-react";
 import { Button, IconButton } from "@/components/ui";
+import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { useAppDndSensors } from "@/lib/dnd/dndSensors";
 import { AVAILABLE_ICONS } from "@/lib/notebook/phases";
 import type { ProjectPhase } from "@engineering-notebook/shared";
+import { updatePhases } from "@/lib/notebook/phaseMap";
 
 export type PhaseRow = ProjectPhase & { id: string };
 
@@ -384,6 +386,7 @@ export function NotebookPhasesEditor({
   const [phases, setPhases] = useState<PhaseRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overlayWidth, setOverlayWidth] = useState<number | null>(null);
+  const [removeId, setRemoveId] = useState<string | null>(null);
   const sensors = useAppDndSensors(sortableKeyboardCoordinates);
   const draggingRef = useRef(false);
 
@@ -396,18 +399,10 @@ export function NotebookPhasesEditor({
     setPhases(rows);
   }, [value]);
 
-  function emit(next: PhaseRow[], also?: Record<string, ProjectPhase>) {
+  function emit(next: PhaseRow[]) {
     const densified = densify(next);
     setPhases(densified);
-    const active = Object.fromEntries(
-      densified.map(({ id, ...rest }) => [id, { ...rest, deletedAt: null } satisfies ProjectPhase])
-    );
-    // Preserve soft-trashed phases that are not in the active editor list.
-    const preserved: Record<string, ProjectPhase> = { ...(also || {}) };
-    for (const [id, p] of Object.entries(value || {})) {
-      if (p.deletedAt && !active[id] && !preserved[id]) preserved[id] = p;
-    }
-    onChange({ ...preserved, ...active });
+    onChange(updatePhases(densified, value || {}));
   }
 
   function onDragStart(event: DragStartEvent) {
@@ -510,22 +505,7 @@ export function NotebookPhasesEditor({
                   onChange={(id, patch) =>
                     emit(phases.map((row) => (row.id === id ? { ...row, ...patch } : row)))
                   }
-                  onRemove={(id) => {
-                    const doomed = phases.find((row) => row.id === id);
-                    const rest = phases.filter((row) => row.id !== id);
-                    if (!doomed) {
-                      emit(rest);
-                      return;
-                    }
-                    const { id: deletedId, ...phaseFields } = doomed;
-                    void deletedId;
-                    emit(rest, {
-                      [id]: {
-                        ...phaseFields,
-                        deletedAt: new Date().toISOString(),
-                      },
-                    });
-                  }}
+                  onRemove={setRemoveId}
                 />
               ))}
             </div>
@@ -539,6 +519,7 @@ export function NotebookPhasesEditor({
           </DragOverlay>
         </DndContext>
       )}
+      <ConfirmationDialog isOpen={Boolean(removeId)} title="Remove phase?" message="This permanently removes the phase. Entries may still reference it until their phase is changed." confirmLabel="Remove phase" variant="danger" onCancel={() => setRemoveId(null)} onConfirm={() => { if (removeId) emit(phases.filter((phase) => phase.id !== removeId)); setRemoveId(null); }} />
     </div>
   );
 }

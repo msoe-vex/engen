@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { DocumentBatchOp, DocumentData, DocumentQueryOpts, DocumentStore } from "@engineering-notebook/shared";
 import { setDocumentStore } from "../src/db/documentStore.js";
 import { MemoryStorage } from "../src/storage/storagePort.js";
@@ -8,6 +8,7 @@ import type { AuthPort, SessionUser } from "../src/auth/authPort.js";
 import { registerUserRoutes } from "../src/routes/user.js";
 import { registerAdminRoutes } from "../src/routes/admin.js";
 import { registerOrgRoutes } from "../src/routes/org.js";
+import { registerJudgeUserRoutes } from "../src/routes/judge.js";
 import { createNotificationPort } from "../src/notifications/notificationPort.js";
 
 class MemoryDocStore implements DocumentStore {
@@ -86,6 +87,62 @@ describe("Core API routes", () => {
     await registerUserRoutes(app, createNotificationPort(), storage);
     await registerAdminRoutes(app);
     await registerOrgRoutes(app, storage, createNotificationPort());
+    await registerJudgeUserRoutes(app, storage);
+  });
+
+  it("requires Trash before permanently deleting supported objects and allows restore", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const headers = { authorization: "Bearer user-tok" };
+    const base = "/org/o1/notebook/n1";
+    const objects = [
+      { path: "entry/e1", doc: "org/o1/notebook/n1/entry/e1", data: { title: "Entry" } },
+      { path: "rubric/r1", doc: "org/o1/notebook/n1/rubric/r1", data: { name: "Rubric", status: "ready" } },
+      { path: "judgments/g1", doc: "org/o1/notebook/n1/judgment/g1", data: { status: "completed" } },
+      { path: "exports/p1", doc: "org/o1/notebook/n1/compileExport/p1", data: { createdAt: "2026-01-01", label: "PDF" } },
+    ];
+    for (const object of objects) {
+      await store.set(object.doc, object.data);
+      if (object.path === "exports/p1") {
+        await storage.putObject("org/o1/notebook/n1/export/p1.pdf", Buffer.from("pdf"), "application/pdf");
+        expect((await app.inject({ method: "GET", url: `${base}/exports/p1/pdf`, headers })).statusCode).toBe(200);
+      }
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}/permanent`, headers })).statusCode).toBe(409);
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}`, headers })).statusCode).toBe(200);
+      expect((await store.get(object.doc))?.deletedAt).toBeTruthy();
+      if (object.path === "judgments/g1") {
+        expect((await app.inject({ method: "GET", url: `${base}/judgments`, headers })).json()).toHaveLength(0);
+        expect((await app.inject({ method: "GET", url: `${base}/judgments?trashed=1`, headers })).json()).toHaveLength(1);
+      }
+      if (object.path === "exports/p1") {
+        expect((await app.inject({ method: "GET", url: `${base}/exports`, headers })).json().exports).toHaveLength(0);
+        expect((await app.inject({ method: "GET", url: `${base}/exports?trashed=1`, headers })).json().exports).toHaveLength(1);
+        expect((await app.inject({ method: "GET", url: `${base}/exports/p1/url`, headers })).statusCode).toBe(404);
+      }
+      expect((await app.inject({ method: "POST", url: `${base}/${object.path}/restore`, headers })).statusCode).toBe(200);
+      expect((await store.get(object.doc))?.deletedAt).toBeNull();
+      if (object.path === "exports/p1") expect((await app.inject({ method: "GET", url: `${base}/exports/p1/pdf`, headers })).statusCode).toBe(200);
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}`, headers })).statusCode).toBe(200);
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}/permanent`, headers })).statusCode).toBe(200);
+      expect(await store.get(object.doc)).toBeNull();
+      if (object.path === "exports/p1") expect(await storage.getObject("org/o1/notebook/n1/export/p1.pdf")).toBeNull();
+    }
+    await store.set("org/o1/notebook/n1/judgment/running", { status: "running" });
+    expect((await app.inject({ method: "DELETE", url: `${base}/judgments/running`, headers })).statusCode).toBe(409);
+    await store.set("org/o1/notebook/n1/member/legacy", { name: "Legacy contributor" });
+    expect((await app.inject({ method: "DELETE", url: `${base}/members/legacy/permanent`, headers })).statusCode).toBe(409);
+  });
+
+  it("keeps a trashed publication record when storage deletion fails", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    await store.set("org/o1/notebook/n1/compileExport/p1", { deletedAt: "2026-01-01T00:00:00Z" });
+    vi.spyOn(storage, "deleteObject").mockRejectedValueOnce(new Error("storage unavailable"));
+    const result = await app.inject({ method: "DELETE", url: "/org/o1/notebook/n1/exports/p1/permanent", headers: { authorization: "Bearer user-tok" } });
+    expect(result.statusCode).toBe(500);
+    expect(await store.get("org/o1/notebook/n1/compileExport/p1")).toBeTruthy();
   });
 
   it("allows members to leave only themselves and protects the last owner", async () => {

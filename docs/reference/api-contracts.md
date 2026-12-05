@@ -126,7 +126,7 @@ Headless CMS endpoints for public organization data and published PDF documents.
   - `day` → `order` (calendar/compile same-day tiebreaker)
 - `GET/PATCH/DELETE /orgs/:orgId/notebooks/:notebookId/entries/:entryId` — `DELETE` soft-deletes (`deletedAt`); SSE `entry.upserted`
 - `POST .../entries/:entryId/restore` — clear `deletedAt`
-- `DELETE .../entries/:entryId/permanent` — hard-delete TipTap/Yjs + metadata (+ comments); SSE `entry.deleted`
+- `DELETE .../entries/:entryId/permanent` — hard-delete TipTap/Yjs + metadata (+ comments); rejects a live entry with 409; SSE `entry.deleted`
 - `GET/PUT .../entries/:entryId/content` (TipTap JSON via GCS)
 - `GET/POST …/entries/:entryId/comments` — thread body in MetadataStore; TipTap `commentAnchor` mark holds `commentId` (Yjs); POST may include `mentionedUids` (org members → `NotificationPort` `comment_mention`)
 - `PATCH/DELETE …/entries/:entryId/comments/:commentId` — PATCH `{ body?, resolved? }`; SSE `comment.upserted` / `comment.deleted`; denorm `openCommentCount` / `commentCount` on entry
@@ -157,7 +157,7 @@ Over-limit bodies return **413**. Clients should preflight with `assertUploadSiz
 - `POST /orgs/:orgId/notebooks/:notebookId/exports/save` — `{ label? }` snapshot current preview into a permanent saved version; **409** at `MAX_COMPILE_EXPORTS` (10)
 - `PATCH /orgs/:orgId/notebooks/:notebookId/exports/:exportId` — `{ label }` rename a version
 - `GET /orgs/:orgId/notebooks/:notebookId/exports/:exportId/url` — signed URL (`latest` → preview or `latestExportId`)
-- `DELETE /orgs/:orgId/notebooks/:notebookId/exports/:exportId` — delete a saved version (share links retarget to next latest or revoke; deleting latest promotes the next newest)
+- `DELETE /orgs/:orgId/notebooks/:notebookId/exports/:exportId` — move a saved version to Trash (share links retarget to next latest or revoke; deleting latest promotes the next newest); `GET …/exports?trashed=1` lists trashed versions; `POST …/exports/:exportId/restore` restores without republishing; `DELETE …/exports/:exportId/permanent` purges only a trashed version (409 otherwise).
 
 ### Share links (public PDF URLs)
 
@@ -219,13 +219,14 @@ Extract and score are **separate** jobs (Python LangGraph worker — [ADR-007](.
 - `POST …/rubrics/custom` `{ name?, matrix? }` → `201` blank/custom rubric (`status: ready`)
 - `GET …/rubrics` | `GET …/rubrics?trashed=1` | `GET …/rubrics/:rubricId`
 - `PATCH …/rubrics/:rubricId` `{ name?, matrix? }` → edit matrix (sets `ready`)
-- `DELETE …/rubrics/:rubricId` — soft-delete (Trash); `POST …/restore`; `DELETE …/permanent`
+- `DELETE …/rubrics/:rubricId` — soft-delete (Trash); `POST …/restore`; `DELETE …/permanent` rejects live rubrics with 409.
 - `POST …/rubrics/:rubricId/normalize` `{ inference?, byok? }` → `202 { jobId }` extract PDF/text → matrix only
 - `POST …/judge` `{ rubricId, inference?, byok? }` → `202 { jobId, judgmentId }` | `409` in flight  
   - Requires rubric `status: ready` with categories (not trashed)  
   - BYOK keys are **dispatch-only**; `vertex` needs `platformAi` / service admin
 - `GET …/judgments` | `GET …/judgments/:judgmentId`
-- `DELETE …/judgments/:judgmentId` | `DELETE …/judgments` — delete one grade / clear all past grades
+- `GET …/judgments?trashed=1` lists trashed grades. `DELETE …/judgments/:id` moves a completed or failed grade to Trash; running grades return 409. `POST …/judgments/:id/restore` restores it; `DELETE …/judgments/:id/permanent` purges only a trashed grade (409 otherwise).
+- `DELETE …/judgments` — move all completed and failed grades to Trash; running grades remain active.
 
 Internal: `GET/PATCH /internal/judge/rubric`, `POST /internal/judge/normalize-complete`, `POST /internal/judge/progress|complete|failed`, `POST /internal/ai/complete` (unified Vertex + BYOK; `/internal/ai/byok` alias)
 

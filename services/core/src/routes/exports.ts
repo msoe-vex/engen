@@ -60,6 +60,7 @@ import {
 import { getDocumentStore, type DocumentBatchOp } from "../db/documentStore.js";
 import {
   deleteCompileExport,
+  deleteCompileExportFiles,
   recordCompileExport,
   recordCompilePreview,
   saveCurrentPreviewAsVersion,
@@ -113,7 +114,9 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookAccess(user, orgId, notebookId);
     const rows = await store().query(compileExportsCollection(orgId, notebookId));
+    const trashed = String((request.query as { trashed?: string }).trashed || "") === "1";
     const exports = rows
+      .filter((d) => Boolean(d.deletedAt) === trashed)
       .map((d) => {
         const { id, ...rest } = d;
         return { id: String(id), ...(rest as Record<string, unknown>) } as {
@@ -122,6 +125,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
           createdBy?: string;
           byteSize?: number;
           label?: string;
+          deletedAt?: string | null;
         };
       })
       .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
@@ -297,6 +301,26 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     }
   });
 
+  app.post("/org/:orgId/notebook/:notebookId/exports/:exportId/restore", async (request, reply) => {
+    const { orgId, notebookId, exportId } = request.params as { orgId: string; notebookId: string; exportId: string };
+    await assertNotebookWritable(getUser(request), orgId, notebookId);
+    const path = compileExportPath(orgId, notebookId, exportId);
+    const existing = await store().get(path);
+    if (!existing) return reply.code(404).send({ error: "export not found" });
+    if (existing.deletedAt) await store().update(path, { deletedAt: null });
+    return { ok: true };
+  });
+
+  app.delete("/org/:orgId/notebook/:notebookId/exports/:exportId/permanent", async (request, reply) => {
+    const { orgId, notebookId, exportId } = request.params as { orgId: string; notebookId: string; exportId: string };
+    await assertNotebookWritable(getUser(request), orgId, notebookId);
+    const existing = await store().get(compileExportPath(orgId, notebookId, exportId));
+    if (!existing) return reply.code(404).send({ error: "export not found" });
+    if (!existing.deletedAt) return reply.code(409).send({ error: "publication must be in trash before permanent deletion" });
+    await deleteCompileExportFiles(orgId, notebookId, exportId, storage);
+    return { ok: true };
+  });
+
   /**
    * Generic notebook job enqueue. Compile shortcut below uses type "compile".
    * Progress/done/failed arrive on notebook SSE as job.*.
@@ -435,6 +459,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     const refPath = compileExportPath(orgId, notebookId, exportId);
     const snap = await store().get(refPath);
     if (!snap) return reply.code(404).send({ error: "export not found" });
+    if (snap.deletedAt) return reply.code(409).send({ error: "publication is in trash" });
     const label =
       body.label === null || body.label === undefined
         ? null

@@ -34,9 +34,9 @@ All Firestore collections and document paths are **strictly singular** across th
 | `notebook/{id}/entry/{entryId}/comment/{commentId}` | Comment thread body | `body`, `createdBy`, `createdAt`, `resolvedAt?`, `anchorQuote?`, `mentionedUids?` |
 | `notebook/{id}/asset/{assetId}` | Notebook asset metadata | `contentType`, `byteSize`, `gcsPath`, `createdBy`, `usedBy[]` |
 | `notebook/{id}/rubric/{rubricId}` | Competition rubrics | `name`, `matrix?`, `status`, `sourceGcsPath?`, `deletedAt?` |
-| `notebook/{id}/judgment/{judgmentId}` | Judge grades | `rubricId`, `matrix`, `categories[]`, `totalPoints`, `totalMaxPoints`, `summary`, `status` |
+| `notebook/{id}/judgment/{judgmentId}` | Judge grades | `rubricId`, `matrix`, `categories[]`, `totalPoints`, `totalMaxPoints`, `summary`, `status`, `deletedAt?` |
 | `notebook/{id}/job/{jobId}` | Async jobs | `type` (`compile`\|`judge`), `status`, `payload`, `result?` |
-| `notebook/{id}/compileExport/{exportId}` | Compiled export metadata | Export status, format, GCS PDF path |
+| `notebook/{id}/compileExport/{exportId}` | Compiled export metadata | Export status, format, GCS PDF path, `deletedAt?` |
 | `notebook/{id}/shareLink/{linkId}` | Public share links | `token`, `role`, `accessMode`, `expiresAt` |
 
 ### Notebook summary (`NotebookSummary`)

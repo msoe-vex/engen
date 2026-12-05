@@ -326,8 +326,8 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
     meta: EntryMetadata
   ) {
     const refPath = entryPath(orgId, notebookId, entryId);
-    await safeDeleteObject(storage, meta.tipTapGcsPath || gcsKeys.tipTap(orgId, notebookId, entryId));
-    await safeDeleteObject(storage, meta.yjsGcsPath || gcsKeys.yjs(orgId, notebookId, entryId));
+    await storage.deleteObject(meta.tipTapGcsPath || gcsKeys.tipTap(orgId, notebookId, entryId));
+    await storage.deleteObject(meta.yjsGcsPath || gcsKeys.yjs(orgId, notebookId, entryId));
     if (meta.assetIds?.length) {
       await syncAssetUsedBy(orgId, notebookId, entryId, meta.assetIds, []);
     }
@@ -412,6 +412,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
       const snap = await store().get(refPath);
       if (!snap) return reply.code(404).send({ error: "not found" });
       const meta = withoutId(snap) as EntryMetadata;
+      if (!meta.deletedAt) return reply.code(409).send({ error: "entry must be in trash before permanent deletion" });
       await permanentlyDeleteEntry(orgId, notebookId, entryId, meta);
       return { ok: true };
     }

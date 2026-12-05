@@ -25,25 +25,14 @@ export async function deleteCompileExportFiles(
 ): Promise<void> {
   if (!exportId || exportId === "latest") return;
   const store = getDocumentStore();
-  try {
-    await storage.deleteObject(gcsKeys.exportPdf(orgId, notebookId, exportId));
-  } catch {
-    /* missing object ok */
-  }
-  try {
-    await store.delete(compileExportPath(orgId, notebookId, exportId));
-  } catch {
-    /* missing doc ok */
-  }
+  await storage.deleteObject(gcsKeys.exportPdf(orgId, notebookId, exportId));
+  await store.delete(compileExportPath(orgId, notebookId, exportId));
 }
 
 export async function countCompileExports(orgId: string, notebookId: string): Promise<number> {
   const store = getDocumentStore();
-  if (store.count) {
-    return store.count(compileExportsCollection(orgId, notebookId));
-  }
   const rows = await store.query(compileExportsCollection(orgId, notebookId));
-  return rows.length;
+  return rows.filter((row) => !row.deletedAt).length;
 }
 
 /**
@@ -239,11 +228,13 @@ export async function deleteCompileExport(opts: {
   const meta = await store.get(compileExportPath(orgId, notebookId, exportId));
   const isLatest = nb.latestExportId === exportId;
   const isPublic = nb.publicExportId === exportId;
-  if (!meta && !isLatest && !isPublic) {
+  if (!meta) {
     throw Object.assign(new Error("export not found"), { statusCode: 404 });
   }
-
-  await deleteCompileExportFiles(orgId, notebookId, exportId, storage);
+  if (meta.deletedAt) {
+    return { ok: true, latestExportId: nb.latestExportId || null, publicExportId: nb.publicExportId || null, publicAccess: nb.publicAccess || "off" };
+  }
+  await store.update(compileExportPath(orgId, notebookId, exportId), { deletedAt: nowIso() });
 
   const patch: Record<string, unknown> = { updatedAt: nowIso() };
   let latestExportId: string | null = nb.latestExportId || null;
@@ -265,8 +256,9 @@ export async function deleteCompileExport(opts: {
       .map((r) => ({
         id: String(r.id),
         createdAt: String((r as { createdAt?: string }).createdAt || ""),
+        deletedAt: r.deletedAt,
       }))
-      .filter((r) => r.id !== exportId)
+      .filter((r) => r.id !== exportId && !r.deletedAt)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const nextLatest = remaining[0]?.id || null;
     latestExportId = nextLatest;
@@ -321,11 +313,11 @@ export async function resolveExportPdfKey(
     const latestSavedId = nb?.latestExportId as string | undefined;
     if (latestSavedId) id = latestSavedId;
   }
+  if (id !== "latest") {
+    const meta = await store.get(compileExportPath(orgId, notebookId, id));
+    if (!meta || meta.deletedAt) return null;
+  }
   const key = gcsKeys.exportPdf(orgId, notebookId, id);
   if (await storage.exists(key)) return { key, exportId: id };
-  if (id !== "latest") {
-    const legacy = gcsKeys.exportPdf(orgId, notebookId, "latest");
-    if (await storage.exists(legacy)) return { key: legacy, exportId: "latest" };
-  }
   return null;
 }
