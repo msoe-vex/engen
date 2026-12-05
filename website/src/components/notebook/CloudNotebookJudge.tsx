@@ -17,6 +17,7 @@ import { JudgmentResultView } from "@/components/judge/JudgmentResultView";
 import { RubricEditorDialog } from "@/components/judge/RubricEditorDialog";
 import { RubricMatrixTable } from "@/components/judge/RubricMatrixTable";
 import { resolveJudgeInferenceBody } from "@/components/judge/resolveJudgeInference";
+import { getGradeActions, getRubricActions } from "@/lib/objectActions";
 import { RubricsGridView } from "@/components/judge/RubricsGridView";
 import { showNotification } from "@/components/overlays/Notification";
 import { Alert, Button, ContextMenu, IconButton } from "@/components/ui";
@@ -355,70 +356,34 @@ export function CloudNotebookJudge() {
         },
       ];
     }
-    return [
-      {
-        id: "open",
-        label: "Open",
-        onSelect: () => navigate({ kind: "rubric", id: r.id }),
-      },
-      {
-        id: "edit",
-        label: "Edit",
-        icon: <Pencil size={12} />,
-        onSelect: () => openEditRubric(r),
-      },
-      {
-        id: "run",
-        label: "Run judge",
-        icon: <Play size={12} />,
-        disabled: r.status !== "ready" || !r.matrix?.categories?.length || busy,
-        onSelect: () => {
-          navigate({ kind: "rubric", id: r.id });
-          void runJudge(r.id);
-        },
-      },
-      { id: "sep", separator: true },
-      {
-        id: "trash",
-        label: "Move to Trash",
-        icon: <Trash2 size={12} />,
-        danger: true,
-        onSelect: () =>
-          setConfirm({ kind: "trash-rubric", id: r.id, name: r.name || "Rubric" }),
-      },
-    ];
+    return getRubricActions(r, {
+      canEdit: true,
+      onRunJudge:
+        r.status === "ready" && r.matrix?.categories?.length && !busy
+          ? () => {
+              navigate({ kind: "rubric", id: r.id });
+              void runJudge(r.id);
+            }
+          : undefined,
+      onEdit: () => openEditRubric(r),
+      onDelete: () =>
+        setConfirm({ kind: "trash-rubric", id: r.id, name: r.name || "Rubric" }),
+    });
   }
 
   function gradeMenuItems(g: JudgmentRecord): MenuItem[] {
-    if (isArchived) {
-      return [
-        {
-          id: "open",
-          label: "Open grade",
-          onSelect: () => navigate({ kind: "grade", id: g.id }),
-        },
-      ];
-    }
-    return [
-      {
-        id: "open",
-        label: "Open grade",
-        onSelect: () => navigate({ kind: "grade", id: g.id }),
-      },
-      { id: "sep", separator: true },
-      {
-        id: "delete",
-        label: "Delete grade",
-        icon: <Trash2 size={12} />,
-        danger: true,
-        onSelect: () =>
-          setConfirm({
-            kind: "delete-grade",
-            id: g.id,
-            name: g.rubricName || "Grade",
-          }),
-      },
-    ];
+    return getGradeActions(g, {
+      canManage: !isArchived,
+      onView: () => navigate({ kind: "grade", id: g.id }),
+      onDelete: !isArchived
+        ? () =>
+            setConfirm({
+              kind: "delete-grade",
+              id: g.id,
+              name: g.rubricName || "Grade",
+            })
+        : undefined,
+    });
   }
 
   function onRubricContextMenu(e: ReactMouseEvent, r: RubricRecord) {
@@ -603,7 +568,7 @@ export function CloudNotebookJudge() {
               {grades.length > 0 && !isArchived && (
                 <button
                   type="button"
-                  className="shrink-0 rounded px-1.5 py-1 text-[10px] font-medium text-nb-on-surface-variant hover:bg-nb-surface/80 hover:text-nb-error"
+                  className="shrink-0 rounded px-1.5 py-1 text-[10px] font-medium text-nb-on-surface-variant hover:bg-nb-surface/80 hover:text-nb-danger"
                   disabled={busy}
                   onClick={() => setConfirm({ kind: "clear-grades" })}
                 >
@@ -693,7 +658,7 @@ export function CloudNotebookJudge() {
                       variant="secondary"
                       size="sm"
                       disabled={busy}
-                      className="text-nb-error hover:bg-nb-error/10"
+                      className="text-nb-danger hover:bg-nb-danger/10"
                       onClick={() =>
                         setConfirm({
                           kind: "trash-rubric",

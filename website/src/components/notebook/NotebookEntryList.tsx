@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { getEntryActions } from "@/lib/objectActions";
 import {
   useEffect,
   useMemo,
@@ -1497,79 +1498,36 @@ export function NotebookEntryList({
 
   function getEntryMenuItems(id: string, e: EntryMeta): MenuItem[] {
     if (isArchived) {
-      return [
-        {
-          id: "open",
-          label: "Open",
-          onSelect: () => router.push(`${basePath}/entry/${id}`),
-        },
-      ];
+      return getEntryActions(e, {
+        canEdit: false,
+        onOpen: () => router.push(`${basePath}/entry/${id}`),
+      });
     }
-    return [
-      {
-        id: "open",
-        label: "Open",
-        onSelect: () => router.push(`${basePath}/entry/${id}`),
-      },
-      {
-        id: "rename",
-        label: "Rename",
-        onSelect: () => renameEntry(id),
-      },
-      ...(e.isTemplate
-        ? [
-            {
-              id: "from-tpl",
-              label: "New entry from template",
-              onSelect: () =>
-                createEntry({
-                  title: e.title || "New Entry",
-                  isTemplate: false,
-                  fromId: id,
-                }),
-            },
-          ]
-        : [
-            {
-              id: "toggle-hidden",
-              label: e.hidden ? "Include in PDF" : "Hide from PDF",
-              onSelect: () => {
-                void cloudApi
-                  .patchEntry(orgId, notebookId, id, { hidden: !e.hidden })
-                  .then(() => refresh())
-                  .catch((err) =>
-                    showNotification((err as Error).message || "Update failed", "error")
-                  );
-              },
-            },
-          ]),
-      {
-        id: "dup",
-        label: "Duplicate",
-        icon: <Copy size={12} />,
-        onSelect: () => duplicateEntry(id),
-      },
-      { id: "sep-move", label: "", separator: true },
-      {
-        id: "move",
-        label: "Move to…",
-        icon: <Folder size={12} />,
-        onSelect: () =>
-          openMoveDialog({
-            mode: "entry",
-            entryId: id,
-            excludeFolderId: e.folderId ?? null,
-          }),
-      },
-      { id: "sep-del", label: "", separator: true },
-      {
-        id: "del",
-        label: "Move to Trash",
-        icon: <Trash2 size={12} />,
-        danger: true,
-        onSelect: () => deleteEntry(id),
-      },
-    ];
+    return getEntryActions(e, {
+      canEdit: true,
+      isTemplate: Boolean(e.isTemplate),
+      omitFromCompile: Boolean(e.hidden),
+      onOpen: () => router.push(`${basePath}/entry/${id}`),
+      onRename: () => renameEntry(id),
+      onToggleOmitFromCompile: e.isTemplate
+        ? undefined
+        : () => {
+            void cloudApi
+              .patchEntry(orgId, notebookId, id, { hidden: !e.hidden })
+              .then(() => refresh())
+              .catch((err) =>
+                showNotification((err as Error).message || "Update failed", "error")
+              );
+          },
+      onDuplicate: () => duplicateEntry(id),
+      onMove: () =>
+        openMoveDialog({
+          mode: "entry",
+          entryId: id,
+          excludeFolderId: e.folderId ?? null,
+        }),
+      onTrash: () => deleteEntry(id),
+    });
   }
 
   function getFolderMenuItems(fid: string): MenuItem[] {

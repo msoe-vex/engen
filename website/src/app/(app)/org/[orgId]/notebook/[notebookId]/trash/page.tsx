@@ -7,7 +7,8 @@ import type { ProjectPhase } from "@engineering-notebook/shared";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import { isEntryTrashed } from "@/components/notebook/notebook-types";
-import { Button, EmptyState } from "@/components/ui";
+import { Button, DropdownMenu, EmptyState } from "@/components/ui";
+import { getTrashItemActions } from "@/lib/objectActions";
 import { showNotification } from "@/components/overlays/Notification";
 import {
   cloudApi,
@@ -304,25 +305,13 @@ export default function NotebookTrashPage() {
                     : null}
                 </div>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || isArchived}
-                  onClick={() => restoreOne(id)}
-                >
-                  <RotateCcw size={14} /> Restore
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="text-nb-danger"
-                  disabled={busy || isArchived}
-                  onClick={() => setPurgeId(id)}
-                >
-                  Delete forever
-                </Button>
-              </div>
+              <DropdownMenu
+                items={getTrashItemActions(e, {
+                  canManage: !busy && !isArchived,
+                  onRestore: () => restoreOne(id),
+                  onDeleteForever: () => setPurgeId(id),
+                })}
+              />
             </li>
           ))}
           {trashedRubrics.map((r) => (

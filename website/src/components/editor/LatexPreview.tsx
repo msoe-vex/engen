@@ -323,7 +323,7 @@ export default function LatexPreview({ latexContent, pdfUrl }: LatexPreviewProps
                 }
                 error={
                   <div className="flex flex-col items-center justify-center min-h-[400px] gap-4 text-center p-8">
-                    <div className="w-16 h-16 rounded-2xl bg-nb-error/10 flex items-center justify-center text-nb-error">
+                    <div className="w-16 h-16 rounded-2xl bg-nb-danger/10 flex items-center justify-center text-nb-danger">
                       <FileText size={32} />
                     </div>
                     <div className="space-y-1">
@@ -337,6 +337,7 @@ export default function LatexPreview({ latexContent, pdfUrl }: LatexPreviewProps
                   ref={sizerRef}
                   style={{
                     width: `${1000 * scale}px`,
+                    maxWidth: scale <= 1 ? '100%' : undefined,
                     height: contentHeight > 0 ? `${contentHeight * scale}px` : 'auto',
                     margin: '0 auto',
                     display: 'block',

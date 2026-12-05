@@ -51,7 +51,7 @@ export function RubricMatrixEditor({ matrix, onChange }: Props) {
                       />
                       <button
                         type="button"
-                        className="shrink-0 rounded p-1 text-nb-on-surface-variant hover:bg-nb-error/10 hover:text-nb-error disabled:opacity-40"
+                        className="shrink-0 rounded p-1 text-nb-on-surface-variant hover:bg-nb-danger/10 hover:text-nb-danger disabled:opacity-40"
                         disabled={cols.length <= 2}
                         title="Delete this level column"
                         aria-label={`Delete level column ${col.index + 1}`}
@@ -160,7 +160,7 @@ export function RubricMatrixEditor({ matrix, onChange }: Props) {
                 <td className="px-1 py-2">
                   <button
                     type="button"
-                    className="rounded p-1 text-nb-on-surface-variant hover:bg-nb-error/10 hover:text-nb-error"
+                    className="rounded p-1 text-nb-on-surface-variant hover:bg-nb-danger/10 hover:text-nb-danger"
                     disabled={matrix.categories.length <= 1}
                     onClick={() =>
                       update({

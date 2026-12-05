@@ -19,9 +19,10 @@ import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceCon
 import { OrgPeopleSearchPanel } from "@/components/org/OrgPeopleSearchPanel";
 import { showNotification } from "@/components/overlays/Notification";
 import { ContributorsPageSkeleton } from "@/components/shell/notebookPageSkeletons";
-import { Button, EmptyState } from "@/components/ui";
+import { DropdownMenu, EmptyState } from "@/components/ui";
 import { cloudApi, type MemberSummary } from "@/lib/api/api";
 import { useAppDndSensors } from "@/lib/dnd/dndSensors";
+import { getNotebookMemberActions } from "@/lib/objectActions";
 
 type ContributorRow = {
   uid: string;
@@ -80,9 +81,12 @@ function SortableContributor({
         </p>
       </div>
       {!readOnly && (
-        <Button size="sm" variant="ghost" className="text-nb-danger" onClick={onRemove} title="Remove">
-          <X size={14} />
-        </Button>
+        <DropdownMenu
+          items={getNotebookMemberActions(row, {
+            canManage: true,
+            onRemove,
+          })}
+        />
       )}
     </div>
   );

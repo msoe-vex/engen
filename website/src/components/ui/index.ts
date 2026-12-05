@@ -15,6 +15,7 @@ export { Spinner, LoadingBlock } from "./Spinner";
 export { Skeleton, SkeletonLines } from "./Skeleton";
 export { EmptyState } from "./EmptyState";
 export { Card, ListRow } from "./Card";
+export { DataTable, type DataTableColumn, type DataTableProps } from "./DataTable";
 export { PageHeader } from "./PageHeader";
 export { Text, Heading } from "./Typography";
 export { Breadcrumbs, type Crumb } from "./Breadcrumbs";

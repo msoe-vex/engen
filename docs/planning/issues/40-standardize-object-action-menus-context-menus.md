@@ -1,7 +1,7 @@
 # #40 — Standardize object action menus & context menus
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/40
-- **Status:** Open
+- **Status:** Done
 
 ## Details
 Define a shared action/menu interface per object type across cards, sidebars, and headers so every surface renders the exact same options for a given object and permission level.

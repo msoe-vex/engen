@@ -3,6 +3,7 @@
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { getNotebookActions } from "@/lib/objectActions";
 import { ArrowRight, BookOpen, Edit2, Plus, Settings, Share2, Trash2 } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
@@ -33,54 +34,22 @@ export default function OrgNotebooksPage() {
   const [ctx, setCtx] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
   function notebookMenuItems(nb: CloudNotebookSummary): MenuItem[] {
-    return [
-      {
-        id: "open",
-        label: "Open",
-        onSelect: () => router.push(`/org/${orgId}/notebook/${nb.id}`),
+    return getNotebookActions(nb, {
+      canManage,
+      isArchived: Boolean(nb.archivedAt),
+      onOpen: () => router.push(`/org/${orgId}/notebook/${nb.id}`),
+      onShare: canManage ? () => setShareNb(nb) : undefined,
+      onSettings: () => router.push(`/org/${orgId}/notebook/${nb.id}/setup`),
+      onRename: () => setRenameNb(nb),
+      onToggleArchive: () => {
+        if (nb.archivedAt) {
+          setUnarchiveNb(nb);
+        } else {
+          setArchiveNb(nb);
+        }
       },
-      ...(canManage
-        ? [
-            {
-              id: "share",
-              label: "Share…",
-              icon: <Share2 size={14} />,
-              onSelect: () => setShareNb(nb),
-            },
-            {
-              id: "settings",
-              label: "Settings",
-              icon: <Settings size={14} />,
-              onSelect: () => router.push(`/org/${orgId}/notebook/${nb.id}/setup`),
-            },
-            {
-              id: "archive",
-              label: nb.archivedAt ? "Unarchive" : "Archive",
-              onSelect: () => {
-                if (nb.archivedAt) {
-                  setUnarchiveNb(nb);
-                } else {
-                  setArchiveNb(nb);
-                }
-              },
-            },
-            { id: "sep", separator: true },
-            {
-              id: "rename",
-              label: "Rename",
-              icon: <Edit2 size={14} />,
-              onSelect: () => setRenameNb(nb),
-            },
-            {
-              id: "delete",
-              label: "Delete",
-              icon: <Trash2 size={14} />,
-              danger: true,
-              onSelect: () => setDeleteNb(nb),
-            },
-          ]
-        : []),
-    ];
+      onDelete: () => setDeleteNb(nb),
+    });
   }
 
   function onNotebookContextMenu(

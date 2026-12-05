@@ -65,6 +65,7 @@
   /* ── Radius & shadow ───────────────────────────────────────── */
   --radius-nb-sm: 4px;
   --radius-nb: 8px;
+  --radius-nb-md: 10px;
   --radius-nb-lg: 12px;
   --radius-nb-xl: 16px;
   --radius-nb-2xl: 24px;
@@ -75,6 +76,7 @@
   --shadow-nb-lg: 0 8px 24px rgb(0 0 0 / 0.12);
   --shadow-nb-xl: 0 12px 32px rgb(0 0 0 / 0.14);
   --shadow-nb-2xl: 0 16px 48px rgb(0 0 0 / 0.16);
+  --shadow-nb-3xl: 0 24px 64px rgb(0 0 0 / 0.22);
 
   /* ── Typography ─────────────────────────────────────────────── */
   --font-sans: var(--font-inter), system-ui, sans-serif;

@@ -24,7 +24,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
             Profile and preferences
           </p>
         </div>
-        <nav className="flex flex-row gap-1 md:flex-col">
+        <nav className="flex flex-row gap-1 overflow-x-auto whitespace-nowrap md:flex-col">
           {NAV.map((item) => {
             const active = item.exact
               ? pathname === "/account" || pathname === "/account/"
