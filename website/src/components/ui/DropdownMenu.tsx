@@ -69,7 +69,7 @@ export function DropdownMenu({
         <div
           role="menu"
           className={cn(
-            "absolute top-full z-30 mt-1 min-w-44 overflow-hidden rounded-xl border border-nb-outline-variant/30 bg-nb-surface py-1 shadow-nb-lg",
+            "absolute top-full z-30 mt-1 min-w-44 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-nb-outline-variant/30 bg-nb-surface py-1 shadow-nb-lg",
             align === "right" ? "right-0" : "left-0"
           )}
         >
