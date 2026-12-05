@@ -88,6 +88,7 @@ export default function EntryPage() {
     narrow && viewMode === "split" ? "editor" : viewMode;
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingTitleRef = useRef<{ entryId: string; title: string } | null>(null);
   const editorPanelRef = useRef<ImperativePanelHandle>(null);
   const previewPanelRef = useRef<ImperativePanelHandle>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -200,6 +201,9 @@ export default function EntryPage() {
 
   const patchMeta = useCallback(
     (body: Record<string, unknown>) => {
+      const nextTitle = typeof body.title === "string" ? body.title : null;
+      if (nextTitle !== null && pendingTitleRef.current?.entryId === entryId && pendingTitleRef.current.title === nextTitle) return;
+      if (nextTitle !== null) pendingTitleRef.current = { entryId, title: nextTitle };
       applyOptimistic(body);
       setSaveState("saving");
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
@@ -235,6 +239,8 @@ export default function EntryPage() {
           setSaveState("error");
           setError(formatCloudError(err, "Could not save entry"));
           refresh();
+        }).finally(() => {
+          if (nextTitle !== null && pendingTitleRef.current?.entryId === entryId && pendingTitleRef.current.title === nextTitle) pendingTitleRef.current = null;
         });
     },
     [applyOptimistic, entryId, notebookId, orgId, refresh, setEntries, setError]
@@ -377,6 +383,7 @@ export default function EntryPage() {
   }
 
   const title = meta.title;
+  const headerActions = entryActions(entryId, { omitOpen: true });
   const savingMeta = saveState === "saving";
 
   return (
@@ -474,7 +481,7 @@ export default function EntryPage() {
           >
             <ChevronDown size={16} />
           </button>
-          <DropdownMenu items={entryActions(entryId)} />
+          {headerActions.length > 0 && <DropdownMenu items={headerActions} />}
         </div>
 
         <div

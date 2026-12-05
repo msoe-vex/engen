@@ -8,7 +8,6 @@ import {
   ExternalLink,
   Link2,
   Loader2,
-  Pencil,
   Play,
   Plus,
   RefreshCcw,
@@ -18,8 +17,10 @@ import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceCon
 import { NotebookSideRail } from "@/components/shell/NotebookSideRail";
 import { CompilePageSkeleton } from "@/components/shell/notebookPageSkeletons";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
-import { Alert, Button, IconButton, Skeleton, TextField } from "@/components/ui";
+import { Alert, Button, ContextMenu, DropdownMenu, IconButton, Skeleton, TextField, type MenuItem } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
+import { trashItems } from "@/lib/notebook/trashItems";
+import { changedPublicationLabel, getPublicationActions } from "@/lib/objectActions";
 import {
   cloudApi,
   type CompileExportSummary,
@@ -73,10 +74,11 @@ export function CloudNotebookCompiler() {
   const [orgSlug, setOrgSlug] = useState<string | null>(null);
   const [railTab, setRailTab] = useState<RailTab>("preview");
   const [publishBusy, setPublishBusy] = useState(false);
-  const [deleteExportId, setDeleteExportId] = useState<string | null>(null);
   const [revokeLinkId, setRevokeLinkId] = useState<string | null>(null);
   const [renamingExportId, setRenamingExportId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [ctx, setCtx] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const savingLabelsRef = useRef(new Set<string>());
   const [newLinkName, setNewLinkName] = useState("");
   const [newLinkExportId, setNewLinkExportId] = useState("");
   const [newLinkVisibility, setNewLinkVisibility] = useState<"unlisted" | "public">("unlisted");
@@ -315,20 +317,29 @@ export function CloudNotebookCompiler() {
   }
 
   async function saveExportLabel(exportId: string, label: string) {
-    if (!canManage || publishBusy || isArchived) return;
+    if (!canManage || isArchived || savingLabelsRef.current.has(exportId)) return;
+    const existing = exportsList.find((item) => item.id === exportId);
+    if (!existing) return;
+    const nextLabel = changedPublicationLabel(existing.label, formatExportLabel(existing), label);
+    if (nextLabel === undefined) {
+      setRenamingExportId(null);
+      return;
+    }
+    if (publishBusy) return;
+    savingLabelsRef.current.add(exportId);
     setPublishBusy(true);
     try {
       const updated = await cloudApi.patchCompileExport(orgId, notebookId, exportId, {
-        label: label.trim() || null,
+        label: nextLabel,
       });
       setExportsList((prev) =>
         prev.map((e) => (e.id === exportId ? { ...e, label: updated.label } : e))
       );
       setRenamingExportId(null);
-      showNotification("Version renamed", "success");
     } catch (err) {
       showNotification((err as Error).message, "error");
     } finally {
+      savingLabelsRef.current.delete(exportId);
       setPublishBusy(false);
     }
   }
@@ -398,28 +409,29 @@ export function CloudNotebookCompiler() {
     }
   }
 
-  async function confirmDeleteVersion() {
-    const exportId = deleteExportId;
-    if (!exportId || !canManage || publishBusy || isArchived) return;
-    setDeleteExportId(null);
+  async function trashVersion(version: CompileExportSummary) {
+    if (!canManage || publishBusy || isArchived) return;
     setPublishBusy(true);
+    const refreshVersions = () => {
+      void (async () => {
+        const next = await loadExports();
+        await Promise.all([loadPdf(next), loadShareLinks()]);
+        refresh();
+      })().catch((err) => setError((err as Error).message));
+    };
     try {
-      const result = await cloudApi.deleteCompileExport(orgId, notebookId, exportId);
-      setLatestExportId(result.latestExportId);
-      if (notebookSummary) {
-        setNotebookSummary({
+      await trashItems([{ id: version.id, title: formatExportLabel(version) }], async (id) => {
+        const result = await cloudApi.deleteCompileExport(orgId, notebookId, id);
+        setLatestExportId(result.latestExportId);
+        if (notebookSummary) setNotebookSummary({
           ...notebookSummary,
           publicAccess: result.publicAccess === "public" ? "unlisted" : result.publicAccess,
           publicExportId: result.publicExportId || undefined,
           latestExportId: result.latestExportId || undefined,
         });
-      }
-      showNotification("Version moved to Trash", "success");
-      const next = await loadExports(result.latestExportId || undefined);
-      await Promise.all([loadPdf(next), loadShareLinks()]);
-      refresh();
-    } catch (err) {
-      showNotification((err as Error).message, "error");
+        return result;
+      }, (id) => cloudApi.restoreCompileExport(orgId, notebookId, id), refreshVersions, setError,
+      { singular: "Version", plural: "versions", detail: "Undo restores the PDF only; any share-link changes remain." });
     } finally {
       setPublishBusy(false);
     }
@@ -427,6 +439,16 @@ export function CloudNotebookCompiler() {
 
   function sharePath(key: string) {
     return orgSlug ? `/o/${orgSlug}/n/${key}` : null;
+  }
+
+  function publicationActions(exp: CompileExportSummary): MenuItem[] {
+    const manageable = Boolean(canManage && !isArchived && !publishBusy);
+    return getPublicationActions(exp, {
+      onOpen: selectedExportId === exp.id ? undefined : () => { setSelectedExportId(exp.id); void loadPdf(exp.id); },
+      onRename: manageable ? () => { setRenamingExportId(exp.id); setRenameValue(exp.label || formatExportLabel(exp)); } : undefined,
+      onCreateLink: manageable ? () => { setNewLinkExportId(exp.id); setShowCreateLink(true); setRailTab("links"); } : undefined,
+      onTrash: manageable ? () => void trashVersion(exp) : undefined,
+    });
   }
 
   const atVersionLimit = exportsList.length >= MAX_COMPILE_EXPORTS;
@@ -679,8 +701,13 @@ export function CloudNotebookCompiler() {
                     const active = selectedExportId === exp.id;
                     const isLatest = latestExportId === exp.id;
                     const renaming = renamingExportId === exp.id;
+                    const actions = publicationActions(exp);
                     return (
-                      <li key={exp.id} className="group flex items-center gap-0.5">
+                      <li key={exp.id} className="group flex items-center gap-0.5" onContextMenu={(event) => {
+                        if (renaming || !actions.length) return;
+                        event.preventDefault();
+                        setCtx({ x: event.clientX, y: event.clientY, items: actions });
+                      }}>
                         {renaming ? (
                           <form
                             className="flex min-w-0 flex-1 items-center gap-1 px-1"
@@ -724,32 +751,7 @@ export function CloudNotebookCompiler() {
                             )}
                           </button>
                         )}
-                        {canManage && !isArchived && !renaming && (
-                          <>
-                            <IconButton
-                              className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                              title="Rename version"
-                              aria-label="Rename version"
-                              disabled={publishBusy}
-                              onClick={() => {
-                                setRenamingExportId(exp.id);
-                                setRenameValue(exp.label || formatExportLabel(exp));
-                              }}
-                            >
-                              <Pencil size={12} />
-                            </IconButton>
-                            <IconButton
-                              className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                              variant="danger"
-                              title="Delete version"
-                              aria-label="Delete version"
-                              disabled={publishBusy}
-                              onClick={() => setDeleteExportId(exp.id)}
-                            >
-                              <Trash2 size={12} />
-                            </IconButton>
-                          </>
-                        )}
+                        {!renaming && actions.length > 0 && <DropdownMenu ariaLabel={`Actions for ${formatExportLabel(exp)}`} items={actions} />}
                       </li>
                     );
                   })}
@@ -894,7 +896,7 @@ export function CloudNotebookCompiler() {
 
               {canManage && !isArchived && (
                 showCreateLink ? (
-                  <div className="space-y-3 rounded-xl border border-nb-primary/40 bg-nb-surface p-3.5 shadow-sm">
+                  <form className="space-y-3 rounded-xl border border-nb-primary/40 bg-nb-surface p-3.5 shadow-sm" onSubmit={(event) => { event.preventDefault(); if (!publishBusy && exportsList.length && orgSlug) void createLink(); }}>
                     <p className="text-xs font-bold text-nb-on-surface">Create New Share Link</p>
                     <TextField
                       label="Link Name"
@@ -936,11 +938,11 @@ export function CloudNotebookCompiler() {
                     </div>
                     <div className="flex gap-2 pt-1">
                       <Button
+                        type="submit"
                         size="sm"
                         variant="primary"
                         className="flex-1"
                         disabled={publishBusy || !exportsList.length || !orgSlug}
-                        onClick={() => void createLink()}
                       >
                         <Link2 size={14} className="mr-1" /> Create Link
                       </Button>
@@ -953,7 +955,7 @@ export function CloudNotebookCompiler() {
                         Cancel
                       </Button>
                     </div>
-                  </div>
+                  </form>
                 ) : (
                   <Button
                     size="sm"
@@ -997,19 +999,7 @@ export function CloudNotebookCompiler() {
         </div>
       </div>
 
-      <ConfirmationDialog
-        isOpen={Boolean(deleteExportId)}
-        title="Move version to Trash?"
-        message={
-          shareLinks.some((l) => l.exportId === deleteExportId)
-            ? "Share links pointing at this version will move to the next latest PDF, or be revoked if none remain."
-            : "Move this saved PDF to Trash? You can restore it later."
-        }
-        variant="danger"
-        confirmLabel="Move to Trash"
-        onConfirm={() => void confirmDeleteVersion()}
-        onCancel={() => setDeleteExportId(null)}
-      />
+      <ContextMenu open={Boolean(ctx)} x={ctx?.x ?? 0} y={ctx?.y ?? 0} items={ctx?.items ?? []} onClose={() => setCtx(null)} />
       <ConfirmationDialog
         isOpen={Boolean(revokeLinkId)}
         title="Revoke share link?"

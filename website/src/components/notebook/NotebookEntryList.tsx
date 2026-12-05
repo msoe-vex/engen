@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEntryActions } from "@/components/notebook/useEntryActions";
+import { trashEntries } from "@/lib/notebook/trashItems";
 import {
   useEffect,
   useMemo,
@@ -1087,43 +1088,13 @@ export function NotebookEntryList({
   }
 
   function moveEntriesToTrash(ids: string[]) {
-    const targets = ids.filter((id) => entries[id] && !isEntryTrashed(entries[id]));
+    const targets = ids.filter((id) => entries[id] && !isEntryTrashed(entries[id]))
+      .map((id) => ({ id, title: entries[id].title || "Untitled" }));
     if (!targets.length) return;
-    const deletedAt = new Date().toISOString();
-    setEntries?.((prev) => {
-      const next = { ...prev };
-      for (const id of targets) {
-        if (!next[id]) continue;
-        next[id] = { ...next[id], deletedAt };
-      }
-      return next;
-    });
     clearSelection();
-    if (activeEntryId && targets.includes(activeEntryId)) {
-      router.push(basePath);
-    }
-    const titles = Object.fromEntries(
-      targets.map((id) => [id, entries[id]?.title || "Untitled"])
-    );
-    void Promise.all(targets.map((id) => cloudApi.deleteEntry(orgId, notebookId, id)))
-      .then(() => {
-        // Prefer SSE upsert; soft refresh keeps deletedAt from the API.
-        refresh();
-        const label =
-          targets.length === 1
-            ? `Moved “${titles[targets[0]]}” to Trash`
-            : `Moved ${targets.length} items to Trash`;
-        showNotification(label, "success", {
-          action: {
-            label: "View Trash",
-            onClick: () => router.push(`${basePath}/trash`),
-          },
-        });
-      })
-      .catch((err) => {
-        setError((err as Error).message);
-        refresh();
-      });
+    void trashEntries(orgId, notebookId, targets, refresh, setError).then((deleted) => {
+      if (activeEntryId && deleted.includes(activeEntryId)) router.push(basePath);
+    });
   }
 
   function deleteFolderNow(folderId: string) {
@@ -1173,14 +1144,7 @@ export function NotebookEntryList({
   }
 
   function bulkDelete() {
-    const ids = [...selectedIds];
-    if (!ids.length) return;
-    showConfirm(
-      `Move ${ids.length} items to Trash?`,
-      "Selected entries and templates will move to Trash. You can restore them later.",
-      () => moveEntriesToTrash(ids),
-      "danger"
-    );
+    moveEntriesToTrash([...selectedIds]);
   }
 
   function bulkMove(folderId: string | null) {

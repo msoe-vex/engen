@@ -293,7 +293,7 @@ export type ProjectPhase = {
   color: string;
   order: number;
   /** Soft-hide from pickers; entries may still reference the phase id. */
-  deletedAt?: string | null;
+  deletedAt?: Trashable["deletedAt"];
 };
 
 /**

@@ -3,11 +3,11 @@
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/40
 - **Status:** Implemented locally; awaiting review and merge.
 
-Shared builders cover organization and notebook lists and headers, entry explorer/calendar/editor, entry and rubric Trash, contributors, and Judge. The member editor combines profile, role, and photo controls. Contributors are a credits list, not an access-role list. Asset management is outside this issue's scope. Calendar date actions remain additional to the common entry actions; ZIP import is a separate notebook header control.
+Shared builders cover organization and notebook lists and headers, entry explorer/calendar/editor, entry and rubric Trash, contributors, and Judge. The member editor combines profile, role, and photo controls. Contributors are a credits list, not an access-role list. Asset management is outside this issue's scope. Actions may be omitted when redundant or unavailable on a surface: calendar date actions are additional, Open is omitted on an open object's header, and ZIP import is available in the notebook header where its file picker is mounted.
 
 ## Trashable interface
 
-`Trashable` is a separate persisted-data interface implemented structurally by entry metadata, rubrics, grades, and compiled publications. Its `deletedAt` timestamp identifies items in Trash. Each object's service handles its own restore and permanent cleanup; permanent-delete routes reject live objects. Trash can be filtered by type, name, and deletion date. Legacy trashed contributors and phases remain accessible for recovery, but new removals do not use this contract. See [FR-trash](../../specs/features/FR-trash.md) for lifecycle behavior.
+`Trashable` is a separate persisted-data interface implemented structurally by entry metadata, rubrics, grades, compiled publications, and phases. Its `deletedAt` timestamp identifies items in Trash. Each object's service handles its own restore and permanent cleanup; permanent-delete routes reject live objects. Trash can be filtered by type, name, and deletion date. Legacy trashed contributors remain accessible for recovery. See [FR-trash](../../specs/features/FR-trash.md) for lifecycle behavior.
 
 ## Plan
 - Consolidate object actions and connect the same actions to their existing dropdown and context-menu surfaces, preserving permissions and confirmation flows.
@@ -15,9 +15,13 @@ Shared builders cover organization and notebook lists and headers, entry explore
 - Update feature and API documentation. Leaving an organization requires allowing members to remove their own membership while retaining the last-owner guard.
 - Add an opt-in Trashable lifecycle for entries, rubrics, grades, and compiled publications, with type-specific restore and purge behavior and a server-side requirement that purge only accepts trashed objects.
 - Add Trash filters for object type, name, and deletion date. Preserve access to previously trashed legacy contributors and phases.
+- Let form fields submit on Enter, keep Import ZIP in the notebook menu, omit redundant Open actions, and offer Undo after moving entries to Trash.
+- Offer immediate Trash with Undo for rubrics, grades, and publications; disclose that publication Undo does not reverse share-link changes.
+- Refresh the active Judge sidebar on rubric Trash and restore events; use shared publication actions with a shortcut to create a share link, and avoid unchanged blur saves and routine save notifications.
+- Make phases trashable with Undo. Treat trashed phases as unavailable in pickers and validation; restore revalidates entries. Protect unsaved settings and verify lifecycle permissions and behavior.
 
 ## Details
-Define a shared action/menu interface per object type across cards, sidebars, and headers so every surface renders the exact same options for a given object and permission level.
+Define a shared action/menu interface per object type across cards, sidebars, and headers. Use consistent actions and permission checks, while allowing each surface to omit unavailable or redundant actions.
 
 ### 1. Objects Needing Action & Context Menus
 - **Organizations:** Open, Settings, People, Leave / Delete.

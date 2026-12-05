@@ -211,13 +211,9 @@ export default function NotebookTrashPage() {
   }
 
   function restorePhase(id: string) {
-    const phases = { ...((notebookSummary?.phases || {}) as Record<string, ProjectPhase>) };
-    const cur = phases[id];
-    if (!cur) return;
     setBusy(true);
-    phases[id] = { ...cur, deletedAt: null };
     void cloudApi
-      .patchNotebook(orgId, notebookId, { phases })
+      .restorePhase(orgId, notebookId, id)
       .then(() => {
         refresh();
         showNotification("Phase restored", "success");
@@ -227,12 +223,9 @@ export default function NotebookTrashPage() {
   }
 
   function purgePhase(id: string) {
-    const phases = { ...((notebookSummary?.phases || {}) as Record<string, ProjectPhase>) };
-    if (!(id in phases)) return;
     setBusy(true);
-    delete phases[id];
     void cloudApi
-      .patchNotebook(orgId, notebookId, { phases })
+      .purgePhase(orgId, notebookId, id)
       .then(() => {
         refresh();
         showNotification("Phase permanently deleted", "success");
@@ -257,17 +250,13 @@ export default function NotebookTrashPage() {
       for (const id of entryIds) delete next[id];
       return next;
     });
-    const phases = { ...((notebookSummary?.phases || {}) as Record<string, ProjectPhase>) };
-    for (const id of phaseIds) delete phases[id];
     void Promise.all([
       ...entryIds.map((id) => cloudApi.purgeEntry(orgId, notebookId, id)),
       ...rubricIds.map((id) => cloudApi.purgeRubric(orgId, notebookId, id)),
       ...memberIds.map((id) => cloudApi.purgeNotebookMember(orgId, notebookId, id)),
       ...gradeIds.map((id) => cloudApi.purgeJudgment(orgId, notebookId, id)),
       ...publicationIds.map((id) => cloudApi.purgeCompileExport(orgId, notebookId, id)),
-      phaseIds.length
-        ? cloudApi.patchNotebook(orgId, notebookId, { phases })
-        : Promise.resolve(null),
+      (async () => { for (const id of phaseIds) await cloudApi.purgePhase(orgId, notebookId, id); })(),
     ])
       .then(() => {
         refresh();

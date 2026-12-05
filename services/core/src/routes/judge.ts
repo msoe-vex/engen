@@ -353,6 +353,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       }
       const ts = nowIso();
       await store().update(path, { deletedAt: ts, updatedAt: ts });
+      publishNotebookEvent(orgId, notebookId, { type: "rubrics.changed", at: ts });
       return { ok: true, id: rubricId, deletedAt: ts };
     }
   );
@@ -376,6 +377,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       }
       const ts = nowIso();
       await store().update(path, { deletedAt: null, updatedAt: ts });
+      publishNotebookEvent(orgId, notebookId, { type: "rubrics.changed", at: ts });
       return { ...prev, id: rubricId, deletedAt: null, updatedAt: ts };
     }
   );
@@ -400,6 +402,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
         await storage.deleteObject(prev.sourceGcsPath);
       }
       await store().delete(path);
+      publishNotebookEvent(orgId, notebookId, { type: "rubrics.changed", at: nowIso() });
       return { ok: true };
     }
   );
@@ -527,7 +530,8 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       const existing = await store().get(path);
       if (!existing) return reply.code(404).send({ error: "not found" });
       if (existing.status === "running") return reply.code(409).send({ error: "cannot trash a running grade" });
-      if (!existing.deletedAt) await store().update(path, { deletedAt: nowIso() });
+      if (existing.deletedAt) return { ok: true, alreadyTrashed: true };
+      await store().update(path, { deletedAt: nowIso() });
       return { ok: true };
     }
   );

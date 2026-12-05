@@ -73,7 +73,7 @@ describe("shouldResyncValidationOnPhaseChange", () => {
     ).toBe(true);
   });
 
-  it("does not resync when restoring a soft-deleted phase into a non-empty active set", () => {
+  it("resyncs when restoring a soft-deleted phase into a non-empty active set", () => {
     expect(
       shouldResyncValidationOnPhaseChange(
         {
@@ -82,7 +82,7 @@ describe("shouldResyncValidationOnPhaseChange", () => {
         },
         { p1: { name: "Ideate", order: 0 }, p2: { name: "Build", order: 1, deletedAt: null } }
       )
-    ).toBe(false);
+    ).toBe(true);
   });
 });
 
@@ -106,6 +106,13 @@ describe("validateEntryMetadataFields phase rules", () => {
         { p1: { name: "Ideate", order: 0 } }
       )
     ).toEqual([]);
+  });
+
+  it("marks an entry invalid when its phase is trashed, even if no active phases remain", () => {
+    const entry = { ...completeEntry, phase: "gone" };
+    expect(validateEntryMetadataFields(entry, { gone: { name: "X", order: 0, deletedAt: "2026-01-01" } })).toContain("Entry phase is required.");
+    expect(validateEntryMetadataFields(entry, {})).toContain("Entry phase is required.");
+    expect(validateEntryMetadataFields(entry, { gone: { name: "X", order: 0 } })).toEqual([]);
   });
 
   it("entry meta change resync merges metadata errors and keeps content errors", () => {

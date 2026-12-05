@@ -228,6 +228,12 @@ export default function AccountProfilePage() {
           label="Display name"
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing && !saving && isDirty) {
+              event.preventDefault();
+              void save();
+            }
+          }}
           placeholder="Your name"
         />
         <p className="text-nb-caption text-nb-on-surface-variant">
@@ -359,6 +365,12 @@ export default function AccountProfilePage() {
             label="Add email"
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing && !saving && newEmail.trim()) {
+                event.preventDefault();
+                void addEmail();
+              }
+            }}
             placeholder="you@school.edu"
           />
           <Button size="sm" variant="secondary" disabled={saving || !newEmail.trim()} onClick={() => void addEmail()}>

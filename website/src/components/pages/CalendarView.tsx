@@ -939,7 +939,13 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
         title="Change date"
         size="sm"
       >
-        <div className="flex flex-col gap-4">
+        <form className="flex flex-col gap-4" onSubmit={(event) => {
+          event.preventDefault();
+          if (!dateEditor?.date) return;
+          const { id, date } = dateEditor;
+          setDateEditor(null);
+          void moveEntryToDate(id, date);
+        }}>
           <p className="text-nb-caption text-nb-on-surface-variant">
             {dateEditor?.title || "Entry"}
           </p>
@@ -971,21 +977,15 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
               Cancel
             </Button>
             <Button
-              type="button"
+              type="submit"
               variant="primary"
               size="sm"
               disabled={!dateEditor?.date}
-              onClick={() => {
-                if (!dateEditor?.date) return;
-                const { id, date } = dateEditor;
-                setDateEditor(null);
-                void moveEntryToDate(id, date);
-              }}
             >
               Save
             </Button>
           </div>
-        </div>
+        </form>
       </Dialog>
 
 

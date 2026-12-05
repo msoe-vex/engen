@@ -20,11 +20,9 @@ import { CSS } from "@dnd-kit/utilities";
 import * as LucideIcons from "lucide-react";
 import { GripVertical, Plus, Search, Shapes, Trash2, type LucideIcon } from "lucide-react";
 import { Button, IconButton } from "@/components/ui";
-import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { useAppDndSensors } from "@/lib/dnd/dndSensors";
-import { AVAILABLE_ICONS } from "@/lib/notebook/phases";
+import { AVAILABLE_ICONS, updatePhases } from "@/lib/notebook/phases";
 import type { ProjectPhase } from "@engineering-notebook/shared";
-import { updatePhases } from "@/lib/notebook/phaseMap";
 
 export type PhaseRow = ProjectPhase & { id: string };
 
@@ -379,14 +377,15 @@ function SortablePhase({
 export function NotebookPhasesEditor({
   value,
   onChange,
+  onTrash,
 }: {
   value: Record<string, ProjectPhase> | undefined;
   onChange: (phases: Record<string, ProjectPhase>) => void;
+  onTrash: (id: string) => void;
 }) {
   const [phases, setPhases] = useState<PhaseRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overlayWidth, setOverlayWidth] = useState<number | null>(null);
-  const [removeId, setRemoveId] = useState<string | null>(null);
   const sensors = useAppDndSensors(sortableKeyboardCoordinates);
   const draggingRef = useRef(false);
 
@@ -469,13 +468,13 @@ export function NotebookPhasesEditor({
             variant="ghost"
             onClick={() =>
               emit(
-                STARTER_PHASES.map((p) => ({
+                [...phases, ...STARTER_PHASES.map((p) => ({
                   ...p,
                   id:
                     typeof crypto !== "undefined" && "randomUUID" in crypto
                       ? crypto.randomUUID()
                       : `${p.id}-${Date.now()}`,
-                }))
+                }))]
               )
             }
           >
@@ -505,7 +504,7 @@ export function NotebookPhasesEditor({
                   onChange={(id, patch) =>
                     emit(phases.map((row) => (row.id === id ? { ...row, ...patch } : row)))
                   }
-                  onRemove={setRemoveId}
+                  onRemove={onTrash}
                 />
               ))}
             </div>
@@ -519,7 +518,6 @@ export function NotebookPhasesEditor({
           </DragOverlay>
         </DndContext>
       )}
-      <ConfirmationDialog isOpen={Boolean(removeId)} title="Remove phase?" message="This permanently removes the phase. Entries may still reference it until their phase is changed." confirmLabel="Remove phase" variant="danger" onCancel={() => setRemoveId(null)} onConfirm={() => { if (removeId) emit(phases.filter((phase) => phase.id !== removeId)); setRemoveId(null); }} />
     </div>
   );
 }

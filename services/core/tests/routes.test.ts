@@ -9,6 +9,7 @@ import { registerUserRoutes } from "../src/routes/user.js";
 import { registerAdminRoutes } from "../src/routes/admin.js";
 import { registerOrgRoutes } from "../src/routes/org.js";
 import { registerJudgeUserRoutes } from "../src/routes/judge.js";
+import { subscribeNotebookEvents } from "../src/realtime/notebookEvents.js";
 import { createNotificationPort } from "../src/notifications/notificationPort.js";
 
 class MemoryDocStore implements DocumentStore {
@@ -90,6 +91,28 @@ describe("Core API routes", () => {
     await registerJudgeUserRoutes(app, storage);
   });
 
+  it("invalidates references to trashed phases, restores them, and requires Trash before purge", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    const phase = { name: "Design", description: "", iconName: "Shapes", color: "#000000", order: 0 };
+    await store.set("org/o1/notebook/n1", { name: "Notebook", phases: { p1: phase } });
+    await store.set("org/o1/notebook/n1/entry/e1", { title: "Entry", authors: ["u1"], date: "2026-01-01", phase: "p1", isValid: true });
+    const headers = { authorization: "Bearer user-tok" };
+    const base = "/org/o1/notebook/n1";
+    expect((await app.inject({ method: "DELETE", url: `${base}/phases/p1/permanent`, headers })).statusCode).toBe(409);
+    expect((await app.inject({ method: "PATCH", url: base, headers, payload: { phases: {} } })).statusCode).toBe(409);
+    expect((await app.inject({ method: "PATCH", url: base, headers, payload: { phases: { p1: { ...phase, deletedAt: "2026-01-01" } } } })).statusCode).toBe(409);
+    expect((await app.inject({ method: "DELETE", url: `${base}/phases/p1`, headers })).statusCode).toBe(200);
+    expect((await store.get("org/o1/notebook/n1/entry/e1"))?.isValid).toBe(false);
+    expect((await app.inject({ method: "POST", url: `${base}/phases/p1/restore`, headers })).statusCode).toBe(200);
+    expect((await store.get("org/o1/notebook/n1/entry/e1"))?.isValid).toBe(true);
+    expect((await app.inject({ method: "DELETE", url: `${base}/phases/p1`, headers })).statusCode).toBe(200);
+    expect((await app.inject({ method: "DELETE", url: `${base}/phases/p1/permanent`, headers })).statusCode).toBe(200);
+    const entry = await store.get("org/o1/notebook/n1/entry/e1");
+    expect(entry?.phase).toBe("p1");
+    expect(entry?.isValid).toBe(false);
+  });
+
   it("requires Trash before permanently deleting supported objects and allows restore", async () => {
     await store.set("org/o1", { name: "Org" });
     await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
@@ -111,6 +134,7 @@ describe("Core API routes", () => {
       expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}/permanent`, headers })).statusCode).toBe(409);
       expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}`, headers })).statusCode).toBe(200);
       expect((await store.get(object.doc))?.deletedAt).toBeTruthy();
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}`, headers })).json()).toMatchObject({ alreadyTrashed: true });
       if (object.path === "judgments/g1") {
         expect((await app.inject({ method: "GET", url: `${base}/judgments`, headers })).json()).toHaveLength(0);
         expect((await app.inject({ method: "GET", url: `${base}/judgments?trashed=1`, headers })).json()).toHaveLength(1);
@@ -143,6 +167,23 @@ describe("Core API routes", () => {
     const result = await app.inject({ method: "DELETE", url: "/org/o1/notebook/n1/exports/p1/permanent", headers: { authorization: "Bearer user-tok" } });
     expect(result.statusCode).toBe(500);
     expect(await store.get("org/o1/notebook/n1/compileExport/p1")).toBeTruthy();
+  });
+
+  it("broadcasts rubric Trash and restore changes to the active notebook", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    await store.set("org/o1/notebook/n1/rubric/r1", { name: "Rubric", status: "ready" });
+    const write = vi.fn();
+    const unsubscribe = subscribeNotebookEvents("o1", "n1", { write, writableEnded: false } as unknown as Parameters<typeof subscribeNotebookEvents>[2]);
+    try {
+      const headers = { authorization: "Bearer user-tok" };
+      expect((await app.inject({ method: "DELETE", url: "/org/o1/notebook/n1/rubric/r1", headers })).statusCode).toBe(200);
+      expect((await app.inject({ method: "POST", url: "/org/o1/notebook/n1/rubric/r1/restore", headers })).statusCode).toBe(200);
+      expect(write.mock.calls.filter(([chunk]) => String(chunk).includes("event: rubrics.changed"))).toHaveLength(2);
+    } finally {
+      unsubscribe();
+    }
   });
 
   it("allows members to leave only themselves and protects the last owner", async () => {

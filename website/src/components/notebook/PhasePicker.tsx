@@ -27,7 +27,7 @@ export function PhasePicker({
   const phaseList = useMemo(() => (phases ? getPhases(phases) : []), [phases]);
   const phaseConfig = useMemo(() => getPhaseConfig(phaseList), [phaseList]);
   const active = phaseId ? phaseConfig[phaseId] : null;
-  const activePhase = phaseId && phases?.[phaseId] ? phases[phaseId] : null;
+  const activePhase = phaseId && phases?.[phaseId] && !phases[phaseId].deletedAt ? phases[phaseId] : null;
   const ActiveIcon = active?.icon;
 
   useEffect(() => {

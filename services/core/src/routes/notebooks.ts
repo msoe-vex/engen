@@ -230,6 +230,18 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       "Only admins and owners can edit notebook settings and contributors"
     );
     const body = request.body as Partial<NotebookSummary>;
+    if (body.phases !== undefined) {
+      if (!body.phases || typeof body.phases !== "object" || Array.isArray(body.phases)) {
+        return reply.code(400).send({ error: "phases must be an object" });
+      }
+      const previous = existing.phases || {};
+      if (Object.keys(previous).some((id) => !(id in body.phases!))) {
+        return reply.code(409).send({ error: "Use the phase Trash actions to remove a phase" });
+      }
+      if (Object.keys(previous).some((id) => Boolean(previous[id]?.deletedAt) !== Boolean(body.phases![id]?.deletedAt))) {
+        return reply.code(409).send({ error: "Use the phase Trash actions to change a phase's deleted state" });
+      }
+    }
     const patch: Record<string, unknown> = { updatedAt: nowIso() };
     for (const key of [
       "name",
@@ -352,6 +364,36 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     }
     return merged;
   });
+
+  async function mutatePhase(request: import("fastify").FastifyRequest, reply: import("fastify").FastifyReply, action: "trash" | "restore" | "purge") {
+    const user = getUser(request);
+    const { orgId, notebookId, phaseId } = request.params as { orgId: string; notebookId: string; phaseId: string };
+    const { role } = await assertNotebookWritable(user, orgId, notebookId);
+    assertOrgAdminPlus(role, user, "Only admins and owners can edit notebook phases");
+    const path = notebookPath(orgId, notebookId);
+    const notebook = await store().get(path);
+    if (!notebook) return reply.code(404).send({ error: "not found" });
+    const phases = { ...((notebook.phases || {}) as NonNullable<NotebookSummary["phases"]>) };
+    const phase = phases[phaseId];
+    if (!phase) return reply.code(404).send({ error: "phase not found" });
+    if (action === "trash" && phase.deletedAt) return { ok: true, alreadyTrashed: true };
+    if (action === "restore" && !phase.deletedAt) return { ok: true, alreadyRestored: true };
+    if (action === "purge") {
+      if (!phase.deletedAt) return reply.code(409).send({ error: "phase must be in trash before permanent deletion" });
+      delete phases[phaseId];
+    } else {
+      phases[phaseId] = { ...phase, deletedAt: action === "trash" ? nowIso() : null };
+    }
+    const updatedAt = nowIso();
+    await store().update(path, { phases, updatedAt });
+    if (action !== "purge") await revalidateNotebookEntryMetadata(orgId, notebookId, phases);
+    publishNotebookEvent(orgId, notebookId, { type: "notebook.updated", notebook: { id: notebookId, phases, updatedAt }, at: updatedAt });
+    return { ok: true, phases };
+  }
+
+  app.delete("/org/:orgId/notebook/:notebookId/phases/:phaseId", (request, reply) => mutatePhase(request, reply, "trash"));
+  app.post("/org/:orgId/notebook/:notebookId/phases/:phaseId/restore", (request, reply) => mutatePhase(request, reply, "restore"));
+  app.delete("/org/:orgId/notebook/:notebookId/phases/:phaseId/permanent", (request, reply) => mutatePhase(request, reply, "purge"));
 
   app.post("/org/:orgId/notebook/:notebookId/archive", async (request, reply) => {
     const user = getUser(request);

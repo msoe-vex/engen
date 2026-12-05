@@ -1,14 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
-import { getEntryActions, getNotebookActions, getNotebookContributorActions, getOrgActions, getOrgMemberActions, getTrashItemActions } from "../src/lib/objectActions";
+import { getEntryActions, getNotebookActions, getNotebookContributorActions, getOrgActions, getOrgMemberActions, getPublicationActions, getTrashItemActions } from "../src/lib/objectActions";
 
 describe("object actions", () => {
+  it("offers a publication share-link shortcut through the common action builder", () => {
+    const createLink = vi.fn();
+    const actions = getPublicationActions({}, { onRename: vi.fn(), onCreateLink: createLink, onTrash: vi.fn() });
+    expect(actions.map((item) => item.id)).toEqual(["rename", "create-link", "sep", "trash"]);
+    actions.find((item) => item.id === "create-link")?.onSelect?.();
+    expect(createLink).toHaveBeenCalledOnce();
+    expect(getPublicationActions({}, { onOpen: vi.fn() }).map((item) => item.id)).toEqual(["open"]);
+  });
   it("allows export but blocks import and management actions for read-only notebooks", () => {
-    const ctx = { canManage: true, isArchived: true, onOpen: vi.fn(), onExport: vi.fn(), onToggleArchive: vi.fn() };
+    const ctx = { canManage: true, isArchived: true, onOpen: vi.fn(), onExport: vi.fn(), onImport: vi.fn(), onToggleArchive: vi.fn() };
     const archived = getNotebookActions({}, ctx);
     expect(archived.map((item) => item.id)).toEqual(["open", "export", "archive"]);
     expect(archived.find((item) => item.id === "archive")?.label).toBe("Unarchive");
     expect(getNotebookActions({}, { ...ctx, canManage: false }).map((item) => item.id)).toEqual(["open", "export"]);
-    expect(getNotebookActions({}, { ...ctx, isArchived: false }).map((item) => item.id)).toEqual(["open", "export", "archive"]);
+    expect(getNotebookActions({}, { ...ctx, isArchived: false }).map((item) => item.id)).toEqual(["open", "export", "import", "archive"]);
+    expect(getNotebookActions({}, { ...ctx, isArchived: false, onOpen: undefined }).map((item) => item.id)).toEqual(["export", "import", "archive"]);
   });
   it("offers contributor editing and removal only when manageable", () => {
     const onEditUser = vi.fn();
@@ -37,6 +46,7 @@ describe("object actions", () => {
     const actions = getEntryActions({}, { ...ctx, canEdit: true, omitFromCompile: true });
     expect(actions.find((item) => item.id === "omit-compile")?.label).toBe("Include in PDF");
     expect(actions.find((item) => item.id === "trash")?.danger).toBe(true);
+    expect(getEntryActions({}, { ...ctx, canEdit: true, onOpen: undefined }).some((item) => item.id === "open")).toBe(false);
   });
 
   it("prevents restore and permanent deletion while trash is read-only", () => {

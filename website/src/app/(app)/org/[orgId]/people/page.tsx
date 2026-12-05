@@ -285,6 +285,22 @@ export default function OrgPeoplePage() {
     });
   }
 
+  function saveMember() {
+    if (editBusy || !editMember) return;
+    setEditBusy(true);
+    const payload: { displayName?: string; title?: string | null } = {
+      displayName: editDisplayName.trim(),
+    };
+    if (canManage && (isOwner || editMember.role !== "owner")) {
+      payload.title = editTitle.trim() || null;
+    }
+    void cloudApi.patchMember(orgId, editMember.uid, payload).then(() => {
+      if (canManage && editRole !== editMember.role) checkAndSetRole(editMember.uid, editRole);
+      setEditMember(null);
+      refresh();
+    }).catch((err) => setError((err as Error).message)).finally(() => setEditBusy(false));
+  }
+
   function openCtx(e: ReactMouseEvent, items: MenuItem[]) {
     e.preventDefault();
     setCtx({ x: e.clientX, y: e.clientY, items });
@@ -471,34 +487,15 @@ export default function OrgPeoplePage() {
             </Button>
             <Button
               disabled={editBusy}
-              onClick={() => {
-                if (!editMember) return;
-                setEditBusy(true);
-                const payload: { displayName?: string; title?: string | null } = {
-                  displayName: editDisplayName.trim(),
-                };
-                if (canManage && (isOwner || editMember.role !== "owner")) {
-                  payload.title = editTitle.trim() || null;
-                }
-                void cloudApi
-                  .patchMember(orgId, editMember.uid, payload)
-                  .then(() => {
-                    if (canManage && editRole !== editMember.role) {
-                      checkAndSetRole(editMember.uid, editRole);
-                    }
-                    setEditMember(null);
-                    refresh();
-                  })
-                  .catch((err) => setError((err as Error).message))
-                  .finally(() => setEditBusy(false));
-              }}
+              type="submit"
+              form="edit-org-member"
             >
               {editBusy ? "Saving…" : "Save"}
             </Button>
           </div>
         }
       >
-        <div className="space-y-4 py-1">
+        <form id="edit-org-member" className="space-y-4 py-1" onSubmit={(event) => { event.preventDefault(); saveMember(); }}>
           <TextField
             label="Display name"
             value={editDisplayName}
@@ -530,7 +527,7 @@ export default function OrgPeoplePage() {
               emptyLabel="Photo"
             />
           )}
-        </div>
+        </form>
       </Dialog>
 
       <ConfirmationDialog

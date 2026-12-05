@@ -333,14 +333,14 @@ export function OrgCatalogManager({
             <Button variant="ghost" disabled={busy} onClick={() => setEditor(null)}>
               Cancel
             </Button>
-            <Button variant="primary" disabled={busy} onClick={() => void saveItem()}>
+            <Button type="submit" form="org-catalog-editor" variant="primary" disabled={busy}>
               {busy ? "Saving…" : editor?.mode === "add" ? "Add" : "Save"}
             </Button>
           </div>
         }
       >
         {editor ? (
-          <div className="grid gap-3">
+          <form id="org-catalog-editor" className="grid gap-3" onSubmit={(event) => { event.preventDefault(); if (!busy) void saveItem(); }}>
             {cfg.fields.map((f) => (
               <TextField
                 key={f}
@@ -380,7 +380,7 @@ export function OrgCatalogManager({
                 emptyLabel="Image"
               />
             ) : null}
-          </div>
+          </form>
         ) : null}
       </Dialog>
 

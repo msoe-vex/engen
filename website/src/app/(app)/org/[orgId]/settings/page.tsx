@@ -233,6 +233,13 @@ export default function OrgSettingsPage() {
 
   const showSave = tab === "general" || tab === "public";
 
+  function handleSettingsEnter(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing && showSave && !busy && isDirty) {
+      event.preventDefault();
+      void save();
+    }
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -283,6 +290,7 @@ export default function OrgSettingsPage() {
           }
         >
           <TextField
+            onKeyDown={handleSettingsEnter}
             label="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -325,6 +333,7 @@ export default function OrgSettingsPage() {
           }
         >
           <TextField
+            onKeyDown={handleSettingsEnter}
             label="Slug"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
@@ -347,18 +356,21 @@ export default function OrgSettingsPage() {
             emptyLabel="Logo"
           />
           <TextField
+            onKeyDown={handleSettingsEnter}
             label="Announcement"
             value={announcement}
             onChange={(e) => setAnnouncement(e.target.value)}
             placeholder="Banner text"
           />
           <TextField
+            onKeyDown={handleSettingsEnter}
             label="Announcement link"
             value={announcementHref}
             onChange={(e) => setAnnouncementHref(e.target.value)}
             placeholder="https://…"
           />
           <TextField
+            onKeyDown={handleSettingsEnter}
             label="About"
             value={about}
             onChange={(e) => setAbout(e.target.value)}
@@ -367,23 +379,27 @@ export default function OrgSettingsPage() {
           <div className="grid gap-3 rounded-nb-lg border border-nb-outline-variant/30 bg-nb-surface-low/40 p-4">
             <p className="text-nb-label font-semibold text-nb-on-surface">Call to action</p>
             <TextField
+            onKeyDown={handleSettingsEnter}
               label="Heading"
               value={ctaTitle}
               onChange={(e) => setCtaTitle(e.target.value)}
               placeholder="Get involved"
             />
             <TextField
+            onKeyDown={handleSettingsEnter}
               label="Supporting text"
               value={ctaBody}
               onChange={(e) => setCtaBody(e.target.value)}
             />
             <TextField
+            onKeyDown={handleSettingsEnter}
               label="Join link"
               value={ctaJoin}
               onChange={(e) => setCtaJoin(e.target.value)}
               placeholder="https://…"
             />
             <TextField
+            onKeyDown={handleSettingsEnter}
               label="Donate link"
               value={ctaDonate}
               onChange={(e) => setCtaDonate(e.target.value)}

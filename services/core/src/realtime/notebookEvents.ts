@@ -1,6 +1,7 @@
 import type { ServerResponse } from "node:http";
 
 export type NotebookRealtimeEvent =
+  | { type: "rubrics.changed"; at: string }
   | {
       type: "entry.upserted";
       entryId: string;

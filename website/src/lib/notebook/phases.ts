@@ -3,6 +3,14 @@ import { LucideIcon } from "lucide-react";
 import { Identified, ProjectPhase, DEFAULT_PHASES, sortedPhases } from "./metadata";
 export { DEFAULT_PHASES };
 
+/** Keep older trashed phases recoverable while saving the active list. */
+export function updatePhases(active: Array<ProjectPhase & { id: string }>, previous: Record<string, ProjectPhase>): Record<string, ProjectPhase> {
+  const result: Record<string, ProjectPhase> = {};
+  for (const [id, phase] of Object.entries(previous)) if (phase.deletedAt) result[id] = phase;
+  for (const { id, ...phase } of active) result[id] = { ...phase, deletedAt: null };
+  return result;
+}
+
 
 export const AVAILABLE_ICONS = [
   "Goal", "Brain", "PencilRuler", "Hammer", "SearchCheck", "Zap", "Lightbulb", "Target",

@@ -22,6 +22,7 @@ Users authenticate via **Better Auth** (with Firestore metadata store, Passkeys/
 ## User-facing behavior
 
 - Website auth chrome: email & password; **dev token** (local); **forgot password** → reset email → set new password (planned)
+- Enter submits the active email/password, password-reset, two-factor, or local-token form.
 - Email verification enforced for primary email; `EmailVerificationScreen` with status, working resend (client sessionStorage cooldown + Core `/user/me/verification/resend-gate`), local bypass in development only
 - **Social sign-in** (planned): at least GitHub and Google; LinkedIn if OIDC is practical — buttons on auth chrome
 - **Account linking** (planned): from Account settings, link/unlink providers; clear error if provider identity belongs to another user

@@ -23,8 +23,8 @@ Notebook accessors.
 - Double-click entry/folder label to rename inline
 - Toast + refresh/revert on reorder failure
 - Multi-select: Ctrl/Cmd click toggle, Shift click range; bulk Move… / Delete via context menu (no selection toolbar)
-- Entry menus share the same open, rename, compile visibility, template, duplicate, move, and Trash actions in the explorer, calendar, and editor; calendar entries also offer date actions. Archived notebooks expose only Open.
-- Entry delete (single/bulk) moves to **Trash** ([FR-trash](./FR-trash.md)); folder delete promotes children (no toast Undo — confirm dialog only)
+- Entry menus share rename, compile visibility, template, duplicate, move, and Trash actions; Open is omitted in the opened entry header, and calendar entries also offer date actions. Archived notebooks expose only Open where useful.
+- Entry delete (single/bulk) moves to **Trash** without a confirmation and shows an Undo notification; folder delete promotes children and retains its confirmation.
 - Phone (&lt; `md`): full-screen list when no entry open; overlay drawer when an entry is open (list control + Entries tab)
 - Desktop: double-click the explorer ↔ main resize handle to reset width (default 22/78)
 

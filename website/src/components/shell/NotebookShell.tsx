@@ -737,15 +737,11 @@ export function NotebookShell({ children }: { children: ReactNode }) {
       orgName,
       notebookName,
       isArchived,
-      onImport: canManage && !isArchived && !notebookUnavailable ? () => {
-        if (!busyRef.current) importRef.current?.click();
-      } : undefined,
       menuItems: notebookUnavailable
         ? []
         : getNotebookActions(notebookSummary, {
             canManage,
             isArchived,
-            onOpen: () => router.push(basePath),
             onSettings: () => router.push(`${basePath}/setup`),
             onRename: () => showPrompt("Rename notebook", notebookName, (next) => {
               void cloudApi.patchNotebook(orgId, notebookId, { name: next, title: next })
@@ -754,6 +750,9 @@ export function NotebookShell({ children }: { children: ReactNode }) {
             onShare: canManage ? () => setShareOpen(true) : undefined,
             onExport: () => {
               if (!busyRef.current) void exportZipRef.current();
+            },
+            onImport: () => {
+              if (!busyRef.current) importRef.current?.click();
             },
             onToggleArchive: () => showConfirm(
               isArchived ? "Unarchive notebook?" : "Archive notebook?",

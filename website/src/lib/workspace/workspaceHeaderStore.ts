@@ -17,7 +17,6 @@ export type WorkspaceHeaderState = {
   notebookName: string;
   isArchived?: boolean;
   menuItems: MenuItem[];
-  onImport?: () => void;
 } | null;
 
 type Listener = () => void;

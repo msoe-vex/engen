@@ -99,6 +99,7 @@ Headless CMS endpoints for public organization data and published PDF documents.
 - `GET/POST /orgs/:orgId/notebooks` — **POST create is org admin+ only** (#46)
 - `GET/PATCH/DELETE /orgs/:orgId/notebooks/:notebookId`  
   PATCH (settings / ACL / branding / phases / `contributorUids` / legacy share fields) is **org admin+ only** (#46). Prefer **Share links** APIs below for publish.  
+- Phases use `DELETE …/phases/:phaseId` to move to Trash, `POST …/phases/:phaseId/restore` to restore, and `DELETE …/phases/:phaseId/permanent` to purge a trashed phase. These operations require org admin+ and a writable notebook. Settings PATCH cannot remove phases or change their Trash state. Entries referencing a trashed or missing phase are invalid.
   Public URL shape: `/o/:orgSlug/n/:key` (per share link)  
   DELETE cascades entries/assets/rubrics/judgments GCS blobs + subcollections (admin+)
 - `POST /orgs/:orgId/notebooks/:notebookId/archive` — sets `archivedAt`, locks notebook into read-only mode (admins/owners only; blocks entry/folder/asset/contributor/rubric/judge/compile mutations with 403)
@@ -130,7 +131,7 @@ Headless CMS endpoints for public organization data and published PDF documents.
 - `GET/PUT .../entries/:entryId/content` (TipTap JSON via GCS)
 - `GET/POST …/entries/:entryId/comments` — thread body in MetadataStore; TipTap `commentAnchor` mark holds `commentId` (Yjs); POST may include `mentionedUids` (org members → `NotificationPort` `comment_mention`)
 - `PATCH/DELETE …/entries/:entryId/comments/:commentId` — PATCH `{ body?, resolved? }`; SSE `comment.upserted` / `comment.deleted`; denorm `openCommentCount` / `commentCount` on entry
-- `GET /orgs/:orgId/notebooks/:notebookId/events` — **SSE** metadata fanout (`text/event-stream`). Auth: `Authorization: Bearer …` (use `fetch`, not `EventSource`). Events: `entry.upserted`, `entry.deleted`, `notebook.updated`, `entries.changed`, `comment.upserted`, `comment.deleted`, `job.*`, `ping`. Website must not open Firestore listeners.
+- `GET /orgs/:orgId/notebooks/:notebookId/events` — **SSE** metadata fanout (`text/event-stream`). Auth: `Authorization: Bearer …` (use `fetch`, not `EventSource`). Events: `entry.upserted`, `entry.deleted`, `notebook.updated`, `entries.changed`, `rubrics.changed`, `comment.upserted`, `comment.deleted`, `job.*`, `ping`. Website must not open Firestore listeners.
 
 Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorerOrder` (explorer).
 

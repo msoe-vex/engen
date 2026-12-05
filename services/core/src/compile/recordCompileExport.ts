@@ -211,6 +211,7 @@ export async function deleteCompileExport(opts: {
   latestExportId: string | null;
   publicExportId: string | null;
   publicAccess: "off" | "unlisted" | "public";
+  alreadyTrashed?: boolean;
 }> {
   const { orgId, notebookId, storage } = opts;
   const exportId = opts.exportId.trim();
@@ -232,7 +233,7 @@ export async function deleteCompileExport(opts: {
     throw Object.assign(new Error("export not found"), { statusCode: 404 });
   }
   if (meta.deletedAt) {
-    return { ok: true, latestExportId: nb.latestExportId || null, publicExportId: nb.publicExportId || null, publicAccess: nb.publicAccess || "off" };
+    return { ok: true, alreadyTrashed: true, latestExportId: nb.latestExportId || null, publicExportId: nb.publicExportId || null, publicAccess: nb.publicAccess || "off" };
   }
   await store.update(compileExportPath(orgId, notebookId, exportId), { deletedAt: nowIso() });
 

@@ -78,11 +78,12 @@ export const getOrgMemberActions: ObjectActionBuilder<unknown, OrgMemberActionCo
 export interface NotebookActionContext {
   canManage: boolean;
   isArchived?: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
   onShare?: () => void;
   onSettings?: () => void;
   onRename?: () => void;
   onExport?: () => void;
+  onImport?: () => void;
   onToggleArchive?: () => void;
   onDelete?: () => void;
 }
@@ -94,9 +95,8 @@ export const getNotebookActions: ObjectActionBuilder<unknown, NotebookActionCont
   _notebook,
   ctx
 ) => {
-  const items: MenuItem[] = [
-    { id: "open", label: "Open", onSelect: ctx.onOpen },
-  ];
+  const items: MenuItem[] = [];
+  if (ctx.onOpen) items.push({ id: "open", label: "Open", onSelect: ctx.onOpen });
   if (ctx.onShare) {
     items.push({ id: "share", label: "Share…", onSelect: ctx.onShare });
   }
@@ -107,6 +107,7 @@ export const getNotebookActions: ObjectActionBuilder<unknown, NotebookActionCont
     items.push({ id: "rename", label: "Rename", onSelect: ctx.onRename });
   }
   if (ctx.onExport) items.push({ id: "export", label: "Export ZIP", onSelect: ctx.onExport });
+  if (ctx.canManage && !ctx.isArchived && ctx.onImport) items.push({ id: "import", label: "Import ZIP", onSelect: ctx.onImport });
   if (ctx.canManage && ctx.onToggleArchive) {
     items.push({
       id: "archive",
@@ -130,7 +131,7 @@ export interface EntryActionContext {
   canEdit: boolean;
   isTemplate?: boolean;
   omitFromCompile?: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
   onRename?: () => void;
   onToggleOmitFromCompile?: () => void;
   onToggleTemplate?: () => void;
@@ -143,7 +144,8 @@ export const getEntryActions: ObjectActionBuilder<unknown, EntryActionContext> =
   _entry,
   ctx
 ) => {
-  const items: MenuItem[] = [{ id: "open", label: "Open", onSelect: ctx.onOpen }];
+  const items: MenuItem[] = [];
+  if (ctx.onOpen) items.push({ id: "open", label: "Open", onSelect: ctx.onOpen });
   if (ctx.canEdit && ctx.onRename) {
     items.push({ id: "rename", label: "Rename", onSelect: ctx.onRename });
   }
@@ -214,6 +216,33 @@ export const getNotebookContributorActions: ObjectActionBuilder<
     { id: "edit-user", label: "Edit user", onSelect: ctx.onEditUser },
     { id: "remove", label: "Remove from notebook", danger: true, onSelect: ctx.onRemove },
   ];
+};
+
+export interface PublicationActionContext {
+  onOpen?: () => void;
+  onRename?: () => void;
+  onCreateLink?: () => void;
+  onTrash?: () => void;
+}
+
+/** Undefined means the displayed label is unchanged; null clears a custom label. */
+export function changedPublicationLabel(stored: string | undefined, displayed: string, draft: string): string | null | undefined {
+  const current = stored?.trim() || "";
+  const next = draft.trim();
+  if (next === current || (!current && next === displayed.trim())) return undefined;
+  return next || null;
+}
+
+export const getPublicationActions: ObjectActionBuilder<unknown, PublicationActionContext> = (_publication, ctx) => {
+  const items: MenuItem[] = [];
+  if (ctx.onOpen) items.push({ id: "open", label: "Open", onSelect: ctx.onOpen });
+  if (ctx.onRename) items.push({ id: "rename", label: "Rename", onSelect: ctx.onRename });
+  if (ctx.onCreateLink) items.push({ id: "create-link", label: "Create share link…", onSelect: ctx.onCreateLink });
+  if (ctx.onTrash) {
+    if (items.length) items.push({ id: "sep", separator: true });
+    items.push({ id: "trash", label: "Move to Trash", danger: true, onSelect: ctx.onTrash });
+  }
+  return items;
 };
 
 export interface TrashItemActionContext {

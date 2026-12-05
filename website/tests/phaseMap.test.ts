@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { updatePhases } from "../src/lib/notebook/phaseMap";
+import { updatePhases } from "../src/lib/notebook/phases";
 
 it("removes active phases while preserving legacy trashed phases", () => {
   const phase = { name: "Design", description: "", iconName: "Shapes", color: "#000000", order: 0 };

@@ -71,6 +71,12 @@ export default function ConfirmationDialog({
             onChange={(e) => setTypedText(e.target.value)}
             placeholder={confirmTextPlaceholder || confirmText}
             autoFocus
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing && canConfirm) {
+                event.preventDefault();
+                onConfirm();
+              }
+            }}
           />
         </div>
       )}
