@@ -567,7 +567,7 @@ export const NotebookFormatToolbar = React.memo(function NotebookFormatToolbar({
 
         <ToolbarButton
           onClick={insertImage}
-          title="Insert Image"
+          title="Insert image (upload only images you own or have permission to use)"
         >
           <ImageIcon size={16} />
         </ToolbarButton>

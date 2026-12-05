@@ -21,6 +21,7 @@ Core sends **application** notifications (email first) through a **`Notification
 - Org **invite** email (optional branded) when an invite is created with an email address  
 - **Secondary email** verification messages (see [FR-auth](./FR-auth.md))  
 - **Comment @mention** (`comment_mention`) when a member is mentioned on an entry comment  
+- Account Preferences controls organization invitation and comment mention email. Invite and mention messages include a signed unsubscribe link that works without an account. Viewing the link does not change preferences; the recipient confirms the unsubscribe. Verification and security emails remain mandatory.
 - Optional: compile/judge **job completed** email when the user opts in (Account preferences — later)  
 - Password reset / primary email verification may stay on the IdP in v1; if product owns them, they use this port with one template source
 
@@ -42,7 +43,7 @@ Core sends **application** notifications (email first) through a **`Notification
 
 ## Data and APIs
 
-- No user-facing REST required for v1 (server-triggered)
+- `GET|PATCH /user/me/email-preferences` manages the verified account email's preferences. `GET|POST /email/unsubscribe?token=…` validates and applies a signed category-specific opt-out. A hashed normalized email key stores choices, including for recipients who do not have accounts.
 - Optional later: admin “resend invite email”
 
 ## Non-goals

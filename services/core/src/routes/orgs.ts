@@ -84,6 +84,7 @@ import {
 } from "../rbac.js";
 
 import { getUser } from "../http/authPlugin.js";
+import { createUnsubscribeToken, getEmailPreferences } from "../notifications/emailPreferences.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
@@ -605,11 +606,14 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     if (invite.email) {
       const site = (process.env.PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
       try {
-        await notifications.send({
-          to: invite.email,
-          template: "org_invite",
-          data: { orgId, role: invite.role, acceptPath, siteUrl: site },
-        });
+        if ((await getEmailPreferences(invite.email)).orgInvites) {
+          const unsubscribeUrl = `${site}/unsubscribe?token=${encodeURIComponent(createUnsubscribeToken(invite.email, "orgInvites"))}`;
+          await notifications.send({
+            to: invite.email,
+            template: "org_invite",
+            data: { orgId, role: invite.role, acceptPath, siteUrl: site, unsubscribeUrl },
+          });
+        }
       } catch (err) {
         request.log.warn({ err }, "invite email send failed");
       }

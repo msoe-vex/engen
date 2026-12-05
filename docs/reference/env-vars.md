@@ -36,6 +36,7 @@ See [`website/.env.example`](../../website/.env.example).
 | `PUBSUB_TOPIC_COMPILE` / `PUBSUB_TOPIC_JUDGE` | `notebook-jobs-compile` / `notebook-jobs-judge` | Topic overrides |
 | `PUBSUB_SUBSCRIPTION_COMPILE` / `PUBSUB_SUBSCRIPTION_JUDGE` | `…-worker` | Worker pull subscriptions |
 | `NOTIFICATION_PROVIDER` | `console` | `console` \| `none` \| `resend` |
+| `EMAIL_UNSUBSCRIBE_SECRET` | unset | Optional signing secret for unsubscribe links. Falls back to `INTERNAL_SERVICE_SECRET`; rotating the effective secret invalidates previously issued links. Local development uses a fixed local-only fallback. |
 | `RESEND_API_KEY` / `RESEND_FROM` | — | Required when provider=`resend` |
 | `PUBLIC_APP_URL` | `http://localhost:3000` | Links in invite / secondary-email verify emails |
 | `INTERNAL_SERVICE_SECRET` | compose `local-dev-secret` | **Required** for Core ↔ worker / collab. Fail closed when unset (403) unless local `ALLOW_INSECURE_INTERNAL=1`. Fatal if unset when `NODE_ENV=production`. |

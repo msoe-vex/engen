@@ -4,6 +4,17 @@
 - **Priority:** P3
 - **Status:** Open
 
+## Implementation approach
+
+- Reuse bundled fonts; document age, content rights, AI, storage, and future billing disclosures accurately.
+- Enforce email preferences at delivery and provide account controls and signed unsubscribe links; security messages remain mandatory.
+- Add upload-rights notices and an operator takedown procedure. Use the supplied copyright contact without claiming an unverified agent registration.
+- Test the implementation and update the relevant feature and operations documentation.
+
+## Current status
+
+Local implementation covers bundled fonts, age and upload-rights copy, email preferences and signed links, and audited takedowns for organization assets, notebook assets, and account avatars. A formal DMCA designation remains open: the operator supplied `accounts@msoevex.com` but no non-personal telephone number or mailing address, and registration has not been confirmed. Production retention windows, existing exported-copy takedowns, and legal review also require follow-up; do not mark this issue complete until those gaps are resolved.
+
 ## Goal
 Address privacy, legal compliance, and email-preference gaps across the website, Core API, and transactional emails.
 

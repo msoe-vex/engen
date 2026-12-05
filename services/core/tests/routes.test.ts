@@ -11,6 +11,8 @@ import { registerOrgRoutes } from "../src/routes/org.js";
 import { registerJudgeUserRoutes } from "../src/routes/judge.js";
 import { subscribeNotebookEvents } from "../src/realtime/notebookEvents.js";
 import { createNotificationPort } from "../src/notifications/notificationPort.js";
+import { createUnsubscribeToken, getEmailPreferences, registerUnsubscribeRoutes, setEmailPreference } from "../src/notifications/emailPreferences.js";
+import { resolveNotificationTemplate } from "../src/notifications/templates.js";
 
 class MemoryDocStore implements DocumentStore {
   docs = new Map<string, DocumentData>();
@@ -86,9 +88,75 @@ describe("Core API routes", () => {
     app.addHook("preHandler", requireAuth);
 
     await registerUserRoutes(app, createNotificationPort(), storage);
-    await registerAdminRoutes(app);
+    await registerAdminRoutes(app, undefined, storage);
     await registerOrgRoutes(app, storage, createNotificationPort());
     await registerJudgeUserRoutes(app, storage);
+  });
+
+  it("persists email preferences and unsubscribes an address only with a valid signed token", async () => {
+    const headers = { authorization: "Bearer user-tok" };
+    const initial = await app.inject({ method: "GET", url: "/user/me/email-preferences", headers });
+    expect(initial.json()).toEqual({ orgInvites: true, commentMentions: true });
+    expect((await app.inject({ method: "PATCH", url: "/user/me/email-preferences", headers, payload: { orgInvites: "false" } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PATCH", url: "/user/me/email-preferences", headers, payload: { commentMentions: false } })).json().commentMentions).toBe(false);
+    const publicApp = Fastify();
+    await registerUnsubscribeRoutes(publicApp);
+    const token = createUnsubscribeToken("u1@example.com", "orgInvites");
+    expect((await publicApp.inject({ method: "GET", url: `/email/unsubscribe?token=${token}` })).statusCode).toBe(200);
+    expect((await getEmailPreferences("u1@example.com")).orgInvites).toBe(true);
+    expect((await publicApp.inject({ method: "POST", url: `/email/unsubscribe?token=${token}x` })).statusCode).toBe(400);
+    expect((await publicApp.inject({ method: "POST", url: `/email/unsubscribe?token=${token}` })).statusCode).toBe(200);
+    expect((await getEmailPreferences("U1@example.com"))).toEqual({ orgInvites: false, commentMentions: false });
+    const optional = resolveNotificationTemplate("comment_mention", { unsubscribeUrl: "https://example.com/unsubscribe?token=abc" });
+    expect(optional.text).toContain("https://example.com/unsubscribe?token=abc");
+    expect(optional.html).toContain("Email preferences / unsubscribe");
+    expect(resolveNotificationTemplate("two_factor_otp", { unsubscribeUrl: "https://example.com" }).text).not.toContain("unsubscribe");
+    await publicApp.close();
+  });
+
+  it("restricts asset takedowns to service admins and records the removal", async () => {
+    await store.set("org/o1/notebook/n1/asset/a1", { gcsPath: "asset/file", gcsPathOriginal: "asset/original" });
+    await storage.putObject("asset/file", "content");
+    await storage.putObject("asset/original", "original");
+    const payload = { orgId: "o1", notebookId: "n1", assetId: "a1", reason: "Copyright report 123" };
+    const denied = await app.inject({ method: "POST", url: "/admin/asset-takedowns", headers: { authorization: "Bearer user-tok" }, payload });
+    expect(denied.statusCode).toBe(403);
+    expect(await storage.exists("asset/file")).toBe(true);
+    const response = await app.inject({ method: "POST", url: "/admin/asset-takedowns", headers: { authorization: "Bearer admin-tok" }, payload });
+    expect(response.statusCode).toBe(200);
+    expect(await store.get("org/o1/notebook/n1/asset/a1")).toBeNull();
+    expect(await storage.exists("asset/file")).toBe(false);
+    expect(await storage.exists("asset/original")).toBe(false);
+    expect(await store.get(`assetTakedown/${response.json().auditId}`)).toMatchObject({ actorUid: "a1", status: "completed", reason: payload.reason });
+    await store.set("profile/u2", { uid: "u2", displayName: "Person", imageAssetId: "avatar" });
+    await storage.putObject("profile/u2/avatar", "image");
+    const avatar = await app.inject({ method: "POST", url: "/admin/asset-takedowns", headers: { authorization: "Bearer admin-tok" }, payload: { uid: "u2", reason: "Copyright report 124" } });
+    expect(avatar.statusCode).toBe(200);
+    expect(await storage.exists("profile/u2/avatar")).toBe(false);
+    expect(await store.get("profile/u2")).toEqual({ uid: "u2", displayName: "Person" });
+    await store.set("org/o1/asset/a2", { gcsPath: "asset/failure" });
+    const deletion = vi.spyOn(storage, "deleteObject").mockRejectedValueOnce(new Error("storage failure"));
+    const failed = await app.inject({ method: "POST", url: "/admin/asset-takedowns", headers: { authorization: "Bearer admin-tok" }, payload: { orgId: "o1", assetId: "a2", reason: "Copyright report 125" } });
+    expect(failed.statusCode).toBe(500);
+    expect(await store.get("org/o1/asset/a2")).not.toBeNull();
+    expect((await store.query("assetTakedown")).find((row) => row.assetId === "a2")?.status).toBe("failed");
+    deletion.mockRestore();
+  });
+
+  it("honors invite opt-outs even for recipients without accounts", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const headers = { authorization: "Bearer user-tok" };
+      const payload = { email: "invitee@example.com", role: "member" };
+      expect((await app.inject({ method: "POST", url: "/org/o1/invites", headers, payload })).statusCode).toBe(200);
+      expect(log.mock.calls.some((args) => String(args[0]).includes("template=org_invite"))).toBe(true);
+      log.mockClear();
+      await setEmailPreference(payload.email, "orgInvites", false);
+      expect((await app.inject({ method: "POST", url: "/org/o1/invites", headers, payload })).statusCode).toBe(200);
+      expect(log.mock.calls.some((args) => String(args[0]).includes("template=org_invite"))).toBe(false);
+    } finally { log.mockRestore(); }
   });
 
   it("invalidates references to trashed phases, restores them, and requires Trash before purge", async () => {

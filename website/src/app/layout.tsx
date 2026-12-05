@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
-import { Inter, Inconsolata } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: [
+    { path: "../../public/notebook-template/fonts/inter/Inter-Regular.otf", weight: "400", style: "normal" },
+    { path: "../../public/notebook-template/fonts/inter/Inter-Bold.otf", weight: "700", style: "normal" },
+    { path: "../../public/notebook-template/fonts/inter/Inter-Italic.otf", weight: "400", style: "italic" },
+    { path: "../../public/notebook-template/fonts/inter/Inter-BoldItalic.otf", weight: "700", style: "italic" },
+  ],
   variable: "--font-inter",
   display: "swap",
 });
 
-const inconsolata = Inconsolata({
-  subsets: ["latin"],
+const inconsolata = localFont({
+  src: [
+    { path: "../../public/notebook-template/fonts/inconsolata/Inconsolata-Regular.otf", weight: "400" },
+    { path: "../../public/notebook-template/fonts/inconsolata/Inconsolata-Bold.otf", weight: "700" },
+  ],
   variable: "--font-inconsolata",
   display: "swap",
 });

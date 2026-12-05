@@ -17,6 +17,8 @@ All Firestore collections and document paths are **strictly singular** across th
 | `twoFactor/{id}` | Better Auth MFA settings (`userId`, `secret`, `backupCodes`) |
 | `org/{orgId}` | Organization metadata (`name`, `createdBy`, `createdAt`, `updatedAt`) |
 | `invite/{inviteId}` | Organization invites (`orgId`, `email`, `role`, `status`, `expiresAt`) |
+| `emailPreference/{sha256(normalizedEmail)}` | Optional invitation and comment-mention email choices, including recipients without an account; retained to honor opt-outs |
+| `assetTakedown/{id}` | Service-admin takedown case reference, asset identifiers, actor, timestamps, and status |
 | `orgSlug/{slug}` | Global uniqueness lookup for public organization vanity URLs |
 | `system/metrics` | Platform request counters (`totalRequests`, `status2xx/4xx/5xx`, `totalLatencyMs`, `persistedAt`) |
 

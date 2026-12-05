@@ -21,7 +21,7 @@ ENGen is a cloud-based collaborative platform designed for authoring, compiling,
 ## 3. User Accounts and Responsibilities
 * **Account Security:** You are responsible for safeguarding your login credentials (passwords, OAuth logins, and passkeys) and for all activity occurring under your account.
 * **Accurate Information:** You agree to provide accurate and complete information when registering an account.
-* **Student Safety & Age Requirements:** Users under the age of 18 should participate with the knowledge and guidance of a team mentor, parent, or adult coach. ENGen does not provide a certified COPPA parental-consent workflow.
+* **Student Safety & Age Requirements:** You must be at least 13 years old, or the higher minimum age required to use the Service in your jurisdiction. Accounts found to belong to underage users will be removed. Users under 18 should participate with the knowledge and guidance of a team mentor, parent, or adult coach. ENGen does not provide a certified COPPA parental-consent workflow.
 * **Acceptable Use:** You agree not to:
   1. Upload malicious code, viruses, or harmful payloads.
   2. Attempt to probe, bypass, or defeat the platform's security mechanisms, sandbox boundaries, or access control rules.
@@ -38,6 +38,10 @@ You and your team retain **100% full ownership, copyright, and intellectual prop
 
 ### B. License to Host
 By uploading content to ENGen, you grant us a worldwide, non-exclusive, royalty-free license solely to host, cache, duplicate, format, and render your content as necessary to provide the Service to you and your authorized team members (e.g., generating PDF exports, syncing edits via WebSockets, and rendering public program pages you designate as public).
+
+You are responsible for having the rights or permissions needed to upload and share media and other content. When you request AI-assisted judging, this license also permits processing the submitted content to provide that evaluation.
+
+To report copyright concerns, contact `accounts@msoevex.com` with details identifying the work, the allegedly infringing content, and how to reach you. We review reports and may remove or disable access to content.
 
 ### C. Competition Integrity
 You are solely responsible for ensuring that your engineering notebook content adheres to applicable competition rules (such as REC Foundation guidelines for student-centered work and academic honesty).

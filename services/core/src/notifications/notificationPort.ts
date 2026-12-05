@@ -37,7 +37,7 @@ export class ConsoleNotificationAdapter implements NotificationPort {
     console.log(
       `[notify] to=${resolved.to} subject=${JSON.stringify(resolved.subject)} template=${resolved.template}`
     );
-    if (resolved.text) console.log(`[notify] body=${resolved.text.slice(0, 500)}`);
+    if (resolved.text) console.log(`[notify] body=${resolved.text.replace(/(\/unsubscribe\?token=)[^\s]+/g, "$1[redacted]").slice(0, 500)}`);
   }
 }
 

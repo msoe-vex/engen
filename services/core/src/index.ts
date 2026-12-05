@@ -22,6 +22,7 @@ import { createNotificationPort } from "./notifications/notificationPort.js";
 import { registerOrgRoutes } from "./routes/org.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerUserRoutes } from "./routes/user.js";
+import { registerUnsubscribeRoutes } from "./notifications/emailPreferences.js";
 import { registerAiRoutes, registerInternalAiRoutes } from "./routes/ai.js";
 import { registerInternalCompileRoutes } from "./routes/internalCompile.js";
 import { registerInternalJobRoutes } from "./routes/internalJobs.js";
@@ -35,7 +36,13 @@ loadAppSecretsFromEnv();
 const bodyLimit = Number(process.env.BODY_LIMIT_BYTES || MAX_UPLOAD_BYTES);
 const app = Fastify({
   logger: {
-    redact: ["req.headers.authorization", "req.headers.cookie"],
+    redact: {
+      paths: ["req.headers.authorization", "req.headers.cookie", "req.url"],
+      censor: (value: unknown, path: string[]) =>
+        path[path.length - 1] === "url" && typeof value === "string"
+          ? value.replace(/(\/email\/unsubscribe\?)[^ ]*/, "$1[redacted]")
+          : "[Redacted]",
+    },
   },
   bodyLimit,
 });
@@ -148,9 +155,10 @@ app.register(async (scoped) => {
   await registerOrgRoutes(scoped, storage, notifications);
   await registerJudgeUserRoutes(scoped, storage);
   await registerAiRoutes(scoped);
-  await registerAdminRoutes(scoped);
+  await registerAdminRoutes(scoped, undefined, storage);
 });
 
+await registerUnsubscribeRoutes(app);
 await registerPublicRoutes(app, storage);
 await registerInternalJobRoutes(app);
 await registerInternalMetadataRoutes(app);

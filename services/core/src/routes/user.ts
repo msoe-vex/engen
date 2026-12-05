@@ -22,6 +22,7 @@ import {
   secondaryEmailVerifySchema,
 } from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
+import { emailCategories, getEmailPreferences, setEmailPreference, type EmailCategory } from "../notifications/emailPreferences.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import {
   cascadeDeleteUser,
@@ -99,6 +100,22 @@ export async function registerUserRoutes(
   storage?: StoragePort
 ) {
   const store = () => getDocumentStore();
+
+  app.get("/user/me/email-preferences", async (request, reply) => {
+    const user = getUser(request);
+    if (!user.email || !user.emailVerified) return reply.code(403).send({ error: "A verified email address is required" });
+    return getEmailPreferences(user.email);
+  });
+  app.patch("/user/me/email-preferences", async (request, reply) => {
+    const user = getUser(request);
+    if (!user.email || !user.emailVerified) return reply.code(403).send({ error: "A verified email address is required" });
+    const body = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).length || Object.entries(body).some(([key, value]) => !emailCategories.includes(key as EmailCategory) || typeof value !== "boolean")) {
+      return reply.code(400).send({ error: "Invalid email preferences" });
+    }
+    for (const [category, enabled] of Object.entries(body)) await setEmailPreference(user.email, category as EmailCategory, enabled as boolean);
+    return getEmailPreferences(user.email);
+  });
 
   app.post("/user/me/bootstrap", async (request) => {
     const user = getUser(request);

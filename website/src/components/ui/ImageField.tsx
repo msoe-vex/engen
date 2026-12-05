@@ -79,6 +79,7 @@ export function ImageField({
           </Button>
         ) : null}
       </div>
+      <p className="w-full text-nb-caption text-nb-on-surface-variant">Only upload images you own or have permission to use.</p>
     </div>
   );
 }

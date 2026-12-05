@@ -9,6 +9,8 @@ Related: [NFR-privacy](./NFR-privacy.md), [NFR-security](./NFR-security.md), [pr
 
 Deferred unless a buyer/counsel trigger: full GDPR/DPA+SCC package, COPPA age-gate program, CCPA “Do Not Sell” UI (we claim no sale — keep honest), marketing unsubscribe (no marketing product today).
 
+If paid subscriptions are introduced, disclose renewal terms, billing cadence, and cancellation instructions before checkout and in confirmation and renewal emails. Confirm jurisdiction-specific requirements before launch.
+
 ## Requirement
 
 - Clear data-plane boundaries (Auth / Firestore metadata / GCS blobs / no client Admin SDK).

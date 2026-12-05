@@ -82,6 +82,7 @@ import {
 } from "../rbac.js";
 
 import { getUser } from "../http/authPlugin.js";
+import { createUnsubscribeToken, getEmailPreferences } from "../notifications/emailPreferences.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
@@ -543,6 +544,8 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
           const to = om.email || profile?.email;
           if (!to) continue;
           try {
+            if (!(await getEmailPreferences(to)).commentMentions) continue;
+            const unsubscribeUrl = `${site}/unsubscribe?token=${encodeURIComponent(createUnsubscribeToken(to, "commentMentions"))}`;
             await notifications.send({
               to,
               template: "comment_mention",
@@ -555,6 +558,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
                 entryPathUrl,
                 snippet: text.slice(0, 500),
                 siteUrl: site,
+                unsubscribeUrl,
               },
             });
           } catch (err) {

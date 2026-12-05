@@ -232,6 +232,9 @@ export const cloudApi = {
   bootstrap: (body?: { displayName?: string }) =>
     coreFetch("/user/me/bootstrap", { method: "POST", body: JSON.stringify(body || {}) }),
   me: () => coreFetch("/user/me"),
+  getEmailPreferences: () => coreFetch<{ orgInvites: boolean; commentMentions: boolean }>("/user/me/email-preferences"),
+  updateEmailPreferences: (preferences: Partial<{ orgInvites: boolean; commentMentions: boolean }>) =>
+    coreFetch<{ orgInvites: boolean; commentMentions: boolean }>("/user/me/email-preferences", { method: "PATCH", body: JSON.stringify(preferences) }),
   patchMe: (body: {
     displayName?: string;
     /** Account default avatar marker; does not change org member overrides. */

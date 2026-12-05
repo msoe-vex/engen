@@ -168,5 +168,11 @@ export function resolveNotificationTemplate(
     }
   }
 
+  if ((template === "org_invite" || template === "comment_mention") && typeof d.unsubscribeUrl === "string" && d.unsubscribeUrl) {
+    const url = d.unsubscribeUrl;
+    text += `\nEmail preferences / unsubscribe: ${url}\n`;
+    const footer = `<p style="font-size:12px;color:#6b7280"><a href="${esc(url)}">Email preferences / unsubscribe</a></p>`;
+    html = html.includes("</body>") ? html.replace("</body>", `${footer}</body>`) : html + footer;
+  }
   return { subject, text, html };
 }

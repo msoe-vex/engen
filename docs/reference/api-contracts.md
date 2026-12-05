@@ -262,6 +262,14 @@ Judge worker inference uses Core `/internal/ai/complete` (Vertex + BYOK dispatch
 
 Former `services/agents` deleted. Vertex proxy lives on Core; notebook Judge lives in `services/judge`.
 
+### Email preferences
+
+`GET|PATCH /user/me/email-preferences` reads or updates optional email categories for the verified account email. `GET /email/unsubscribe?token=…` validates a signed category-specific link without changing the preference; `POST` to the same URL applies the opt-out. Security and verification emails do not use these preferences.
+
+### `POST /admin/asset-takedowns`
+
+Service-admin only. Takes `orgId`, `assetId`, optional `notebookId`, and a short `reason`, or `uid` and `reason` for an account avatar. Deletes the stored files and metadata and records an audit entry; see the [copyright takedown runbook](../ops/runbooks/copyright-takedown.md) for limits and follow-up.
+
 ### `GET /admin/logs`
 Service-admin only. Queries Cloud Run structured logs via `LoggingPort` (`GcpLoggingAdapter` in production, `MemoryLoggingAdapter` locally).
 Query params: `service`, `severity` (`ALL`, `INFO`, `WARNING`, `ERROR`), `search`, `limit` (1–200).
