@@ -34,7 +34,7 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 ## Hardening (current)
 
 - Internal routes require `INTERNAL_SERVICE_SECRET` (fail closed; see [security-route-checklist](../../ops/security-route-checklist.md))
-- Zod validation on invites, secondary email, entry create/patch
+- Zod 4 validation on invites, secondary email, entry create/patch; keep the root, Core, Collab, and website lockfiles current with security fixes.
 - Rate limits on auth session, invites, secondary-email send, compile/judge enqueue
 - Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`
 - 5xx responses do not echo internal exception messages

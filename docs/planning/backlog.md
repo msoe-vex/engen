@@ -11,6 +11,7 @@
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#72](https://github.com/msoe-vex/engen/issues/72) | Fix npm dependency security advisories | [72-fix-npm-dependency-security-advisories.md](./issues/72-fix-npm-dependency-security-advisories.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |

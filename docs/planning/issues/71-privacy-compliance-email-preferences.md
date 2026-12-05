@@ -2,18 +2,18 @@
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/71
 - **Priority:** P3
-- **Status:** Open
+- **Status:** Implemented locally; awaiting review and merge.
 
 ## Implementation approach
 
 - Reuse bundled fonts; document age, content rights, AI, storage, and future billing disclosures accurately.
 - Enforce email preferences at delivery and provide account controls and signed unsubscribe links; security messages remain mandatory.
-- Add upload-rights notices and an operator takedown procedure. Use the supplied copyright contact without claiming an unverified agent registration.
+- State upload-rights responsibilities in the Terms and provide an operator takedown procedure. Use the supplied copyright contact without claiming an unverified agent registration.
 - Test the implementation and update the relevant feature and operations documentation.
 
 ## Current status
 
-Local implementation covers bundled fonts, age and upload-rights copy, email preferences and signed links, and audited takedowns for organization assets, notebook assets, and account avatars. A formal DMCA designation remains open: the operator supplied `accounts@msoevex.com` but no non-personal telephone number or mailing address, and registration has not been confirmed. Production retention windows, existing exported-copy takedowns, and legal review also require follow-up; do not mark this issue complete until those gaps are resolved.
+Local implementation covers bundled fonts, age and upload-rights copy, email preferences and signed links, and audited takedowns for organization assets, notebook assets, and account avatars. The operator has chosen to use `accounts@msoevex.com` as the copyright contact for now without a formal DMCA agent designation; see the [takedown runbook](../../ops/runbooks/copyright-takedown.md). Production retention windows, existing exported-copy takedowns, and legal review remain follow-up items. The formal agent designation is not a completion requirement for this issue.
 
 ## Goal
 Address privacy, legal compliance, and email-preference gaps across the website, Core API, and transactional emails.
@@ -37,7 +37,7 @@ Address privacy, legal compliance, and email-preference gaps across the website,
 - **Problem:** Users can upload photos/assets (avatars, org logos, notebook images, donor/project/event photos) without a designated DMCA/copyright agent or takedown workflow.
 - **Plan:**
   - Designate a Copyright / DMCA Agent contact (email + physical/mailing address if required) in `/legal/terms` and `/legal/dmca` (or `/legal/copyright`).
-  - Add an upload attestation / notice reminding users they must own or have rights to uploaded media.
+  - State users' responsibility for upload rights in the Terms; no repeated upload notice is required in the interface.
   - Add an admin/operator takedown workflow (delete/disable offending asset IDs in GCS + Firestore and log the action).
 
 ### 4. Auto-Renewal Disclosure Note (Developer Docs)
@@ -68,6 +68,6 @@ Address privacy, legal compliance, and email-preference gaps across the website,
 ## Acceptance Criteria
 - [ ] Zero runtime requests to `fonts.googleapis.com` / `fonts.gstatic.com` (fonts self-hosted).
 - [ ] `/legal/terms` and `/legal/privacy` explicitly state the 13+ minimum age requirement and children's privacy policy.
-- [ ] Copyright/DMCA agent contact and takedown policy published in legal docs; asset takedown supported.
+- [x] Copyright contact and takedown policy published in legal docs; asset takedown supported. Formal DMCA agent designation is deferred by operator decision.
 - [ ] Auto-renewal disclosure requirement documented for future subscriptions.
 - [ ] Non-essential emails include an unsubscribe/preferences link, and users can manage email preferences in account settings.

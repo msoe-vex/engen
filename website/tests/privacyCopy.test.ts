@@ -13,5 +13,6 @@ describe("privacy disclosures and local fonts", () => {
     expect(terms).toContain("at least 13 years old");
     expect(privacy).toContain("at least 13 years old");
     expect(terms).toContain("accounts@msoevex.com");
+    expect(terms).toContain("rights or permissions needed to upload and share media");
   });
 });

@@ -59,7 +59,7 @@ export const entryPatchSchema = entryCreateSchema
     hidden: z.boolean().optional(),
     deletedAt: z.string().nullable().optional(),
     assetIds: z.array(z.string().min(1).max(128)).max(500).optional(),
-    resources: z.record(z.unknown()).optional(),
+    resources: z.record(z.string(), z.unknown()).optional(),
     references: z.array(z.string()).max(500).optional(),
     openCommentCount: z.number().int().optional(),
     commentCount: z.number().int().optional(),

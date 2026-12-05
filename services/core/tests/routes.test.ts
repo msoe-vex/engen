@@ -13,6 +13,7 @@ import { subscribeNotebookEvents } from "../src/realtime/notebookEvents.js";
 import { createNotificationPort } from "../src/notifications/notificationPort.js";
 import { createUnsubscribeToken, getEmailPreferences, registerUnsubscribeRoutes, setEmailPreference } from "../src/notifications/emailPreferences.js";
 import { resolveNotificationTemplate } from "../src/notifications/templates.js";
+import { entryPatchSchema } from "../src/http/validate.js";
 
 class MemoryDocStore implements DocumentStore {
   docs = new Map<string, DocumentData>();
@@ -70,6 +71,11 @@ function makeAuth(users: Record<string, SessionUser>): AuthPort {
 }
 
 describe("Core API routes", () => {
+  it("validates entry resource maps and rejects oversized asset lists", () => {
+    expect(entryPatchSchema.safeParse({ resources: { reference: { label: "manual" } } }).success).toBe(true);
+    expect(entryPatchSchema.safeParse({ resources: [] }).success).toBe(false);
+    expect(entryPatchSchema.safeParse({ assetIds: Array.from({ length: 501 }, (_, i) => `a${i}`) }).success).toBe(false);
+  });
   let store: MemoryDocStore;
   let storage: MemoryStorage;
   let app: ReturnType<typeof Fastify>;
