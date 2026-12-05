@@ -15,6 +15,7 @@
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#73](https://github.com/msoe-vex/engen/issues/73) | Validate Core API requests with Fastify schemas | [73-validate-core-api-requests-with-fastify-schemas.md](./issues/73-validate-core-api-requests-with-fastify-schemas.md) |
 
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
@@ -26,6 +27,7 @@
 | [#43](https://github.com/msoe-vex/engen/issues/43) | Organization public details & image assets (Donors, Projects, Events) | [43-organization-public-details-image-assets-donors-p.md](./issues/43-organization-public-details-image-assets-donors-p.md) |
 | [#44](https://github.com/msoe-vex/engen/issues/44) | Interactive onboarding & tutorial rework | [44-interactive-onboarding-tutorial-rework.md](./issues/44-interactive-onboarding-tutorial-rework.md) |
 | [#45](https://github.com/msoe-vex/engen/issues/45) | Update About page | [45-update-about-page.md](./issues/45-update-about-page.md) |
+| [#71](https://github.com/msoe-vex/engen/issues/71) | Privacy, legal compliance & email preferences | [71-privacy-compliance-email-preferences.md](./issues/71-privacy-compliance-email-preferences.md) |
 
 ## P4 — Compiler & Editing Enhancements
 | Issue | Title | Details |
