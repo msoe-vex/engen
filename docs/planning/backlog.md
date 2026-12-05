@@ -22,7 +22,7 @@
 | [#38](https://github.com/msoe-vex/engen/issues/38) | Mobile & narrow-screen optimization | [38-mobile-narrow-screen-optimization.md](./issues/38-mobile-narrow-screen-optimization.md) |
 | [#39](https://github.com/msoe-vex/engen/issues/39) | Standardize Entry, Compile, and Judge sidebars | [39-standardize-entry-compile-and-judge-sidebars.md](./issues/39-standardize-entry-compile-and-judge-sidebars.md) |
 | [#40](https://github.com/msoe-vex/engen/issues/40) | Standardize object action menus & context menus | [40-standardize-object-action-menus-context-menus.md](./issues/40-standardize-object-action-menus-context-menus.md) |
-| [#43](https://github.com/msoe-vex/engen/issues/43) | Organization public details & image assets (Donors, Projects, Events) | [43-organization-public-details-image-assets-donors-p.md](./issues/43-organization-public-details-image-assets-donors-p.md) |
+| [#43](https://github.com/msoe-vex/engen/issues/43) | Organization public details & image assets (Donors, Projects, Events) | [43-organization-public-details-image-assets-donors-pr.md](./issues/43-organization-public-details-image-assets-donors-pr.md) |
 | [#44](https://github.com/msoe-vex/engen/issues/44) | Interactive onboarding & tutorial rework | [44-interactive-onboarding-tutorial-rework.md](./issues/44-interactive-onboarding-tutorial-rework.md) |
 | [#45](https://github.com/msoe-vex/engen/issues/45) | Update About page | [45-update-about-page.md](./issues/45-update-about-page.md) |
 | [#71](https://github.com/msoe-vex/engen/issues/71) | Privacy, legal compliance & email preferences | [71-privacy-compliance-email-preferences.md](./issues/71-privacy-compliance-email-preferences.md) |
