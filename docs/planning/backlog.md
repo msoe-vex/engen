@@ -11,24 +11,20 @@
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#72](https://github.com/msoe-vex/engen/issues/72) | Fix npm dependency security advisories | [72-fix-npm-dependency-security-advisories.md](./issues/72-fix-npm-dependency-security-advisories.md) |
 | [#74](https://github.com/msoe-vex/engen/issues/74) | Move user file uploads directly to Cloud Storage | [74-direct-storage-uploads.md](./issues/74-direct-storage-uploads.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#73](https://github.com/msoe-vex/engen/issues/73) | Validate Core API requests with Fastify schemas | [73-core-request-validation.md](./issues/73-core-request-validation.md) |
 
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
 | --- | --- | --- |
 | [#38](https://github.com/msoe-vex/engen/issues/38) | Mobile & narrow-screen optimization | [38-mobile-narrow-screen-optimization.md](./issues/38-mobile-narrow-screen-optimization.md) |
 | [#39](https://github.com/msoe-vex/engen/issues/39) | Standardize Entry, Compile, and Judge sidebars | [39-standardize-entry-compile-and-judge-sidebars.md](./issues/39-standardize-entry-compile-and-judge-sidebars.md) |
-| [#40](https://github.com/msoe-vex/engen/issues/40) | Standardize object action menus & context menus | [40-standardize-object-action-menus-context-menus.md](./issues/40-standardize-object-action-menus-context-menus.md) |
 | [#43](https://github.com/msoe-vex/engen/issues/43) | Organization public details & image assets (Donors, Projects, Events) | [43-organization-public-details-image-assets-donors-pr.md](./issues/43-organization-public-details-image-assets-donors-pr.md) |
 | [#44](https://github.com/msoe-vex/engen/issues/44) | Interactive onboarding & tutorial rework | [44-interactive-onboarding-tutorial-rework.md](./issues/44-interactive-onboarding-tutorial-rework.md) |
 | [#45](https://github.com/msoe-vex/engen/issues/45) | Update About page | [45-update-about-page.md](./issues/45-update-about-page.md) |
-| [#71](https://github.com/msoe-vex/engen/issues/71) | Privacy, legal compliance & email preferences | [71-privacy-compliance-email-preferences.md](./issues/71-privacy-compliance-email-preferences.md) |
 
 ## P4 — Compiler & Editing Enhancements
 | Issue | Title | Details |

@@ -19,6 +19,7 @@ Notebooks live under an org. **Settings** controls branding, phases, logo, and a
 
 - `/orgs/:orgId` — notebook list, creation with immediate permission configuration (Entire organization vs Restricted), and delete; home and organization notebook rows expose the same actions through right-click / ⋯ as the notebook header, including export and archive.
 - Shared object-action builders supply the same menu items to overflow and right-click menus across organizations, notebooks, entries, contributors, rubrics, grades, publications, and Trash. Surfaces may omit unavailable or redundant actions; the open notebook header includes ZIP import. See [FR-trash](./FR-trash.md) for recoverable actions and Undo.
+- A fresh interactive walkthrough of every menu surface has not been recorded.
 - Quick **Share…** option in notebook options menus (org dashboard and home recent notebooks) allows modifying ACL directly without opening the notebook or going to Settings
 - `/…/setup` — **Settings**: name, title, subtitle, logo upload → `logoAssetId`, phases CRUD (compact rows; icon button opens glyph grid + color presets), access (alias `/settings`); share-link Off / Anyone with the link (PDF binding on Compile). Enter in a settings text field saves eligible changes.
 - Saved phases move immediately to Trash with Undo; save pending settings changes first. Entries referencing a trashed or permanently deleted phase are invalid until the phase is restored or their phase is changed. The starter set adds phases to the current list.
