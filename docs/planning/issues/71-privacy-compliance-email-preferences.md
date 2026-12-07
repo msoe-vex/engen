@@ -2,7 +2,7 @@
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/71
 - **Priority:** P3
-- **Status:** Implemented locally; awaiting review and merge.
+- **Status:** Implemented; awaiting closure review.
 
 ## Implementation approach
 
@@ -14,7 +14,7 @@
 
 ## Current status
 
-Local implementation covers bundled fonts, age and upload-rights copy, email preferences and opaque links, and audited takedowns for organization assets, notebook assets, and account avatars. The operator has chosen to use `accounts@msoevex.com` as the copyright contact for now without a formal DMCA agent designation; see the [takedown runbook](../../ops/runbooks/copyright-takedown.md). Production retention windows, existing exported-copy takedowns, and legal review remain follow-up items. The formal agent designation is not a completion requirement for this issue.
+Local implementation covers bundled fonts, age and upload-rights copy, email preferences and opaque links, and audited takedowns for organization assets, notebook assets, and account avatars. The operator has chosen to use `accounts@msoevex.com` as the copyright contact for now without a formal DMCA agent designation; see the [takedown runbook](../../ops/runbooks/copyright-takedown.md). Production retention windows, existing exported-copy takedowns, and legal review remain follow-up items. The formal agent designation is not a completion requirement for this issue. Before relying on one-click unsubscribe in production, verify that delivered mail has DKIM signatures covering its unsubscribe headers and check infrastructure logs for token-bearing URLs; see [log redaction](../../ops/runbooks/log-redaction.md).
 
 ## Goal
 Address privacy, legal compliance, and email-preference gaps across the website, Core API, and transactional emails.
@@ -37,7 +37,7 @@ Address privacy, legal compliance, and email-preference gaps across the website,
 ### 3. Copyright / DMCA Agent & Uploaded Photo Policy
 - **Problem:** Users can upload photos/assets (avatars, org logos, notebook images, donor/project/event photos) without a designated DMCA/copyright agent or takedown workflow.
 - **Plan:**
-  - Designate a Copyright / DMCA Agent contact (email + physical/mailing address if required) in `/legal/terms` and `/legal/dmca` (or `/legal/copyright`).
+  - Publish `accounts@msoevex.com` as the copyright contact. Formal DMCA agent designation and its required registration details are deferred by operator decision; do not describe this contact as a registered agent.
   - State users' responsibility for upload rights in the Terms; no repeated upload notice is required in the interface.
   - Add an admin/operator takedown workflow (delete/disable offending asset IDs in GCS + Firestore and log the action).
 
@@ -49,12 +49,12 @@ Address privacy, legal compliance, and email-preference gaps across the website,
 - **Problem:** Transactional/notification emails lack an unsubscribe / preferences link, and users have no UI to manage email preferences.
 - **Plan:**
   - **Backend (`services/core`):**
-    - Add `emailPreferences` on `user/{uid}` (e.g., `{ productUpdates: boolean, orgInvites: boolean, judgeNotifications: boolean }`; security/verification/2FA emails remain mandatory).
+    - Store preferences by hashed normalized email address for `orgInvites` and `commentMentions`; security/verification/2FA emails remain mandatory. See [schema](../../reference/schema.md).
     - Add `GET /user/me/email-preferences` and `PATCH /user/me/email-preferences`, plus opaque unsubscribe links that work without logging in.
     - Update `services/core/src/notifications/templates.ts` to include an **Unsubscribe / Email preferences** footer link on non-essential emails.
   - **Frontend (`website`):**
     - Add an **Email Preferences** section in `website/src/app/(app)/account/preferences/page.tsx` (or account settings) with toggles for each optional email category.
-    - Add a `/unsubscribe` page handling the signed token link and confirming the updated preference.
+    - Add a `/unsubscribe` page handling the opaque token link and confirming the updated preference.
 
 ### 6. Legal & Privacy Audit Checklist (Verify Existing Coverage)
 - **Plan:** Double-check `/legal/privacy` and `/legal/terms` to confirm all of the following are already covered:
@@ -67,8 +67,8 @@ Address privacy, legal compliance, and email-preference gaps across the website,
 ---
 
 ## Acceptance Criteria
-- [ ] Zero runtime requests to `fonts.googleapis.com` / `fonts.gstatic.com` (fonts self-hosted).
-- [ ] `/legal/terms` and `/legal/privacy` explicitly state the 13+ minimum age requirement and children's privacy policy.
+- [ ] Confirm in browser network tools that no runtime requests go to `fonts.googleapis.com` / `fonts.gstatic.com`. The source uses bundled local fonts and contains no references to those hosts, but a browser network check has not been recorded.
+- [x] The Terms and Privacy Policy explicitly state the 13+ minimum age requirement and children's privacy policy.
 - [x] Copyright contact and takedown policy published in legal docs; asset takedown supported. Formal DMCA agent designation is deferred by operator decision.
-- [ ] Auto-renewal disclosure requirement documented for future subscriptions.
-- [ ] Non-essential emails include an unsubscribe/preferences link, and users can manage email preferences in account settings.
+- [x] Auto-renewal disclosure requirement documented for future subscriptions in [NFR-compliance](../../specs/quality/NFR-compliance.md).
+- [x] Invitation and comment-mention emails include an unsubscribe/preferences link, and users can manage those categories in account settings.

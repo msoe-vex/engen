@@ -2,7 +2,7 @@
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/72
 - **Priority:** P1
-- **Status:** Implemented locally; awaiting review and merge.
+- **Status:** Implemented; awaiting closure review.
 
 ## Plan
 

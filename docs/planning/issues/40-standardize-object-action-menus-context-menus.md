@@ -1,7 +1,7 @@
 # #40 — Standardize object action menus & context menus
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/40
-- **Status:** Implemented locally; awaiting review and merge.
+- **Status:** Implemented; awaiting closure review. A fresh interactive walkthrough of every menu has not been recorded.
 
 Shared builders cover organization and notebook lists and headers, entry explorer/calendar/editor, entry and rubric Trash, contributors, and Judge. The member editor combines profile, role, and photo controls. Contributors are a credits list, not an access-role list. Asset management is outside this issue's scope. Actions may be omitted when redundant or unavailable on a surface: calendar date actions are additional, Open is omitted on an open object's header, and ZIP import is available in the notebook header where its file picker is mounted.
 
