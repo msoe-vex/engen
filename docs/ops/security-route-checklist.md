@@ -37,6 +37,7 @@ Fail closed unless `NODE_ENV=development|test` **and** `ALLOW_INSECURE_INTERNAL=
 | `/internal/judge/*` | rubric + score callbacks |
 | `/internal/ai/*` | Vertex / BYOK complete |
 | `/internal/collab/*` | authorize, yjs, flush, **connections** |
+| `/internal/notify` | authenticated notification dispatch; authorization must succeed before sending |
 
 ## Rate limits (in-memory per instance)
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import Image from "next/image";
-import { Camera, Check, Copy, KeyRound, Mail, Shield, Trash2, UserPlus, Users } from "lucide-react";
+import { Check, Copy, KeyRound, UserPlus, Users } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
 import {
@@ -21,6 +21,7 @@ import { cloudApi, type InviteSummary, type MemberSummary } from "@/lib/api/api"
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 import { orgRoleLabel } from "@/lib/workspace/roles";
+import { getInviteActions, getOrgMemberActions } from "@/lib/objectActions";
 import { showNotification } from "@/components/overlays/Notification";
 import type { OrgRole } from "@engineering-notebook/shared";
 
@@ -36,16 +37,17 @@ export default function OrgPeoplePage() {
   const [ctx, setCtx] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
-  const [photoMember, setPhotoMember] = useState<MemberSummary | null>(null);
   const [editMember, setEditMember] = useState<MemberSummary | null>(null);
   const [editDisplayName, setEditDisplayName] = useState("");
   const [editTitle, setEditTitle] = useState("");
+  const [editRole, setEditRole] = useState("member");
   const [editBusy, setEditBusy] = useState(false);
 
   function openEditMember(m: MemberSummary) {
     setEditMember(m);
     setEditDisplayName(m.displayName || "");
     setEditTitle(m.title || "");
+    setEditRole(m.role);
   }
 
   const currentUid = session?.user?.id || getDevToken()?.split("|")[0];
@@ -142,14 +144,6 @@ export default function OrgPeoplePage() {
       cancelled = true;
     };
   }, [members, orgId, currentUid]);
-
-  useEffect(() => {
-    if (!photoMember) return;
-    const latest = members.find((m) => m.uid === photoMember.uid);
-    if (latest && latest !== photoMember) {
-      queueMicrotask(() => setPhotoMember(latest));
-    }
-  }, [members, photoMember]);
 
   function checkAndSetRole(uid: string, targetRole: string) {
     const isSelf = uid === currentUid;
@@ -249,72 +243,27 @@ export default function OrgPeoplePage() {
     if (isSelf && !canManage) {
       return [
         {
-          id: "photo",
-          label: "Photo",
-          icon: <Camera size={14} />,
-          onSelect: () => setPhotoMember(m),
+          id: "edit",
+          label: "Edit member",
+          onSelect: () => openEditMember(m),
         },
       ];
     }
 
-    const items: MenuItem[] = [
-      {
-        id: "role-member",
-        label: "Set role: Member",
-        icon: <Users size={14} />,
-        disabled: m.role === "member" || isTargetLastOwner,
-        onSelect: () => checkAndSetRole(m.uid, "member"),
-      },
-      {
-        id: "role-admin",
-        label: "Set role: Admin",
-        icon: <Shield size={14} />,
-        disabled: m.role === "admin" || isTargetLastOwner,
-        onSelect: () => checkAndSetRole(m.uid, "admin"),
-      },
-    ];
-
-    if (isOwner) {
-      items.push({
-        id: "role-owner",
-        label: "Set role: Owner",
-        icon: <KeyRound size={14} />,
-        disabled: m.role === "owner",
-        onSelect: () => checkAndSetRole(m.uid, "owner"),
-      });
-    }
-
     const isAlumni = m.status === "alumni";
-    items.push({
-      id: "status",
-      label: isAlumni ? "Mark active" : "Mark alumni",
-      onSelect: () => {
+    return getOrgMemberActions(m, {
+      canManage: true,
+      isTargetLastOwner,
+      isAlumni,
+      onEdit: () => openEditMember(m),
+      onToggleAlumni: () => {
         void cloudApi
           .patchMember(orgId, m.uid, { status: isAlumni ? "active" : "alumni" })
           .then(refresh)
           .catch((err) => setError((err as Error).message));
       },
+      onRemove: () => setRemoveMember(m),
     });
-
-    items.push({
-      id: "photo",
-      label: "Photo",
-      icon: <Camera size={14} />,
-      onSelect: () => setPhotoMember(m),
-    });
-
-    items.push({ id: "sep", separator: true });
-
-    items.push({
-      id: "remove",
-      label: isTargetLastOwner ? "Cannot remove last owner" : "Remove",
-      icon: <Trash2 size={14} />,
-      danger: !isTargetLastOwner,
-      disabled: isTargetLastOwner,
-      onSelect: () => !isTargetLastOwner && setRemoveMember(m),
-    });
-
-    return items;
   }
 
   function inviteMenuItems(inv: InviteSummary): MenuItem[] {
@@ -328,39 +277,58 @@ export default function OrgPeoplePage() {
         },
       ];
     }
-    return [
-      {
-        id: "copy-link",
-        label: "Copy invite link",
-        icon: <Copy size={14} />,
-        onSelect: () => void copyInvite(inv),
-      },
-      {
-        id: "copy-code",
-        label: "Copy share code",
-        icon: <KeyRound size={14} />,
-        onSelect: () => void copyInviteCode(inv),
-      },
-      {
-        id: "resend",
-        label: "Renew invite",
-        icon: <Mail size={14} />,
-        onSelect: () => resendInvite(inv),
-      },
-      { id: "sep", separator: true },
-      {
-        id: "revoke",
-        label: "Revoke",
-        icon: <Trash2 size={14} />,
-        danger: true,
-        onSelect: () => setRevokeInvite(inv),
-      },
-    ];
+    return getInviteActions(inv, {
+      canManage,
+      onCopyLink: () => void copyInvite(inv),
+      onResend: () => resendInvite(inv),
+      onRevoke: () => setRevokeInvite(inv),
+    });
+  }
+
+  function saveMember() {
+    if (editBusy || !editMember) return;
+    setEditBusy(true);
+    const payload: { displayName?: string; title?: string | null } = {
+      displayName: editDisplayName.trim(),
+    };
+    if (canManage && (isOwner || editMember.role !== "owner")) {
+      payload.title = editTitle.trim() || null;
+    }
+    void cloudApi.patchMember(orgId, editMember.uid, payload).then(() => {
+      if (canManage && editRole !== editMember.role) checkAndSetRole(editMember.uid, editRole);
+      setEditMember(null);
+      refresh();
+    }).catch((err) => setError((err as Error).message)).finally(() => setEditBusy(false));
   }
 
   function openCtx(e: ReactMouseEvent, items: MenuItem[]) {
     e.preventDefault();
     setCtx({ x: e.clientX, y: e.clientY, items });
+  }
+
+  function renderMember(m: MemberSummary) {
+    const isTargetOwner = m.role === "owner";
+    const isTargetLastOwner = isTargetOwner && ownerCount <= 1;
+    const photoUrl = photos[m.uid];
+    const items = memberMenuItems(m);
+    return (
+      <li key={m.uid} className="flex flex-wrap items-center gap-3 px-4 py-3 text-nb-body first:rounded-t-nb-xl last:rounded-b-nb-xl"
+        onContextMenu={(event) => openCtx(event, items)}>
+        <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-nb-lg bg-nb-surface-low text-nb-on-surface-variant">
+          {photoUrl ? <Image unoptimized width={64} height={64} src={photoUrl} alt="" className="h-full w-full object-cover" /> : isTargetOwner ? <KeyRound size={16} /> : <Users size={16} />}
+          {photoBusy === m.uid && <span className="absolute inset-0 bg-nb-surface/60 text-center text-[10px] leading-9">…</span>}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="break-words font-medium text-nb-on-surface">
+            {m.displayName || m.email || "Member"}
+            {m.displayName && m.email && <span className="ml-2 font-normal text-nb-caption text-nb-on-surface-variant">({m.email})</span>}
+            {isTargetLastOwner && <span className="ml-2 text-nb-caption text-nb-on-surface-variant/70">(Primary owner)</span>}
+          </div>
+          <div className="text-nb-caption text-nb-on-surface-variant">{m.title ? `${m.title} · ` : ""}{orgRoleLabel(m.role)}</div>
+        </div>
+        <DropdownMenu items={items} />
+      </li>
+    );
   }
 
   return (
@@ -382,108 +350,7 @@ export default function OrgPeoplePage() {
 
         <h3 className="text-nb-body font-semibold text-nb-on-surface">Active</h3>
         <ul className="divide-y divide-nb-outline-variant/20 rounded-nb-xl border border-nb-outline-variant/30 bg-nb-surface">
-          {activeMembers.map((m) => {
-            const isTargetOwner = m.role === "owner";
-            const isTargetLastOwner = isTargetOwner && ownerCount <= 1;
-            const photoUrl = photos[m.uid];
-
-            return (
-              <li
-                key={m.uid}
-                className="flex flex-wrap items-center gap-3 px-4 py-3 text-nb-body first:rounded-t-nb-xl last:rounded-b-nb-xl"
-                onContextMenu={(e) => openCtx(e, memberMenuItems(m))}
-              >
-                <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-nb-lg bg-nb-surface-low text-nb-on-surface-variant">
-                  {photoUrl ? (
-                    <Image unoptimized width={64} height={64} src={photoUrl} alt="" className="h-full w-full object-cover" />
-                  ) : isTargetOwner ? (
-                    <KeyRound size={16} />
-                  ) : (
-                    <Users size={16} />
-                  )}
-                  {photoBusy === m.uid && (
-                    <span className="absolute inset-0 bg-nb-surface/60 text-[10px] leading-9 text-center">…</span>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium text-nb-on-surface">
-                    {m.displayName ? (
-                      <>
-                        <span>{m.displayName}</span>
-                        {m.email && (
-                          <span className="ml-2 font-normal text-nb-on-surface-variant text-nb-caption">
-                            ({m.email})
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      m.email || "Member"
-                    )}
-                    {isTargetLastOwner && (
-                      <span className="ml-2 text-nb-caption text-nb-on-surface-variant/70">
-                        (Primary owner)
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-nb-caption text-nb-on-surface-variant">
-                    {m.title ? `${m.title} · ` : ""}
-                    {orgRoleLabel(m.role)}
-                  </div>
-                </div>
-
-                {(m.uid === currentUid || (canManage && (isOwner || !isTargetOwner))) && (
-                  <Button size="sm" variant="ghost" onClick={() => openEditMember(m)}>
-                    Edit
-                  </Button>
-                )}
-
-                {canManage && (isOwner || !isTargetOwner) && (
-                  <>
-                    <button
-                      type="button"
-                      className={`rounded-nb-lg border px-2 py-1.5 text-nb-caption font-semibold ${
-                        m.public === false
-                          ? "border-nb-outline-variant/40 text-nb-on-surface-variant"
-                          : "border-nb-primary/40 bg-nb-primary/10 text-nb-primary"
-                      }`}
-                      title="Show on public roster"
-                      onClick={() => {
-                        void cloudApi
-                          .patchMember(orgId, m.uid, { public: m.public === false })
-                          .then(refresh)
-                          .catch((err) => setError((err as Error).message));
-                      }}
-                    >
-                      {m.public === false ? "Private" : "Public"}
-                    </button>
-                    <Select
-                      containerClassName="w-auto min-w-[7.5rem]"
-                      className="px-2 py-1.5 text-nb-label"
-                      value={m.role}
-                      disabled={isTargetLastOwner}
-                      title={isTargetLastOwner ? "Cannot demote the last owner" : undefined}
-                      onChange={(e) => checkAndSetRole(m.uid, e.target.value)}
-                    >
-                      <option value="member">Member</option>
-                      <option value="admin">Admin</option>
-                      {isOwner && <option value="owner">Owner</option>}
-                    </Select>
-                    <DropdownMenu items={memberMenuItems(m)} />
-                  </>
-                )}
-
-                {!canManage && m.uid === currentUid && (
-                  <DropdownMenu items={memberMenuItems(m)} />
-                )}
-
-                {canManage && !isOwner && isTargetOwner && (
-                  <span className="rounded-nb-md bg-nb-surface-low px-2 py-1 text-nb-caption font-medium text-nb-on-surface-variant">
-                    Owner
-                  </span>
-                )}
-              </li>
-            );
-          })}
+          {activeMembers.map(renderMember)}
           {!activeMembers.length && (
             <li className="px-4 py-8 text-center text-nb-on-surface-variant">
               No active members.
@@ -495,42 +362,7 @@ export default function OrgPeoplePage() {
           <>
             <h3 className="mt-4 text-nb-body font-semibold text-nb-on-surface">Alumni</h3>
             <ul className="divide-y divide-nb-outline-variant/20 rounded-nb-xl border border-nb-outline-variant/30 bg-nb-surface">
-              {alumniMembers.map((m) => {
-                const photoUrl = photos[m.uid];
-                return (
-                <li
-                  key={m.uid}
-                  className="flex flex-wrap items-center gap-3 px-4 py-3 text-nb-body"
-                  onContextMenu={(e) => openCtx(e, memberMenuItems(m))}
-                >
-                  <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-nb-lg bg-nb-surface-low text-nb-on-surface-variant">
-                    {photoUrl ? (
-                      <Image unoptimized width={64} height={64} src={photoUrl} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <Users size={16} />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium text-nb-on-surface">
-                      {m.displayName || m.email || "Member"}
-                      <span className="ml-2 text-nb-caption text-nb-on-surface-variant">Alumni</span>
-                    </div>
-                    <div className="text-nb-caption text-nb-on-surface-variant">
-                      {m.title ? `${m.title} · ` : ""}
-                      {orgRoleLabel(m.role)}
-                    </div>
-                  </div>
-                  {(m.uid === currentUid || (canManage && (isOwner || m.role !== "owner"))) && (
-                    <Button size="sm" variant="ghost" onClick={() => openEditMember(m)}>
-                      Edit
-                    </Button>
-                  )}
-                  {(canManage || m.uid === currentUid) && (
-                    <DropdownMenu items={memberMenuItems(m)} />
-                  )}
-                </li>
-              );
-              })}
+              {alumniMembers.map(renderMember)}
             </ul>
           </>
         )}
@@ -655,31 +487,15 @@ export default function OrgPeoplePage() {
             </Button>
             <Button
               disabled={editBusy}
-              onClick={() => {
-                if (!editMember) return;
-                setEditBusy(true);
-                const payload: { displayName?: string; title?: string | null } = {
-                  displayName: editDisplayName.trim(),
-                };
-                if (canManage && (isOwner || editMember.role !== "owner")) {
-                  payload.title = editTitle.trim() || null;
-                }
-                void cloudApi
-                  .patchMember(orgId, editMember.uid, payload)
-                  .then(() => {
-                    setEditMember(null);
-                    refresh();
-                  })
-                  .catch((err) => setError((err as Error).message))
-                  .finally(() => setEditBusy(false));
-              }}
+              type="submit"
+              form="edit-org-member"
             >
               {editBusy ? "Saving…" : "Save"}
             </Button>
           </div>
         }
       >
-        <div className="space-y-4 py-1">
+        <form id="edit-org-member" className="space-y-4 py-1" onSubmit={(event) => { event.preventDefault(); saveMember(); }}>
           <TextField
             label="Display name"
             value={editDisplayName}
@@ -687,15 +503,46 @@ export default function OrgPeoplePage() {
             placeholder="Member display name"
           />
           {editMember && canManage && (isOwner || editMember.role !== "owner") && (
-            <TextField
-              label="Title"
-              value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
-              placeholder="Credits / public title"
+            <>
+              <TextField
+                label="Title"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder="Credits / public title"
+              />
+              <Select label="Role" value={editRole} onChange={(e) => setEditRole(e.target.value)}>
+                <option value="member">Member</option>
+                <option value="admin">Admin</option>
+                {isOwner && <option value="owner">Owner</option>}
+              </Select>
+            </>
+          )}
+          {editMember && (
+            <ImageField
+              size="lg"
+              previewUrl={photos[editMember.uid] || null}
+              busy={photoBusy === editMember.uid}
+              onUpload={(file) => void uploadMemberPhoto(editMember.uid, file)}
+              onRemove={photos[editMember.uid] ? () => void clearMemberPhoto(editMember.uid) : undefined}
+              emptyLabel="Photo"
             />
           )}
-        </div>
+        </form>
       </Dialog>
+
+      <ConfirmationDialog
+        isOpen={Boolean(revokeInvite)}
+        title="Revoke invite?"
+        message="This invite link will no longer work."
+        confirmLabel="Revoke invite"
+        variant="danger"
+        onCancel={() => setRevokeInvite(null)}
+        onConfirm={() => {
+          const invite = revokeInvite;
+          setRevokeInvite(null);
+          if (invite) void cloudApi.deleteInvite(orgId, invite.id).then(refresh).catch((err) => setError((err as Error).message));
+        }}
+      />
 
       <ConfirmationDialog
         isOpen={Boolean(removeMember)}
@@ -715,131 +562,6 @@ export default function OrgPeoplePage() {
         }}
       />
 
-      <Dialog
-        isOpen={Boolean(editMember)}
-        onClose={() => setEditMember(null)}
-        title="Edit member"
-        size="sm"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setEditMember(null)} disabled={editBusy}>
-              Cancel
-            </Button>
-            <Button
-              disabled={editBusy}
-              onClick={() => {
-                if (!editMember) return;
-                setEditBusy(true);
-                const payload: { displayName?: string; title?: string | null } = {
-                  displayName: editDisplayName.trim(),
-                };
-                if (canManage && (isOwner || editMember.role !== "owner")) {
-                  payload.title = editTitle.trim() || null;
-                }
-                void cloudApi
-                  .patchMember(orgId, editMember.uid, payload)
-                  .then(() => {
-                    setEditMember(null);
-                    refresh();
-                  })
-                  .catch((err) => setError((err as Error).message))
-                  .finally(() => setEditBusy(false));
-              }}
-            >
-              {editBusy ? "Saving…" : "Save"}
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4 py-1">
-          <TextField
-            label="Display name"
-            value={editDisplayName}
-            onChange={(e) => setEditDisplayName(e.target.value)}
-            placeholder="Member display name"
-          />
-          {editMember && canManage && (isOwner || editMember.role !== "owner") && (
-            <TextField
-              label="Title"
-              value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
-              placeholder="Credits / public title"
-            />
-          )}
-        </div>
-      </Dialog>
-
-      <ConfirmationDialog
-        isOpen={Boolean(revokeInvite)}
-        title="Revoke invite?"
-        message={`Revoke invite for ${revokeInvite?.email || "open share code"}? The link and code will no longer work.`}
-        confirmLabel="Revoke"
-        variant="danger"
-        onCancel={() => setRevokeInvite(null)}
-        onConfirm={() => {
-          const id = revokeInvite?.id;
-          setRevokeInvite(null);
-          if (!id) return;
-          void cloudApi
-            .deleteInvite(orgId, id)
-            .then(refresh)
-            .catch((err) => setError((err as Error).message));
-        }}
-      />
-
-      <Dialog
-        isOpen={Boolean(editMember)}
-        onClose={() => setEditMember(null)}
-        title="Edit member"
-        size="sm"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setEditMember(null)} disabled={editBusy}>
-              Cancel
-            </Button>
-            <Button
-              disabled={editBusy}
-              onClick={() => {
-                if (!editMember) return;
-                setEditBusy(true);
-                const payload: { displayName?: string; title?: string | null } = {
-                  displayName: editDisplayName.trim(),
-                };
-                if (canManage && (isOwner || editMember.role !== "owner")) {
-                  payload.title = editTitle.trim() || null;
-                }
-                void cloudApi
-                  .patchMember(orgId, editMember.uid, payload)
-                  .then(() => {
-                    setEditMember(null);
-                    refresh();
-                  })
-                  .catch((err) => setError((err as Error).message))
-                  .finally(() => setEditBusy(false));
-              }}
-            >
-              {editBusy ? "Saving…" : "Save"}
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4 py-1">
-          <TextField
-            label="Display name"
-            value={editDisplayName}
-            onChange={(e) => setEditDisplayName(e.target.value)}
-            placeholder="Member display name"
-          />
-          {editMember && canManage && (isOwner || editMember.role !== "owner") && (
-            <TextField
-              label="Title"
-              value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
-              placeholder="Credits / public title"
-            />
-          )}
-        </div>
-      </Dialog>
 
       <ConfirmationDialog
         isOpen={Boolean(selfDemotionPending)}
@@ -857,28 +579,6 @@ export default function OrgPeoplePage() {
           }
         }}
       />
-
-      <Dialog
-        isOpen={Boolean(photoMember)}
-        onClose={() => !photoBusy && setPhotoMember(null)}
-        title="Photo"
-        size="sm"
-      >
-        {photoMember ? (
-          <ImageField
-            size="lg"
-            previewUrl={photos[photoMember.uid] || null}
-            busy={photoBusy === photoMember.uid}
-            onUpload={(file) => void uploadMemberPhoto(photoMember.uid, file)}
-            onRemove={
-              photoMember.imageAssetId || photos[photoMember.uid]
-                ? () => void clearMemberPhoto(photoMember.uid)
-                : undefined
-            }
-            emptyLabel="Photo"
-          />
-        ) : null}
-      </Dialog>
 
       <ContextMenu
         open={Boolean(ctx)}

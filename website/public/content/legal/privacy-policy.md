@@ -32,6 +32,7 @@ When you create an account or sign in, we collect:
 
 ## 3. Student and Minor Privacy (Educational Context)
 * ENGen is designed for students, competitive robotics participants, and educational institutions.
+* Users must be at least 13 years old, or the higher minimum age required to use the Service in their jurisdiction. If we learn an account belongs to an underage user, we will remove it. Contact `accounts@msoevex.com` to report a concern.
 * We do **not** sell student data or use notebook content for behavioral advertising.
 * Minor accounts should be created under the supervision of a team coach, mentor, school educator, or parent/guardian.
 * Team mentors and organization owners have administrative authority to manage member rosters, review shared content, and delete student data within their organization.
@@ -47,6 +48,8 @@ We use your information exclusively to:
 4. Provide opt-in automated rubric scoring and engineering feedback when explicitly triggered by team mentors or students.
 5. Enforce role-based access control (RBAC) so restricted notebooks remain accessible only to designated team members and mentors.
 6. Send **transactional** email only (invites, email verification, security codes, in-product mention notices). We do not operate a marketing mailing list; if that changes, we will provide an unsubscribe mechanism before sending marketing mail.
+
+You can opt out of organization invitation and comment mention emails using the link in those messages or Account → Preferences. Security and verification messages remain necessary. We retain a hashed form of your email address and your choices to honor opt-outs, including for invite recipients without accounts.
 
 ---
 
@@ -71,6 +74,11 @@ We do not sell, rent, or trade your personal information (including under CCPA/C
 * **Organization / notebook deletion:** Organization owners may permanently delete notebooks or entire organizations. Deleting a notebook or organization purges associated metadata and stored assets from active production databases and object storage.
 * **Account deletion:** You may delete your account from **Account → Security**. That removes your profile, authentication credentials, email claims, and organization memberships. It does **not** delete organizations or notebook content that remain owned by the organization. If you are the sole owner of an organization, transfer ownership or delete that organization first.
 * **Requests:** You may also email `accounts@msoevex.com` for assistance with deletion or privacy questions.
+
+Trashed items remain until permanently deleted. Backup and log retention depend on operator configuration; contact us for current retention details. If a security incident requires notification, we will assess it and notify affected people and authorities as required by applicable law.
+
+## Cookies and local storage
+We use authentication cookies for sign-in and local storage for preferences and locally stored AI provider keys. These support the features you choose to use; clearing them can sign you out or reset local settings.
 
 ---
 

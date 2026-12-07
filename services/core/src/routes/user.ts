@@ -17,11 +17,14 @@ import {
   rateLimitReply,
 } from "../http/rateLimit.js";
 import {
-  parseBody,
   secondaryEmailSchema,
   secondaryEmailVerifySchema,
+  profilePatchSchema,
+  profileBootstrapSchema,
+  emailPreferencesSchema,
 } from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
+import { emailCategories, getEmailPreferences, setEmailPreference, type EmailCategory } from "../notifications/emailPreferences.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import {
   cascadeDeleteUser,
@@ -99,8 +102,28 @@ export async function registerUserRoutes(
   storage?: StoragePort
 ) {
   const store = () => getDocumentStore();
+  const sendVerification = async (email: string, token: string) => {
+    const site = (process.env.PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+    await notifications.send({ to: email, template: "secondary_email_verify", data: { verifyUrl: `${site}/account#token=${encodeURIComponent(token)}`, siteUrl: site } });
+  };
 
-  app.post("/user/me/bootstrap", async (request) => {
+  app.get("/user/me/email-preferences", async (request, reply) => {
+    const user = getUser(request);
+    if (!user.email || !user.emailVerified) return reply.code(403).send({ error: "A verified email address is required" });
+    return getEmailPreferences(user.email);
+  });
+  app.patch("/user/me/email-preferences", { schema: { body: emailPreferencesSchema } }, async (request, reply) => {
+    const user = getUser(request);
+    if (!user.email || !user.emailVerified) return reply.code(403).send({ error: "A verified email address is required" });
+    const body = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).length || Object.entries(body).some(([key, value]) => !emailCategories.includes(key as EmailCategory) || typeof value !== "boolean")) {
+      return reply.code(400).send({ error: "Invalid email preferences" });
+    }
+    for (const [category, enabled] of Object.entries(body)) await setEmailPreference(user.email, category as EmailCategory, enabled as boolean);
+    return getEmailPreferences(user.email);
+  });
+
+  app.post("/user/me/bootstrap", { schema: { body: profileBootstrapSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request) => {
     const user = getUser(request);
     const body = (request.body as { displayName?: string } | undefined) ?? {};
     const displayName = body.displayName?.trim() || user.displayName;
@@ -168,15 +191,17 @@ export async function registerUserRoutes(
     return { ok: true, cooldownSec: 60 };
   });
 
-  app.post("/user/me/secondary-emails", async (request, reply) => {
+  app.post("/user/me/secondary-emails", { schema: { body: secondaryEmailSchema }, preValidation: async (request) => {
+    const body = request.body;
+    if (body && typeof body === "object" && "email" in body && typeof body.email === "string") body.email = body.email.trim();
+  } }, async (request, reply) => {
     const user = getUser(request);
     const limited = limitSecondaryEmailSend(user.uid);
     if (!limited.ok) return rateLimitReply(reply, limited);
     const path = profilePath(user.uid);
     const profile = (await store().get(path)) as UserProfile | null;
     if (!profile) return reply.code(404).send({ error: "bootstrap required" });
-    const body = parseBody(secondaryEmailSchema, request.body, reply);
-    if (!body) return;
+    const body = request.body as { email: string };
     const email = normalizeEmail(body.email);
     const primary = normalizeEmail(user.email || profile.email || "");
     if (email === primary) {
@@ -200,6 +225,7 @@ export async function registerUserRoutes(
       email,
       verified: false,
       verifyToken,
+      verifyExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       addedAt: new Date().toISOString(),
     };
     const next = [...existing, entry];
@@ -211,31 +237,44 @@ export async function registerUserRoutes(
       >,
       { merge: true }
     );
-    const site = (process.env.PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
-    const verifyUrl = `${site}/account?verifyEmail=${encodeURIComponent(verifyToken)}`;
     try {
-      await notifications.send({
-        to: email,
-        template: "secondary_email_verify",
-        data: { verifyUrl, siteUrl: site },
-      });
+      await sendVerification(email, verifyToken);
     } catch (err) {
       request.log.warn({ err }, "secondary email verify send failed");
     }
     return { secondaryEmails: publicSecondaryEmails(next) };
   });
 
-  app.post("/user/me/secondary-emails/verify", async (request, reply) => {
+  app.post("/user/me/secondary-emails/resend", { schema: { body: secondaryEmailSchema } }, async (request, reply) => {
+    const user = getUser(request);
+    const limited = limitSecondaryEmailSend(user.uid);
+    if (!limited.ok) return rateLimitReply(reply, limited);
+    const path = profilePath(user.uid);
+    const profile = (await store().get(path)) as UserProfile | null;
+    if (!profile) return reply.code(404).send({ error: "bootstrap required" });
+    const email = normalizeEmail((request.body as { email: string }).email);
+    const list = profile.secondaryEmails || [];
+    const index = list.findIndex((entry) => entry.email === email && !entry.verified);
+    if (index < 0) return reply.code(404).send({ error: "unverified email not found" });
+    const token = randomUUID();
+    const next = list.map((entry, i) => i === index ? { ...entry, verifyToken: token, verifyExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() } : entry);
+    await store().set(path, { ...profile, secondaryEmails: next, updatedAt: new Date().toISOString() }, { merge: true });
+    try { await sendVerification(email, token); }
+    catch (err) { request.log.warn({ err }, "secondary email verify send failed"); return reply.code(502).send({ error: "Could not send verification email" }); }
+    return { ok: true };
+  });
+
+  app.post("/user/me/secondary-emails/verify", { schema: { body: secondaryEmailVerifySchema } }, async (request, reply) => {
     const user = getUser(request);
     const path = profilePath(user.uid);
     const profile = (await store().get(path)) as UserProfile | null;
     if (!profile) return reply.code(404).send({ error: "bootstrap required" });
-    const body = parseBody(secondaryEmailVerifySchema, request.body, reply);
-    if (!body) return;
+    const body = request.body as { token: string };
     const token = body.token;
     const list = profile.secondaryEmails || [];
     const idx = list.findIndex((e) => e.verifyToken === token);
     if (idx < 0) return reply.code(404).send({ error: "invalid token" });
+    if (!list[idx].verifyExpiresAt || list[idx].verifyExpiresAt! <= new Date().toISOString()) return reply.code(410).send({ error: "Verification link expired. Request a new link in your account." });
     const next = list.map((e, i) =>
       i === idx
         ? {
@@ -243,6 +282,7 @@ export async function registerUserRoutes(
             verified: true,
             verifiedAt: new Date().toISOString(),
             verifyToken: undefined,
+            verifyExpiresAt: undefined,
           }
         : e
     );
@@ -278,7 +318,7 @@ export async function registerUserRoutes(
     return { secondaryEmails: publicSecondaryEmails(next) };
   });
 
-  app.patch("/user/me", async (request, reply) => {
+  app.patch("/user/me", { schema: { body: profilePatchSchema } }, async (request, reply) => {
     const user = getUser(request);
     const path = profilePath(user.uid);
     const existing = (await store().get(path)) as UserProfile | null;
@@ -322,7 +362,7 @@ export async function registerUserRoutes(
   });
 
   /** Upload account default avatar (independent of org member photos). */
-  app.put("/user/me/avatar", async (request, reply) => {
+  app.put("/user/me/avatar", { config: { rawBody: true } }, async (request, reply) => {
     if (!storage) return reply.code(503).send({ error: "storage unavailable" });
     const user = getUser(request);
     const path = profilePath(user.uid);

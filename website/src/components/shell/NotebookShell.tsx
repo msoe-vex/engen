@@ -24,8 +24,8 @@ import {
 } from "@engineering-notebook/shared";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
-import { Button, EmptyState, LoadingBlock, Skeleton, SkeletonLines } from "@/components/ui";
-import { Edit2, Share2, Trash2 } from "lucide-react";
+import { Button, Dialog, EmptyState, LoadingBlock, Select, Skeleton, SkeletonLines } from "@/components/ui";
+import { getNotebookActions } from "@/lib/objectActions";
 import { showNotification } from "@/components/overlays/Notification";
 import { cloudApi } from "@/lib/api/api";
 import { isOrgAdminRole } from "@/lib/workspace/roles";
@@ -192,6 +192,8 @@ export function NotebookShell({ children }: { children: ReactNode }) {
   }, []);
   const [confirm, setConfirm] = useState<ConfirmState>(null);
   const [prompt, setPrompt] = useState<PromptState>(null);
+  const [movingEntry, setMovingEntry] = useState<string | null>(null);
+  const [moveDestination, setMoveDestination] = useState("");
   const [listCollapsed, setListCollapsed] = usePersistedCollapsed(
     `ene:rail:${notebookId}:entries`,
     false
@@ -687,6 +689,15 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     busyRef.current = busy;
   }, [busy]);
 
+  useEffect(() => {
+    if (!initialLoaded || notebookUnavailable || busy) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("action") !== "export") return;
+    url.searchParams.delete("action");
+    window.history.replaceState(window.history.state, "", url);
+    void exportZipRef.current();
+  }, [initialLoaded, notebookUnavailable, busy, notebookId]);
+
   const activeNav = SUBNAV.find((t) => t.match(pathname || ""))?.id ?? "entries";
 
   const navItems = useMemo(
@@ -728,78 +739,54 @@ export function NotebookShell({ children }: { children: ReactNode }) {
       isArchived,
       menuItems: notebookUnavailable
         ? []
-        : [
-            ...(canManage
-              ? [
-                  {
-                    id: "rename",
-                    label: "Rename notebook",
-                    icon: <Edit2 size={14} />,
-                    onSelect: () =>
-                      showPrompt("Rename notebook", notebookName, (next) => {
-                        void cloudApi
-                          .patchNotebook(orgId, notebookId, { name: next, title: next })
-                          .then(refresh)
-                          .catch((err) => setError((err as Error).message));
-                      }),
-                  },
-                  {
-                    id: "share",
-                    label: "Share…",
-                    icon: <Share2 size={14} />,
-                    onSelect: () => setShareOpen(true),
-                  },
-                ]
-              : []),
-            {
-              id: "export",
-              label: "Export ZIP",
-              onSelect: () => {
-                if (!busyRef.current) void exportZipRef.current();
-              },
+        : getNotebookActions(notebookSummary, {
+            canManage,
+            isArchived,
+            onSettings: () => router.push(`${basePath}/setup`),
+            onRename: () => showPrompt("Rename notebook", notebookName, (next) => {
+              void cloudApi.patchNotebook(orgId, notebookId, { name: next, title: next })
+                .then(refresh).catch((err) => setError((err as Error).message));
+            }),
+            onShare: canManage ? () => setShareOpen(true) : undefined,
+            onExport: () => {
+              if (!busyRef.current) void exportZipRef.current();
             },
-            ...(canManage && !isArchived
-              ? [
-                  {
-                    id: "import",
-                    label: "Import ZIP",
-                    onSelect: () => {
-                      if (!busyRef.current) importRef.current?.click();
-                    },
-                  },
-                ]
-              : []),
-            ...(canManage
-              ? [
-                  {
-                    id: "delete",
-                    label: "Delete notebook",
-                    icon: <Trash2 size={14} />,
-                    danger: true,
-                    onSelect: () =>
-                      showConfirm(
-                        "Delete notebook?",
-                        `Delete this notebook and all entries? This cannot be undone.`,
-                        () => {
-                          void cloudApi
-                            .deleteNotebook(orgId, notebookId)
-                            .then(() => router.push(`/org/${orgId}`))
-                            .catch((err) => setError((err as Error).message));
-                        },
-                        "danger",
-                        notebookName
-                      ),
-                  },
-                ]
-              : []),
-          ],
+            onImport: () => {
+              if (!busyRef.current) importRef.current?.click();
+            },
+            onToggleArchive: () => showConfirm(
+              isArchived ? "Unarchive notebook?" : "Archive notebook?",
+              isArchived ? "Restore write access to this notebook?" : "Make this notebook read-only until it is unarchived?",
+              () => {
+                const request = isArchived
+                  ? cloudApi.unarchiveNotebook(orgId, notebookId)
+                  : cloudApi.archiveNotebook(orgId, notebookId);
+                void request.then(refresh).catch((err) => setError((err as Error).message));
+              },
+              isArchived ? "info" : "warning",
+              isArchived ? undefined : notebookName
+            ),
+            onDelete: () => showConfirm(
+              "Delete notebook?",
+              "Delete this notebook and all entries? This cannot be undone.",
+              () => {
+                void cloudApi.deleteNotebook(orgId, notebookId)
+                  .then(() => router.push(`/org/${orgId}`))
+                  .catch((err) => setError((err as Error).message));
+              },
+              "danger",
+              notebookName
+            ),
+          }),
     });
     return () => setWorkspaceHeader(null);
   }, [
     orgId,
     notebookId,
+    basePath,
     orgName,
     notebookName,
+    notebookSummary,
     isArchived,
     notebookUnavailable,
     canManage,
@@ -831,6 +818,10 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     setNotebookSummary,
     showConfirm,
     showPrompt,
+    showMoveEntry: (id: string) => {
+      setMoveDestination(entries[id]?.folderId ?? "");
+      setMovingEntry(id);
+    },
     isNarrowViewport: narrow,
     openMobileExplorer: () => setMobileExplorerOpen(true),
     optimisticEntryId,
@@ -1083,6 +1074,39 @@ export function NotebookShell({ children }: { children: ReactNode }) {
 
 
         <ShareNotebookDialog open={shareOpen} onClose={() => setShareOpen(false)} />
+
+        <Dialog isOpen={Boolean(movingEntry)} title="Move entry" onClose={() => setMovingEntry(null)} footer={<>
+          <Button variant="secondary" onClick={() => setMovingEntry(null)}>Cancel</Button>
+          <Button onClick={() => {
+            const id = movingEntry;
+            const entry = id ? entries[id] : undefined;
+            setMovingEntry(null);
+            if (!id || !entry || isArchived) return;
+            const destination = moveDestination || null;
+            if (destination === entry.folderId) return;
+            const orderedIds = Object.entries(entries)
+              .filter(([otherId, other]) => otherId !== id && !other.deletedAt && (other.folderId ?? null) === destination)
+              .sort((a, b) => (a[1].explorerOrder ?? 0) - (b[1].explorerOrder ?? 0))
+              .map(([otherId]) => otherId);
+            void cloudApi.reorderEntries(orgId, notebookId, { mode: "explorer", folderId: destination, orderedIds: [...orderedIds, id] })
+              .then(refresh).catch((err) => { setError((err as Error).message); refresh(); });
+          }}>Move</Button>
+        </>}>
+          <Select label="Destination" value={moveDestination} onChange={(event) => setMoveDestination(event.target.value)}>
+            <option value="">Root</option>
+            {Object.entries(folders).map(([id, folder]) => {
+              const parts = [folder.name];
+              const seen = new Set([id]);
+              let parent = folder.parentId;
+              while (parent && folders[parent] && !seen.has(parent)) {
+                seen.add(parent);
+                parts.unshift(folders[parent].name);
+                parent = folders[parent].parentId;
+              }
+              return <option key={id} value={id}>{parts.join(" / ")}</option>;
+            })}
+          </Select>
+        </Dialog>
 
         <ConfirmationDialog
           isOpen={Boolean(confirm)}

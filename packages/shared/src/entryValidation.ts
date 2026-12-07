@@ -43,7 +43,7 @@ export function activePhaseIds(
  *
  * Rules:
  * - Phase reordered or added to an existing non-empty list (`N -> N+1`): no resync
- * - Phase added when none existed (`0 -> N`) or any phase removed (incl. soft-delete): resync all
+ * - Phase added when none existed, removed, or restored from Trash: resync all
  */
 export function shouldResyncValidationOnPhaseChange(
   previous: Record<string, unknown> | string[] | null | undefined,
@@ -54,6 +54,12 @@ export function shouldResyncValidationOnPhaseChange(
 
   for (const id of prevIds) {
     if (!nextIds.has(id)) return true; // phase removed
+  }
+
+  if (!Array.isArray(previous) && !Array.isArray(next)) {
+    for (const id of nextIds) {
+      if (isSoftDeletedPhase(previous?.[id])) return true;
+    }
   }
 
   if (prevIds.size === 0 && nextIds.size > 0) return true; // 0 -> N
@@ -77,7 +83,7 @@ export function validateEntryMetadataFields(
   if (!entry.isTemplate) {
     if (!entry.authors?.some((name) => name.trim())) errors.push(META_MESSAGES.author);
     if (!entry.date?.trim()) errors.push(META_MESSAGES.date);
-    if (ids.size > 0 && (!entry.phase || !ids.has(entry.phase))) {
+    if ((entry.phase && !ids.has(entry.phase)) || (ids.size > 0 && !entry.phase)) {
       errors.push(META_MESSAGES.phase);
     }
   }

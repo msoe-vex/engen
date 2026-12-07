@@ -202,7 +202,7 @@ export function NotebookSideRail({
           )}
           {headerActions}
           <IconButton
-            className="hidden md:inline-flex"
+            className="inline-flex"
             aria-label={collapseLabel}
             title={collapseLabel}
             onClick={() => setCollapsed(true)}

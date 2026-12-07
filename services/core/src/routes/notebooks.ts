@@ -86,6 +86,7 @@ import {
 } from "../rbac.js";
 
 import { getUser } from "../http/authPlugin.js";
+import { folderSchema, notebookCreateSchema, notebookMemberSchema, notebookPatchSchema, trashedQuerySchema } from "../http/validate.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
@@ -95,12 +96,6 @@ import {
   limitInviteSend,
   rateLimitReply,
 } from "../http/rateLimit.js";
-import {
-  entryCreateSchema,
-  entryPatchSchema,
-  inviteCreateSchema,
-  parseBody,
-} from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 
 import {
@@ -131,7 +126,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     return out;
   });
 
-  app.post("/org/:orgId/notebooks", async (request, reply) => {
+  app.post("/org/:orgId/notebooks", { schema: { body: notebookCreateSchema }, preValidation: async (request) => { if (request.body === undefined) request.body = {}; } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
     // #46: create notebooks is admin+ only
@@ -215,7 +210,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     request.raw.on("error", onClose);
   });
 
-  app.patch("/org/:orgId/notebook/:notebookId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId", { schema: { body: notebookPatchSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const refPath = notebookPath(orgId, notebookId);
@@ -230,6 +225,18 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       "Only admins and owners can edit notebook settings and contributors"
     );
     const body = request.body as Partial<NotebookSummary>;
+    if (body.phases !== undefined) {
+      if (!body.phases || typeof body.phases !== "object" || Array.isArray(body.phases)) {
+        return reply.code(400).send({ error: "phases must be an object" });
+      }
+      const previous = existing.phases || {};
+      if (Object.keys(previous).some((id) => !(id in body.phases!))) {
+        return reply.code(409).send({ error: "Use the phase Trash actions to remove a phase" });
+      }
+      if (Object.keys(previous).some((id) => Boolean(previous[id]?.deletedAt) !== Boolean(body.phases![id]?.deletedAt))) {
+        return reply.code(409).send({ error: "Use the phase Trash actions to change a phase's deleted state" });
+      }
+    }
     const patch: Record<string, unknown> = { updatedAt: nowIso() };
     for (const key of [
       "name",
@@ -353,6 +360,36 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     return merged;
   });
 
+  async function mutatePhase(request: import("fastify").FastifyRequest, reply: import("fastify").FastifyReply, action: "trash" | "restore" | "purge") {
+    const user = getUser(request);
+    const { orgId, notebookId, phaseId } = request.params as { orgId: string; notebookId: string; phaseId: string };
+    const { role } = await assertNotebookWritable(user, orgId, notebookId);
+    assertOrgAdminPlus(role, user, "Only admins and owners can edit notebook phases");
+    const path = notebookPath(orgId, notebookId);
+    const notebook = await store().get(path);
+    if (!notebook) return reply.code(404).send({ error: "not found" });
+    const phases = { ...((notebook.phases || {}) as NonNullable<NotebookSummary["phases"]>) };
+    const phase = phases[phaseId];
+    if (!phase) return reply.code(404).send({ error: "phase not found" });
+    if (action === "trash" && phase.deletedAt) return { ok: true, alreadyTrashed: true };
+    if (action === "restore" && !phase.deletedAt) return { ok: true, alreadyRestored: true };
+    if (action === "purge") {
+      if (!phase.deletedAt) return reply.code(409).send({ error: "phase must be in trash before permanent deletion" });
+      delete phases[phaseId];
+    } else {
+      phases[phaseId] = { ...phase, deletedAt: action === "trash" ? nowIso() : null };
+    }
+    const updatedAt = nowIso();
+    await store().update(path, { phases, updatedAt });
+    if (action !== "purge") await revalidateNotebookEntryMetadata(orgId, notebookId, phases);
+    publishNotebookEvent(orgId, notebookId, { type: "notebook.updated", notebook: { id: notebookId, phases, updatedAt }, at: updatedAt });
+    return { ok: true, phases };
+  }
+
+  app.delete("/org/:orgId/notebook/:notebookId/phases/:phaseId", (request, reply) => mutatePhase(request, reply, "trash"));
+  app.post("/org/:orgId/notebook/:notebookId/phases/:phaseId/restore", (request, reply) => mutatePhase(request, reply, "restore"));
+  app.delete("/org/:orgId/notebook/:notebookId/phases/:phaseId/permanent", (request, reply) => mutatePhase(request, reply, "purge"));
+
   app.post("/org/:orgId/notebook/:notebookId/archive", async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
@@ -413,7 +450,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
 
   // ── Folders (mutate notebook.folders map without full replace) ──────────
 
-  app.post("/org/:orgId/notebook/:notebookId/folders", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/folders", { schema: { body: { ...folderSchema, required: ["name"] } } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const body = request.body as { name?: string; parentId?: string | null; order?: number };
@@ -442,7 +479,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     return { id, folder, folders };
   });
 
-  app.patch("/org/:orgId/notebook/:notebookId/folders/:folderId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/folders/:folderId", { schema: { body: folderSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, folderId } = request.params as {
       orgId: string;
@@ -541,7 +578,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
 
 
 
-  app.get("/org/:orgId/notebook/:notebookId/members", async (request, reply) => {
+  app.get("/org/:orgId/notebook/:notebookId/members", { schema: { querystring: trashedQuerySchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const trashed = String((request.query as { trashed?: string }).trashed || "") === "1";
@@ -591,7 +628,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       .filter((m) => !m.deletedAt);
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/members", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/members", { schema: { body: { ...notebookMemberSchema, required: ["name"] } } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const nb = await store().get(notebookPath(orgId, notebookId));
@@ -616,7 +653,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     return member;
   });
 
-  app.patch("/org/:orgId/notebook/:notebookId/members/:memberId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/members/:memberId", { schema: { body: notebookMemberSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, memberId } = request.params as {
       orgId: string;
@@ -718,6 +755,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       const refPath = notebookMemberPath(orgId, notebookId, memberId);
       const snap = await store().get(refPath);
       if (!snap) return reply.code(404).send({ error: "not found" });
+      if (!snap.deletedAt) return reply.code(409).send({ error: "contributor must be in trash before permanent deletion" });
       await store().delete(refPath);
       return { ok: true };
     }

@@ -4,7 +4,7 @@ import { useEffect, useState, type MouseEvent as ReactMouseEvent, Suspense } fro
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Building2, BookOpen, Mail, Plus, ArrowRight, Edit2, Share2, Trash2, Users } from "lucide-react";
+import { Building2, BookOpen, Mail, Plus, ArrowRight } from "lucide-react";
 import Logo from "@/components/icons/Logo";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
@@ -25,6 +25,7 @@ import { isOrgAdminRole, orgRoleLabel } from "@/lib/workspace/roles";
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 import { GITHUB_ISSUES_URL } from "@/lib/constants";
+import { getNotebookActions, getOrgActions } from "@/lib/objectActions";
 
 type RecentNotebook = CloudNotebookSummary & { orgId: string; orgName: string };
 
@@ -48,48 +49,41 @@ function HomeInner() {
   const [shareNb, setShareNb] = useState<RecentNotebook | null>(null);
   const [renameTarget, setRenameTarget] = useState<OrgSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<OrgSummary | null>(null);
+  const [leaveTarget, setLeaveTarget] = useState<OrgSummary | null>(null);
+  const [renameNotebook, setRenameNotebook] = useState<RecentNotebook | null>(null);
+  const [notebookConfirmation, setNotebookConfirmation] = useState<{ notebook: RecentNotebook; action: "archive" | "delete" } | null>(null);
   const [ctx, setCtx] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
   function orgMenuItems(org: OrgSummary): MenuItem[] {
-    const items: MenuItem[] = [
-      {
-        id: "open",
-        label: "Open",
-        onSelect: () => router.push(`/org/${org.id}`),
-      },
-      {
-        id: "people",
-        label: "People",
-        icon: <Users size={14} />,
-        onSelect: () => router.push(`/org/${org.id}/people`),
-      },
-    ];
-    if (isOrgAdminRole(org.role)) {
-      items.push(
-        { id: "sep", label: "", separator: true },
-        {
-          id: "rename",
-          label: "Rename",
-          icon: <Edit2 size={14} />,
-          onSelect: () => setRenameTarget(org),
-        }
-      );
-      if (org.role === "owner") {
-        items.push({
-          id: "delete",
-          label: "Delete",
-          icon: <Trash2 size={14} />,
-          danger: true,
-          onSelect: () => setDeleteTarget(org),
-        });
-      }
-    }
-    return items;
+    return getOrgActions(org, {
+      canManage: isOrgAdminRole(org.role),
+      onOpen: () => router.push(`/org/${org.id}`),
+      onPeople: () => router.push(`/org/${org.id}/people`),
+      onSettings: () => router.push(`/org/${org.id}/settings`),
+      onRename: () => setRenameTarget(org),
+      onLeave: () => setLeaveTarget(org),
+      onDelete: org.role === "owner" ? () => setDeleteTarget(org) : undefined,
+    });
   }
 
   function onOrgContextMenu(e: ReactMouseEvent, org: OrgSummary) {
     e.preventDefault();
     setCtx({ x: e.clientX, y: e.clientY, items: orgMenuItems(org) });
+  }
+
+  function notebookMenuItems(nb: RecentNotebook): MenuItem[] {
+    const canManage = isOrgAdminRole(orgs.find((org) => org.id === nb.orgId)?.role);
+    return getNotebookActions(nb, {
+      canManage,
+      isArchived: Boolean(nb.archivedAt),
+      onOpen: () => router.push(`/org/${nb.orgId}/notebook/${nb.id}`),
+      onShare: canManage ? () => setShareNb(nb) : undefined,
+      onSettings: () => router.push(`/org/${nb.orgId}/notebook/${nb.id}/setup`),
+      onRename: () => setRenameNotebook(nb),
+      onExport: () => router.push(`/org/${nb.orgId}/notebook/${nb.id}?action=export`),
+      onToggleArchive: () => setNotebookConfirmation({ notebook: nb, action: "archive" }),
+      onDelete: () => setNotebookConfirmation({ notebook: nb, action: "delete" }),
+    });
   }
 
   function loadInvitePreview(raw: string) {
@@ -230,7 +224,10 @@ function HomeInner() {
         ) : recent.length > 0 ? (
           <div className="grid gap-2">
             {recent.map((nb) => (
-              <ListRow key={`${nb.orgId}-${nb.id}`} interactive>
+              <ListRow key={`${nb.orgId}-${nb.id}`} interactive onContextMenu={(event) => {
+                event.preventDefault();
+                setCtx({ x: event.clientX, y: event.clientY, items: notebookMenuItems(nb) });
+              }}>
                 <Link
                   href={`/org/${nb.orgId}/notebook/${nb.id}`}
                   className="flex min-w-0 flex-1 items-center gap-4"
@@ -239,28 +236,14 @@ function HomeInner() {
                     <BookOpen size={18} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-semibold text-nb-on-surface">
+                    <div className="break-words font-semibold text-nb-on-surface">
                       {nb.title || nb.name}
                     </div>
                     <div className="text-nb-caption text-nb-on-surface-variant">{nb.orgName}</div>
                   </div>
                   <ArrowRight size={16} className="text-nb-on-surface-variant opacity-50" />
                 </Link>
-                <DropdownMenu
-                  items={[
-                    {
-                      id: "open",
-                      label: "Open",
-                      onSelect: () => router.push(`/org/${nb.orgId}/notebook/${nb.id}`),
-                    },
-                    {
-                      id: "share",
-                      label: "Share…",
-                      icon: <Share2 size={14} />,
-                      onSelect: () => setShareNb(nb),
-                    },
-                  ]}
-                />
+                <DropdownMenu items={notebookMenuItems(nb)} />
               </ListRow>
             ))}
           </div>
@@ -289,7 +272,7 @@ function HomeInner() {
                   <Building2 size={18} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate font-semibold text-nb-on-surface">{org.name}</h3>
+                  <h3 className="break-words font-semibold text-nb-on-surface">{org.name}</h3>
                   <p className="text-nb-caption text-nb-on-surface-variant">
                     {org.role ? orgRoleLabel(org.role) : "Member"}
                   </p>
@@ -431,6 +414,34 @@ function HomeInner() {
         onSaved={() => refresh()}
       />
 
+      <TextPromptDialog isOpen={Boolean(renameNotebook)} title="Rename notebook" label="Notebook name" initialValue={renameNotebook?.name || ""} confirmLabel="Save" onCancel={() => setRenameNotebook(null)} onConfirm={(name) => {
+        const notebook = renameNotebook;
+        setRenameNotebook(null);
+        if (notebook) void cloudApi.patchNotebook(notebook.orgId, notebook.id, { name, title: name }).then(refresh).catch((err) => setError((err as Error).message));
+      }} />
+      <ConfirmationDialog isOpen={Boolean(notebookConfirmation)} title={notebookConfirmation?.action === "delete" ? "Delete notebook?" : notebookConfirmation?.notebook.archivedAt ? "Unarchive notebook?" : "Archive notebook?"} message={notebookConfirmation?.action === "delete" ? "This permanently deletes the notebook and its contents." : notebookConfirmation?.notebook.archivedAt ? "Restore write access to this notebook?" : "Make this notebook read-only until it is unarchived?"} confirmLabel={notebookConfirmation?.action === "delete" ? "Delete notebook" : notebookConfirmation?.notebook.archivedAt ? "Unarchive" : "Archive"} confirmText={notebookConfirmation?.action === "delete" || !notebookConfirmation?.notebook.archivedAt ? notebookConfirmation?.notebook.name : undefined} variant={notebookConfirmation?.action === "delete" ? "danger" : "warning"} onCancel={() => setNotebookConfirmation(null)} onConfirm={() => {
+        const target = notebookConfirmation;
+        setNotebookConfirmation(null);
+        if (!target) return;
+        const { notebook, action } = target;
+        const request = action === "delete" ? cloudApi.deleteNotebook(notebook.orgId, notebook.id) : notebook.archivedAt ? cloudApi.unarchiveNotebook(notebook.orgId, notebook.id) : cloudApi.archiveNotebook(notebook.orgId, notebook.id);
+        void request.then(refresh).catch((err) => setError((err as Error).message));
+      }} />
+
+      <ConfirmationDialog
+        isOpen={Boolean(leaveTarget)}
+        title="Leave organization?"
+        message={`You will lose access to ${leaveTarget?.name || "this organization"} and its notebooks.`}
+        confirmLabel="Leave organization"
+        variant="danger"
+        onCancel={() => setLeaveTarget(null)}
+        onConfirm={() => {
+          const uid = session?.user?.id || getDevToken()?.split("|")[0];
+          const id = leaveTarget?.id;
+          setLeaveTarget(null);
+          if (id && uid) void cloudApi.removeMember(id, uid).then(refresh).catch((err) => setError((err as Error).message));
+        }}
+      />
       <ConfirmationDialog
         isOpen={Boolean(deleteTarget)}
         title="Delete organization?"

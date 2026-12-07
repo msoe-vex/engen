@@ -60,6 +60,7 @@ import {
 import { getDocumentStore, type DocumentBatchOp } from "../db/documentStore.js";
 import {
   deleteCompileExport,
+  deleteCompileExportFiles,
   recordCompileExport,
   recordCompilePreview,
   saveCurrentPreviewAsVersion,
@@ -83,6 +84,7 @@ import {
 } from "../rbac.js";
 
 import { getUser } from "../http/authPlugin.js";
+import { catalogItemSchema, exportLabelSchema, jobCreateSchema, shareLinkQuerySchema, shareLinkSchema, trashedQuerySchema } from "../http/validate.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
@@ -93,12 +95,6 @@ import {
   limitCompileOrJudgeJob,
   rateLimitReply,
 } from "../http/rateLimit.js";
-import {
-  entryCreateSchema,
-  entryPatchSchema,
-  inviteCreateSchema,
-  parseBody,
-} from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 
 import {
@@ -108,12 +104,14 @@ import {
 } from "./orgHelpers.js";
 
 export async function registerExportsRoutes(app: FastifyInstance, storage: StoragePort, notifications: NotificationPort) {
-  app.get("/org/:orgId/notebook/:notebookId/exports", async (request, reply) => {
+  app.get("/org/:orgId/notebook/:notebookId/exports", { schema: { querystring: trashedQuerySchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookAccess(user, orgId, notebookId);
     const rows = await store().query(compileExportsCollection(orgId, notebookId));
+    const trashed = String((request.query as { trashed?: string }).trashed || "") === "1";
     const exports = rows
+      .filter((d) => Boolean(d.deletedAt) === trashed)
       .map((d) => {
         const { id, ...rest } = d;
         return { id: String(id), ...(rest as Record<string, unknown>) } as {
@@ -122,6 +120,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
           createdBy?: string;
           byteSize?: number;
           label?: string;
+          deletedAt?: string | null;
         };
       })
       .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
@@ -135,7 +134,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     };
   });
 
-  app.put("/org/:orgId/notebook/:notebookId/exports/:exportId/content", async (request, reply) => {
+  app.put("/org/:orgId/notebook/:notebookId/exports/:exportId/content", { config: { rawBody: true } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, exportId } = request.params as {
       orgId: string;
@@ -190,7 +189,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     };
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/exports/save", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/exports/save", { schema: { body: exportLabelSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as {
       orgId: string;
@@ -297,11 +296,31 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     }
   });
 
+  app.post("/org/:orgId/notebook/:notebookId/exports/:exportId/restore", async (request, reply) => {
+    const { orgId, notebookId, exportId } = request.params as { orgId: string; notebookId: string; exportId: string };
+    await assertNotebookWritable(getUser(request), orgId, notebookId);
+    const path = compileExportPath(orgId, notebookId, exportId);
+    const existing = await store().get(path);
+    if (!existing) return reply.code(404).send({ error: "export not found" });
+    if (existing.deletedAt) await store().update(path, { deletedAt: null });
+    return { ok: true };
+  });
+
+  app.delete("/org/:orgId/notebook/:notebookId/exports/:exportId/permanent", async (request, reply) => {
+    const { orgId, notebookId, exportId } = request.params as { orgId: string; notebookId: string; exportId: string };
+    await assertNotebookWritable(getUser(request), orgId, notebookId);
+    const existing = await store().get(compileExportPath(orgId, notebookId, exportId));
+    if (!existing) return reply.code(404).send({ error: "export not found" });
+    if (!existing.deletedAt) return reply.code(409).send({ error: "publication must be in trash before permanent deletion" });
+    await deleteCompileExportFiles(orgId, notebookId, exportId, storage);
+    return { ok: true };
+  });
+
   /**
    * Generic notebook job enqueue. Compile shortcut below uses type "compile".
    * Progress/done/failed arrive on notebook SSE as job.*.
    */
-  app.post("/org/:orgId/notebook/:notebookId/jobs", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/jobs", { schema: { body: jobCreateSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const { role } = await assertNotebookWritable(user, orgId, notebookId);
@@ -420,7 +439,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
 
   // ── Compile export labels ───────────────────────────────────────────────
 
-  app.patch("/org/:orgId/notebook/:notebookId/exports/:exportId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/exports/:exportId", { schema: { body: exportLabelSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, exportId } = request.params as {
       orgId: string;
@@ -435,6 +454,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     const refPath = compileExportPath(orgId, notebookId, exportId);
     const snap = await store().get(refPath);
     if (!snap) return reply.code(404).send({ error: "export not found" });
+    if (snap.deletedAt) return reply.code(409).send({ error: "publication is in trash" });
     const label =
       body.label === null || body.label === undefined
         ? null
@@ -447,7 +467,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
 
   // ── Explicit PDF share links ────────────────────────────────────────────
 
-  app.get("/org/:orgId/notebook/:notebookId/share-links", async (request, reply) => {
+  app.get("/org/:orgId/notebook/:notebookId/share-links", { schema: { querystring: shareLinkQuerySchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookAccess(user, orgId, notebookId);
@@ -457,7 +477,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     return { links };
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/share-links", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/share-links", { schema: { body: { ...shareLinkSchema, required: ["exportId"] } } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const nbSnap = await store().get(notebookPath(orgId, notebookId));
@@ -488,7 +508,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     }
   });
 
-  app.patch("/org/:orgId/notebook/:notebookId/share-links/:linkId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/share-links/:linkId", { schema: { body: shareLinkSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, linkId } = request.params as {
       orgId: string;
@@ -579,7 +599,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
         .sort((a, b) => Number((a as { order?: number }).order ?? 0) - Number((b as { order?: number }).order ?? 0));
     });
 
-    app.put(`/org/:orgId/${section}/:itemId`, async (request, reply) => {
+    app.put(`/org/:orgId/${section}/:itemId`, { schema: { body: catalogItemSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
       const user = getUser(request);
       const { orgId, itemId } = request.params as { orgId: string; itemId: string };
       await requireOrgMember(user, orgId, "admin");

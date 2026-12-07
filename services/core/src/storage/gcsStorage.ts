@@ -126,7 +126,7 @@ export async function createStorage(): Promise<StoragePort> {
         await file.delete({ ignoreNotFound: true });
       } catch (err) {
         // fake-gcs may not support ignoreNotFound the same way
-        const [exists] = await file.exists().catch(() => [false] as [boolean]);
+        const [exists] = await file.exists();
         if (exists) throw err;
       }
     },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Trash2 } from "lucide-react";
 import { NotebookAccessFields } from "@/components/notebook/NotebookAccessFields";
@@ -9,6 +9,7 @@ import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceCon
 import { SettingsPageSkeleton } from "@/components/shell/notebookPageSkeletons";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { showNotification } from "@/components/overlays/Notification";
+import { trashItems } from "@/lib/notebook/trashItems";
 import { Button, FormSection, ImageField, TabNav, TextField } from "@/components/ui";
 import {
   cloudApi,
@@ -49,6 +50,10 @@ export default function NotebookSetupPage() {
   const [aclListsLoaded, setAclListsLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [phaseBusy, setPhaseBusy] = useState(false);
+  const dirtyRef = useRef(false);
+  const summaryRef = useRef(notebookSummary);
+  useEffect(() => { summaryRef.current = notebookSummary; }, [notebookSummary]);
   const router = useRouter();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
@@ -114,6 +119,37 @@ export default function NotebookSetupPage() {
     userIds,
     initialUserIds,
   ]);
+
+  useEffect(() => { dirtyRef.current = isDirty; }, [isDirty]);
+
+  function trashPhase(id: string) {
+    const phase = phases[id];
+    if (!phase) return;
+    if (!initialPhases[id]) {
+      setPhases((current) => { const next = { ...current }; delete next[id]; return next; });
+      showNotification(`Removed “${phase.name}” from this draft`, "success", { action: { label: "Undo", onClick: () => setPhases((current) => ({ ...current, [id]: phase })) } });
+      return;
+    }
+    if (isDirty) {
+      showNotification("Save your settings changes before moving a phase to Trash", "error");
+      return;
+    }
+    const apply = (next: Record<string, ProjectPhase> | undefined) => {
+      if (!next) return;
+      setPhases(next);
+      if (summaryRef.current) setNotebookSummary({ ...summaryRef.current, phases: next });
+    };
+    void trashItems([{ id, title: phase.name }], async (phaseId) => {
+      setPhaseBusy(true);
+      try { const result = await cloudApi.trashPhase(orgId, notebookId, phaseId); apply(result.phases); return result; }
+      finally { setPhaseBusy(false); }
+    }, async (phaseId) => {
+      if (dirtyRef.current) throw new Error("Save your settings changes, then restore the phase from Trash");
+      setPhaseBusy(true);
+      try { const result = await cloudApi.restorePhase(orgId, notebookId, phaseId); apply(result.phases); }
+      finally { setPhaseBusy(false); }
+    }, () => {}, setError, { singular: "Phase", plural: "phases", detail: "Entries using this phase are invalid until it is restored or changed" });
+  }
 
   useEffect(() => {
     if (!isDirty) return;
@@ -261,8 +297,15 @@ export default function NotebookSetupPage() {
 
   const showSave = tab === "general" || tab === "access";
 
+  function handleSettingsEnter(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing && showSave && !busy && isDirty && !isArchived) {
+      event.preventDefault();
+      void save();
+    }
+  }
+
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6" inert={phaseBusy || undefined}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-nb-display font-bold tracking-tight">Settings</h1>
         <div className="flex flex-wrap items-center gap-3">
@@ -326,18 +369,21 @@ export default function NotebookSetupPage() {
               emptyLabel="Logo"
             />
             <TextField
+            onKeyDown={handleSettingsEnter}
               label="Display title"
               value={title}
               disabled={isArchived}
               onChange={(e) => setTitle(e.target.value)}
             />
             <TextField
+            onKeyDown={handleSettingsEnter}
               label="Subtitle"
               value={subtitle}
               disabled={isArchived}
               onChange={(e) => setSubtitle(e.target.value)}
             />
             <TextField
+            onKeyDown={handleSettingsEnter}
               label="Short name"
               value={name}
               disabled={isArchived}
@@ -346,7 +392,7 @@ export default function NotebookSetupPage() {
           </FormSection>
 
           <section className={isArchived ? "pointer-events-none opacity-60" : ""}>
-            <NotebookPhasesEditor value={phases} onChange={setPhases} />
+            <NotebookPhasesEditor value={phases} onChange={setPhases} onTrash={trashPhase} />
           </section>
         </>
       )}

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronRight, Gavel, LayoutGrid, Loader2, Pencil, Play, Plus, Trash2 } from "lucide-react";
-import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import { NotebookSideRail } from "@/components/shell/NotebookSideRail";
 import { JudgeHomeView } from "@/components/judge/JudgeHomeView";
@@ -17,16 +16,17 @@ import { JudgmentResultView } from "@/components/judge/JudgmentResultView";
 import { RubricEditorDialog } from "@/components/judge/RubricEditorDialog";
 import { RubricMatrixTable } from "@/components/judge/RubricMatrixTable";
 import { resolveJudgeInferenceBody } from "@/components/judge/resolveJudgeInference";
+import { getGradeActions, getRubricActions } from "@/lib/objectActions";
+import { trashItems } from "@/lib/notebook/trashItems";
 import { RubricsGridView } from "@/components/judge/RubricsGridView";
-import { showNotification } from "@/components/overlays/Notification";
-import { Alert, Button, ContextMenu, IconButton } from "@/components/ui";
+import { Alert, Button, ContextMenu, DropdownMenu, IconButton } from "@/components/ui";
 import type { MenuItem } from "@/components/ui/menuTypes";
 import {
   cloudApi,
   type JudgmentRecord,
   type RubricRecord,
 } from "@/lib/api/api";
-import { subscribeNotebookEvents } from "@/lib/api/notebookEvents";
+import { LOCAL_RUBRICS_CHANGED, subscribeNotebookEvents } from "@/lib/api/notebookEvents";
 import { trackNotebookJobToast, dismissNotebookJobToast } from "@/hooks/useNotebookJobToasts";
 
 type CtxState = { x: number; y: number; items: MenuItem[] } | null;
@@ -56,12 +56,7 @@ export function CloudNotebookJudge() {
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState(0);
   const [ctx, setCtx] = useState<CtxState>(null);
-  const [confirm, setConfirm] = useState<
-    | { kind: "trash-rubric"; id: string; name: string }
-    | { kind: "delete-grade"; id: string; name: string }
-    | { kind: "clear-grades" }
-    | null
-  >(null);
+  const listRequestRef = useRef(0);
   const jobIdRef = useRef<string | null>(null);
   const extractJobRef = useRef<{
     jobId: string;
@@ -71,13 +66,16 @@ export function CloudNotebookJudge() {
   } | null>(null);
 
   const refreshLists = useCallback(async () => {
+    const request = ++listRequestRef.current;
     const [r, j] = await Promise.all([
-      cloudApi.listRubrics(orgId, notebookId),
-      cloudApi.listJudgments(orgId, notebookId),
+      cloudApi.listRubrics(orgId, notebookId, { fresh: true }),
+      cloudApi.listJudgments(orgId, notebookId, { fresh: true }),
     ]);
-    setRubrics(r);
-    setGrades(j);
-    setListsReady(true);
+    if (request === listRequestRef.current) {
+      setRubrics(r);
+      setGrades(j);
+      setListsReady(true);
+    }
     return { r, j };
   }, [orgId, notebookId]);
 
@@ -99,10 +97,21 @@ export function CloudNotebookJudge() {
 
   useEffect(() => {
     const ac = new AbortController();
+    const onLocalRubricsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ orgId: string; notebookId: string }>).detail;
+      if (detail?.orgId === orgId && detail.notebookId === notebookId) {
+        void refreshLists().catch((err) => setError((err as Error).message));
+      }
+    };
+    window.addEventListener(LOCAL_RUBRICS_CHANGED, onLocalRubricsChanged);
     subscribeNotebookEvents(
       orgId,
       notebookId,
       (event) => {
+        if (event.type === "rubrics.changed") {
+          void refreshLists().catch((err) => setError((err as Error).message));
+          return;
+        }
         const pending = extractJobRef.current;
         if (!pending) return;
         if (event.type === "job.progress") return;
@@ -126,8 +135,11 @@ export function CloudNotebookJudge() {
       },
       ac.signal
     );
-    return () => ac.abort();
-  }, [orgId, notebookId, refreshLists, navigate]);
+    return () => {
+      window.removeEventListener(LOCAL_RUBRICS_CHANGED, onLocalRubricsChanged);
+      ac.abort();
+    };
+  }, [orgId, notebookId, refreshLists, navigate, setError]);
 
   function onExtractStarted(info: { jobId: string; rubricId: string; name: string }) {
     const toastId = trackNotebookJobToast({
@@ -294,55 +306,34 @@ export function CloudNotebookJudge() {
     setEditorOpen(true);
   }
 
-  function trashRubric(id: string) {
-    if (isArchived) return;
-    setBusy(true);
-    void cloudApi
-      .trashRubric(orgId, notebookId, id)
-      .then(async () => {
-        await refreshLists();
-        if (selection.kind === "rubric" && selection.id === id) {
-          navigate({ kind: "home-rubrics" });
-        }
-        showNotification("Rubric moved to Trash", "success", {
-          action: {
-            label: "View Trash",
-            onClick: () => router.push(`${basePath}/trash`),
-          },
-        });
-      })
-      .catch((err) => setError((err as Error).message))
-      .finally(() => setBusy(false));
+  function refreshAfterTrash() {
+    void refreshLists().catch((err) => setError((err as Error).message));
   }
 
-  function deleteGrade(id: string) {
-    if (isArchived) return;
+  function trashRubric(rubric: RubricRecord) {
+    if (isArchived || busy) return;
     setBusy(true);
-    void cloudApi
-      .deleteJudgment(orgId, notebookId, id)
-      .then(async () => {
-        await refreshLists();
-        if (selection.kind === "grade" && selection.id === id) {
-          navigate({ kind: "home-grades" });
-        }
-        showNotification("Grade deleted", "success");
-      })
-      .catch((err) => setError((err as Error).message))
-      .finally(() => setBusy(false));
+    void trashItems([{ id: rubric.id, title: rubric.name || "Rubric" }],
+      (id) => cloudApi.trashRubric(orgId, notebookId, id),
+      (id) => cloudApi.restoreRubric(orgId, notebookId, id),
+      refreshAfterTrash, setError, { singular: "Rubric", plural: "rubrics" },
+    ).then((ids) => {
+      if (ids.includes(rubric.id) && selection.kind === "rubric" && selection.id === rubric.id) navigate({ kind: "home-rubrics" });
+    }).finally(() => setBusy(false));
   }
 
-  function clearAllGrades() {
-    if (isArchived) return;
+  function trashGrades(targets: JudgmentRecord[]) {
+    if (isArchived || busy) return;
+    const eligible = targets.filter((grade) => grade.status !== "running");
+    if (!eligible.length) return;
     setBusy(true);
-    void cloudApi
-      .clearJudgments(orgId, notebookId)
-      .then(async () => {
-        await refreshLists();
-        if (selection.kind === "grade") navigate({ kind: "home-grades" });
-        showNotification("Past grades cleared", "success");
-      })
-      .catch((err) => setError((err as Error).message))
-      .finally(() => setBusy(false));
+    void trashItems(eligible.map((grade) => ({ id: grade.id, title: grade.rubricName || "Grade" })),
+      (id) => cloudApi.deleteJudgment(orgId, notebookId, id),
+      (id) => cloudApi.restoreJudgment(orgId, notebookId, id),
+      refreshAfterTrash, setError, { singular: "Grade", plural: "grades" },
+    ).then((ids) => {
+      if (selection.kind === "grade" && ids.includes(selection.id)) navigate({ kind: "home-grades" });
+    }).finally(() => setBusy(false));
   }
 
   function rubricMenuItems(r: RubricRecord): MenuItem[] {
@@ -355,70 +346,26 @@ export function CloudNotebookJudge() {
         },
       ];
     }
-    return [
-      {
-        id: "open",
-        label: "Open",
-        onSelect: () => navigate({ kind: "rubric", id: r.id }),
-      },
-      {
-        id: "edit",
-        label: "Edit",
-        icon: <Pencil size={12} />,
-        onSelect: () => openEditRubric(r),
-      },
-      {
-        id: "run",
-        label: "Run judge",
-        icon: <Play size={12} />,
-        disabled: r.status !== "ready" || !r.matrix?.categories?.length || busy,
-        onSelect: () => {
-          navigate({ kind: "rubric", id: r.id });
-          void runJudge(r.id);
-        },
-      },
-      { id: "sep", separator: true },
-      {
-        id: "trash",
-        label: "Move to Trash",
-        icon: <Trash2 size={12} />,
-        danger: true,
-        onSelect: () =>
-          setConfirm({ kind: "trash-rubric", id: r.id, name: r.name || "Rubric" }),
-      },
-    ];
+    return getRubricActions(r, {
+      canEdit: true,
+      onRunJudge:
+        r.status === "ready" && r.matrix?.categories?.length && !busy
+          ? () => {
+              navigate({ kind: "rubric", id: r.id });
+              void runJudge(r.id);
+            }
+          : undefined,
+      onEdit: () => openEditRubric(r),
+      onDelete: () => trashRubric(r),
+    });
   }
 
   function gradeMenuItems(g: JudgmentRecord): MenuItem[] {
-    if (isArchived) {
-      return [
-        {
-          id: "open",
-          label: "Open grade",
-          onSelect: () => navigate({ kind: "grade", id: g.id }),
-        },
-      ];
-    }
-    return [
-      {
-        id: "open",
-        label: "Open grade",
-        onSelect: () => navigate({ kind: "grade", id: g.id }),
-      },
-      { id: "sep", separator: true },
-      {
-        id: "delete",
-        label: "Delete grade",
-        icon: <Trash2 size={12} />,
-        danger: true,
-        onSelect: () =>
-          setConfirm({
-            kind: "delete-grade",
-            id: g.id,
-            name: g.rubricName || "Grade",
-          }),
-      },
-    ];
+    return getGradeActions(g, {
+      canManage: !isArchived,
+      onView: () => navigate({ kind: "grade", id: g.id }),
+      onDelete: !isArchived && g.status !== "running" ? () => trashGrades([g]) : undefined,
+    });
   }
 
   function onRubricContextMenu(e: ReactMouseEvent, r: RubricRecord) {
@@ -446,8 +393,8 @@ export function CloudNotebookJudge() {
           label: "Clear all past grades",
           icon: <Trash2 size={12} />,
           danger: true,
-          disabled: grades.length === 0 || busy,
-          onSelect: () => setConfirm({ kind: "clear-grades" }),
+          disabled: !grades.some((grade) => grade.status !== "running") || busy,
+          onSelect: () => trashGrades(grades),
         },
       ],
     });
@@ -539,15 +486,16 @@ export function CloudNotebookJudge() {
               </p>
             ) : (
               <ul className="mb-2 flex flex-col gap-0.5">
+                {/* eslint-disable-next-line react-hooks/refs -- menu callbacks run only after selection */}
                 {rubrics.map((r) => {
                   const active = selection.kind === "rubric" && selection.id === r.id;
                   return (
-                    <li key={r.id}>
+                    <li key={r.id} className="flex items-center">
                       <button
                         type="button"
                         onClick={() => navigate({ kind: "rubric", id: r.id })}
                         onContextMenu={(e) => onRubricContextMenu(e, r)}
-                        className={`flex h-[26px] w-full items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
+                        className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
                           active
                             ? "bg-nb-primary/15 font-medium text-nb-primary"
                             : "text-nb-on-surface hover:bg-nb-surface/80"
@@ -568,6 +516,7 @@ export function CloudNotebookJudge() {
                           </span>
                         ) : null}
                       </button>
+                      <DropdownMenu items={rubricMenuItems(r)} />
                     </li>
                   );
                 })}
@@ -603,9 +552,9 @@ export function CloudNotebookJudge() {
               {grades.length > 0 && !isArchived && (
                 <button
                   type="button"
-                  className="shrink-0 rounded px-1.5 py-1 text-[10px] font-medium text-nb-on-surface-variant hover:bg-nb-surface/80 hover:text-nb-error"
-                  disabled={busy}
-                  onClick={() => setConfirm({ kind: "clear-grades" })}
+                  className="shrink-0 rounded px-1.5 py-1 text-[10px] font-medium text-nb-on-surface-variant hover:bg-nb-surface/80 hover:text-nb-danger"
+                  disabled={busy || !grades.some((grade) => grade.status !== "running")}
+                  onClick={() => trashGrades(grades)}
                 >
                   Clear
                 </button>
@@ -617,6 +566,7 @@ export function CloudNotebookJudge() {
               </p>
             ) : (
               <ul className="flex flex-col gap-0.5">
+                {/* eslint-disable-next-line react-hooks/refs -- menu callbacks run after selection */}
                 {grades.map((g) => {
                   const active = selection.kind === "grade" && selection.id === g.id;
                   const score =
@@ -624,12 +574,12 @@ export function CloudNotebookJudge() {
                       ? `${g.totalPoints ?? 0}/${g.totalMaxPoints ?? 0}`
                       : g.status || "…";
                   return (
-                    <li key={g.id}>
+                    <li key={g.id} className="flex items-center">
                       <button
                         type="button"
                         onClick={() => navigate({ kind: "grade", id: g.id })}
                         onContextMenu={(e) => onGradeContextMenu(e, g)}
-                        className={`flex h-[26px] w-full items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
+                        className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
                           active
                             ? "bg-nb-primary/15 font-medium text-nb-primary"
                             : "text-nb-on-surface hover:bg-nb-surface/80"
@@ -647,6 +597,7 @@ export function CloudNotebookJudge() {
                           {g.status === "failed" ? " · Failed" : ""}
                         </span>
                       </button>
+                      <DropdownMenu items={gradeMenuItems(g)} />
                     </li>
                   );
                 })}
@@ -659,15 +610,20 @@ export function CloudNotebookJudge() {
           {!listsReady ? (
             <p className="text-nb-caption text-nb-on-surface-variant">Loading…</p>
           ) : selection.kind === "grade" && selectedGrade ? (
+            <div onContextMenu={(event) => onGradeContextMenu(event, selectedGrade)}>
+            {/* eslint-disable-next-line react-hooks/refs -- menu callbacks run after selection */}
+            <div className="flex justify-end"><DropdownMenu ariaLabel="Grade actions" items={gradeMenuItems(selectedGrade)} /></div>
+            {
             selectedGrade.status === "completed" ? (
               <JudgmentResultView judgment={selectedGrade} basePath={basePath} />
             ) : selectedGrade.status === "failed" ? (
               <Alert variant="error">{selectedGrade.error || "Judge failed"}</Alert>
             ) : (
               <p className="text-nb-caption text-nb-on-surface-variant">Grade in progress…</p>
-            )
+            )}
+            </div>
           ) : selection.kind === "rubric" && selectedRubric ? (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4" onContextMenu={(event) => onRubricContextMenu(event, selectedRubric)}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-nb-title font-bold text-nb-on-surface">
@@ -679,8 +635,10 @@ export function CloudNotebookJudge() {
                       : "Matrix not ready"}
                   </p>
                 </div>
-                {!isArchived && (
-                  <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
+                    {/* eslint-disable-next-line react-hooks/refs -- callbacks use refs only when a menu action runs */}
+                    <DropdownMenu ariaLabel="Rubric actions" items={rubricMenuItems(selectedRubric)} />
+                    {!isArchived && <>
                     <Button
                       variant="secondary"
                       size="sm"
@@ -693,14 +651,8 @@ export function CloudNotebookJudge() {
                       variant="secondary"
                       size="sm"
                       disabled={busy}
-                      className="text-nb-error hover:bg-nb-error/10"
-                      onClick={() =>
-                        setConfirm({
-                          kind: "trash-rubric",
-                          id: selectedRubric.id,
-                          name: selectedRubric.name || "Rubric",
-                        })
-                      }
+                      className="text-nb-danger hover:bg-nb-danger/10"
+                      onClick={() => trashRubric(selectedRubric)}
                     >
                       <Trash2 size={14} /> Delete
                     </Button>
@@ -719,8 +671,8 @@ export function CloudNotebookJudge() {
                         {busy ? "Judging…" : "Run judge"}
                       </Button>
                     )}
+                    </>}
                   </div>
-                )}
               </div>
               {selectedRubric.error && (
                 <Alert variant="error">{selectedRubric.error}</Alert>
@@ -739,6 +691,8 @@ export function CloudNotebookJudge() {
               rubrics={rubrics}
               onOpenRubric={(id) => navigate({ kind: "rubric", id })}
               onNewRubric={openNewRubric}
+              getActions={rubricMenuItems}
+              onContextMenu={onRubricContextMenu}
               isArchived={isArchived}
             />
           ) : (
@@ -748,6 +702,8 @@ export function CloudNotebookJudge() {
               basePath={basePath}
               onOpenGrade={(id) => navigate({ kind: "grade", id })}
               onNewRubric={openNewRubric}
+              getActions={gradeMenuItems}
+              onContextMenu={onGradeContextMenu}
               isArchived={isArchived}
             />
           )}
@@ -778,50 +734,7 @@ export function CloudNotebookJudge() {
         onClose={() => setCtx(null)}
       />
 
-      <ConfirmationDialog
-        isOpen={confirm?.kind === "trash-rubric"}
-        title="Move rubric to Trash?"
-        message={`Move “${confirm?.kind === "trash-rubric" ? confirm.name : ""}” to Trash? You can restore it later.`}
-        confirmLabel="Move to Trash"
-        variant="danger"
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => {
-          const id = confirm?.kind === "trash-rubric" ? confirm.id : null;
-          setConfirm(null);
-          if (id) trashRubric(id);
-        }}
-      />
 
-      <ConfirmationDialog
-        isOpen={confirm?.kind === "delete-grade"}
-        title="Delete grade?"
-        message={`Permanently delete the grade for “${
-          confirm?.kind === "delete-grade" ? confirm.name : ""
-        }”? This cannot be undone.`}
-        confirmLabel="Delete"
-        variant="danger"
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => {
-          const id = confirm?.kind === "delete-grade" ? confirm.id : null;
-          setConfirm(null);
-          if (id) deleteGrade(id);
-        }}
-      />
-
-      <ConfirmationDialog
-        isOpen={confirm?.kind === "clear-grades"}
-        title="Clear all past grades?"
-        message={`Permanently delete ${grades.length} ${
-          grades.length === 1 ? "grade" : "grades"
-        }? This cannot be undone.`}
-        confirmLabel="Clear all"
-        variant="danger"
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => {
-          setConfirm(null);
-          clearAllGrades();
-        }}
-      />
     </div>
   );
 }

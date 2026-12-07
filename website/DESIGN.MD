@@ -63,7 +63,7 @@ A professional workspace for engineering notebooks. Document-first (Notion/Linea
 - **Surfaces:** Warm greys / off-whites (technical paper)
 
 ## Typography
-**Work Sans** for UI and prose; **Inconsolata** for code.
+**Inter** for UI and prose; **Inconsolata** for code.
 - Buttons and nav: sentence case, weight 600
 - Uppercase only for rare badges
 - Named ramp: `text-nb-caption` | `text-nb-label` | `text-nb-body` | `text-nb-title` | `text-nb-display`

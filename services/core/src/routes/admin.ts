@@ -1,17 +1,59 @@
 import type { FastifyInstance } from "fastify";
-import { profilePath, userPath, type UserGrants, type UserProfile } from "@engineering-notebook/shared";
+import { assetPath, orgAssetPath, profilePath, userPath, gcsKeys, type UserGrants, type UserProfile } from "@engineering-notebook/shared";
+import { randomUUID } from "node:crypto";
 import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 import { requireServiceAdmin } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
+import { adminLogQuerySchema, adminUserPatchSchema, paginationQuerySchema, takedownSchema } from "../http/validate.js";
 import { getMetrics } from "../metrics/store.js";
 import { cascadeDeleteUser } from "./cascades.js";
 import { createLoggingPort, type LoggingPort } from "../logging/loggingPort.js";
+import type { StoragePort } from "../storage/storagePort.js";
 
-export async function registerAdminRoutes(app: FastifyInstance, logging?: LoggingPort) {
+export async function registerAdminRoutes(app: FastifyInstance, logging?: LoggingPort, storage?: StoragePort) {
   const logs = logging ?? createLoggingPort();
 
-  app.get("/admin/logs", async (request) => {
+  app.post("/admin/asset-takedowns", { schema: { body: takedownSchema } }, async (request, reply) => {
+    const user = getUser(request);
+    requireServiceAdmin(user);
+    if (!storage) return reply.code(503).send({ error: "storage unavailable" });
+    const body = request.body as { orgId?: unknown; notebookId?: unknown; assetId?: unknown; uid?: unknown; reason?: unknown } | undefined;
+    const validId = (v: unknown): v is string => typeof v === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
+    if (!body || typeof body.reason !== "string" || !body.reason.trim() || body.reason.length > 500) {
+      return reply.code(400).send({ error: "A short reason is required" });
+    }
+    const isAvatar = validId(body.uid) && body.orgId === undefined && body.assetId === undefined && body.notebookId === undefined;
+    if (!isAvatar && (!validId(body.orgId) || !validId(body.assetId) || body.uid !== undefined || (body.notebookId !== undefined && !validId(body.notebookId)))) {
+      return reply.code(400).send({ error: "Provide uid for an account avatar, or orgId and assetId with optional notebookId" });
+    }
+    const ref = isAvatar ? profilePath(body.uid as string) : body.notebookId ? assetPath(body.orgId as string, body.notebookId as string, body.assetId as string) : orgAssetPath(body.orgId as string, body.assetId as string);
+    const store = getDocumentStore();
+    const asset = await store.get(ref);
+    if (!asset || (isAvatar && !asset.imageAssetId)) return reply.code(404).send({ error: "asset not found" });
+    const auditId = randomUUID();
+    const auditPath = `assetTakedown/${auditId}`;
+    await store.set(auditPath, { ...(isAvatar ? { uid: body.uid } : { orgId: body.orgId, ...(body.notebookId ? { notebookId: body.notebookId } : {}), assetId: body.assetId }), reason: body.reason.trim(), actorUid: user.uid, status: "started", createdAt: new Date().toISOString() });
+    try {
+      if (isAvatar) {
+        await storage.deleteObject(gcsKeys.profileAvatar(body.uid as string));
+        const updated = { ...asset };
+        delete updated.imageAssetId;
+        await store.set(ref, updated);
+      } else {
+        if (typeof asset.gcsPath === "string") await storage.deleteObject(asset.gcsPath);
+        if (typeof asset.gcsPathOriginal === "string") await storage.deleteObject(asset.gcsPathOriginal);
+        await store.delete(ref);
+      }
+      await store.update(auditPath, { status: "completed", completedAt: new Date().toISOString() });
+      return { ok: true, auditId };
+    } catch (err) {
+      await store.update(auditPath, { status: "failed", failedAt: new Date().toISOString() });
+      throw err;
+    }
+  });
+
+  app.get("/admin/logs", { schema: { querystring: adminLogQuerySchema } }, async (request) => {
     requireServiceAdmin(getUser(request));
     const q = request.query as {
       service?: string;
@@ -44,7 +86,7 @@ export async function registerAdminRoutes(app: FastifyInstance, logging?: Loggin
     };
   });
 
-  app.get("/admin/users", async (request) => {
+  app.get("/admin/users", { schema: { querystring: paginationQuerySchema } }, async (request) => {
     requireServiceAdmin(getUser(request));
     const q = request.query as { limit?: string; cursor?: string };
     const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
@@ -111,7 +153,7 @@ export async function registerAdminRoutes(app: FastifyInstance, logging?: Loggin
     };
   });
 
-  app.patch("/admin/users/:uid", async (request, reply) => {
+  app.patch("/admin/users/:uid", { schema: { body: adminUserPatchSchema } }, async (request, reply) => {
     const caller = getUser(request);
     requireServiceAdmin(caller);
     const { uid } = request.params as { uid: string };
@@ -190,7 +232,7 @@ export async function registerAdminRoutes(app: FastifyInstance, logging?: Loggin
     return { status: "deleted", uid };
   });
 
-  app.get("/admin/orgs", async (request) => {
+  app.get("/admin/orgs", { schema: { querystring: paginationQuerySchema } }, async (request) => {
     requireServiceAdmin(getUser(request));
     const q = request.query as { limit?: string; cursor?: string };
     const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);

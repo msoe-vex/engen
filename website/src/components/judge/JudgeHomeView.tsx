@@ -1,7 +1,7 @@
 "use client";
 
 import { Gavel, Plus } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, DropdownMenu, type MenuItem } from "@/components/ui";
 import type { JudgmentRecord } from "@/lib/api/api";
 import { LinkedFeedbackText } from "./linkedFeedbackText";
 import { ScoreDial } from "./ScoreDial";
@@ -12,6 +12,8 @@ type Props = {
   basePath: string;
   onOpenGrade: (id: string) => void;
   onNewRubric: () => void;
+  getActions: (grade: JudgmentRecord) => MenuItem[];
+  onContextMenu: (event: React.MouseEvent, grade: JudgmentRecord) => void;
   isArchived?: boolean;
 };
 
@@ -35,6 +37,8 @@ export function JudgeHomeView({
   basePath,
   onOpenGrade,
   onNewRubric,
+  getActions,
+  onContextMenu,
   isArchived,
 }: Props) {
   const completed = grades.filter((g) => g.status === "completed");
@@ -90,7 +94,7 @@ export function JudgeHomeView({
       </div>
 
       {latest && (
-        <div className="w-full max-w-lg overflow-hidden rounded-nb-lg border border-nb-outline-variant/25 bg-nb-surface-low transition-colors hover:border-nb-primary/40">
+        <div className="relative w-full max-w-lg rounded-nb-lg border border-nb-outline-variant/25 bg-nb-surface-low transition-colors hover:border-nb-primary/40" onContextMenu={(event) => onContextMenu(event, latest)}>
           <button
             type="button"
             onClick={() => onOpenGrade(latest.id)}
@@ -110,6 +114,7 @@ export function JudgeHomeView({
               </p>
             </div>
           </button>
+          <DropdownMenu className="absolute right-2 top-2" items={getActions(latest)} />
           {latest.summary && (
             <div className="border-t border-nb-outline-variant/20 px-5 py-3">
               <p className="line-clamp-4 text-nb-body text-nb-on-surface-variant">
@@ -125,7 +130,7 @@ export function JudgeHomeView({
           <h3 className="mb-2 text-nb-label font-bold text-nb-on-surface">History</h3>
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {completed.slice(1).map((g) => (
-              <li key={g.id}>
+              <li key={g.id} className="relative" onContextMenu={(event) => onContextMenu(event, g)}>
                 <button
                   type="button"
                   onClick={() => onOpenGrade(g.id)}
@@ -145,6 +150,7 @@ export function JudgeHomeView({
                     </p>
                   </div>
                 </button>
+                <DropdownMenu className="absolute right-2 top-2" items={getActions(g)} />
               </li>
             ))}
           </ul>

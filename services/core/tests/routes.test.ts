@@ -1,6 +1,8 @@
 import Fastify from "fastify";
-import { describe, it, expect, beforeEach } from "vitest";
-import type { DocumentBatchOp, DocumentData, DocumentQueryOpts, DocumentStore } from "@engineering-notebook/shared";
+import cors from "@fastify/cors";
+import { createHash } from "node:crypto";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { gcsKeys, type DocumentBatchOp, type DocumentData, type DocumentQueryOpts, type DocumentStore } from "@engineering-notebook/shared";
 import { setDocumentStore } from "../src/db/documentStore.js";
 import { MemoryStorage } from "../src/storage/storagePort.js";
 import { createAuthGuard } from "../src/http/authPlugin.js";
@@ -8,10 +10,32 @@ import type { AuthPort, SessionUser } from "../src/auth/authPort.js";
 import { registerUserRoutes } from "../src/routes/user.js";
 import { registerAdminRoutes } from "../src/routes/admin.js";
 import { registerOrgRoutes } from "../src/routes/org.js";
+import { registerJudgeInternalRoutes, registerJudgeUserRoutes } from "../src/routes/judge.js";
+import { registerInternalMetadataRoutes } from "../src/routes/internalMetadata.js";
+import { registerInternalCompileRoutes } from "../src/routes/internalCompile.js";
+import { registerInternalJobRoutes } from "../src/routes/internalJobs.js";
+import { registerInternalServiceRoutes } from "../src/routes/internalService.js";
+import { registerPublicRoutes } from "../src/routes/public.js";
+import { registerAiRoutes, registerInternalAiRoutes } from "../src/routes/ai.js";
+import { registerBinaryParsers } from "../src/http/binaryParser.js";
+import { recordCompilePreview } from "../src/compile/recordCompileExport.js";
+import { subscribeNotebookEvents } from "../src/realtime/notebookEvents.js";
 import { createNotificationPort } from "../src/notifications/notificationPort.js";
+import { createUnsubscribeToken, getEmailPreferences, registerUnsubscribeRoutes, setEmailPreference } from "../src/notifications/emailPreferences.js";
+import { resolveNotificationTemplate } from "../src/notifications/templates.js";
+import { registerRequestValidation } from "../src/http/validate.js";
 
 class MemoryDocStore implements DocumentStore {
   docs = new Map<string, DocumentData>();
+  private transactionQueue: Promise<void> = Promise.resolve();
+
+  async runTransaction<T>(callback: (transaction: import("../src/db/documentStore.js").DocumentTransaction) => Promise<T>): Promise<T> {
+    const previous = this.transactionQueue;
+    let release!: () => void;
+    this.transactionQueue = new Promise<void>((resolve) => { release = resolve; });
+    await previous;
+    try { return await callback(this); } finally { release(); }
+  }
 
   async get(path: string): Promise<DocumentData | null> {
     const d = this.docs.get(path);
@@ -38,6 +62,7 @@ class MemoryDocStore implements DocumentStore {
       let match = true;
       for (const w of opts?.where ?? []) {
         if (w.op === "==" && v[w.field] !== w.value) match = false;
+        if (w.op === "<=" && !(String(v[w.field]) <= String(w.value))) match = false;
       }
       if (match) out.push({ id, ...v });
     }
@@ -66,6 +91,115 @@ function makeAuth(users: Record<string, SessionUser>): AuthPort {
 }
 
 describe("Core API routes", () => {
+  it("validates route identifiers before the handler", async () => {
+    const checked = Fastify();
+    registerRequestValidation(checked);
+    checked.get("/test/:id", async () => ({ ok: true }));
+    checked.get("/internal/metadata/query/:collection", async () => ({ ok: true }));
+    expect((await checked.inject({ method: "GET", url: "/test/entry-1" })).statusCode).toBe(200);
+    expect((await checked.inject({ method: "GET", url: "/test/a%2Fb" })).statusCode).toBe(400);
+    expect((await checked.inject({ method: "GET", url: "/internal/metadata/query/org%2Fo1%2Fnotebook" })).statusCode).toBe(200);
+    await checked.close();
+  });
+  it("keeps CORS preflight working with route parameter validation", async () => {
+    const checked = Fastify();
+    registerRequestValidation(checked);
+    await checked.register(cors, { origin: true });
+    checked.get("/test/:id", async () => ({ ok: true }));
+    const response = await checked.inject({ method: "OPTIONS", url: "/test/a", headers: { origin: "https://example.com", "access-control-request-method": "GET" } });
+    expect(response.statusCode).toBe(204);
+    expect(response.headers["access-control-allow-origin"]).toBe("https://example.com");
+    await checked.close();
+  });
+  it("validates entry resource maps and rejects oversized asset lists", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    await store.set("org/o1/notebook/n1/entry/e1", { title: "Entry" });
+    const headers = { authorization: "Bearer user-tok" };
+    const url = "/org/o1/notebook/n1/entry/e1";
+    expect((await app.inject({ method: "PATCH", url, headers, payload: { resources: { reference: { label: "manual" } } } })).statusCode).toBe(200);
+    expect((await app.inject({ method: "PATCH", url, headers, payload: { resources: [] } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PATCH", url, headers, payload: { assetIds: Array.from({ length: 501 }, (_, i) => `a${i}`) } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: `${url}/content`, headers, payload: { type: "doc", content: [null] } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: `${url}/content`, headers, payload: { type: "doc", content: [{ type: "paragraph" }] } })).statusCode).toBe(200);
+  });
+
+  it("authenticates and validates worker requests while preserving metadata paths and poison-message acknowledgement", async () => {
+    vi.stubEnv("INTERNAL_SERVICE_SECRET", "test-internal-secret");
+    const internal = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
+    registerRequestValidation(internal);
+    registerBinaryParsers(internal, 1024 * 1024);
+    try {
+      await registerInternalMetadataRoutes(internal);
+      await registerInternalCompileRoutes(internal, storage);
+      await registerInternalJobRoutes(internal);
+      await registerJudgeInternalRoutes(internal, storage);
+      await registerInternalAiRoutes(internal);
+      await registerAiRoutes(internal);
+      await registerPublicRoutes(internal, storage);
+      const send = vi.fn(async (_message: import("../src/notifications/notificationPort.js").NotificationMessage) => {});
+      await registerInternalServiceRoutes(internal, makeAuth({}), storage, { send });
+      const headers = { "x-internal-secret": "test-internal-secret" };
+      expect((await internal.inject({ method: "POST", url: "/internal/notify", payload: { to: "victim@example.com" } })).statusCode).toBe(403);
+      expect(send).not.toHaveBeenCalled();
+      expect((await internal.inject({ method: "POST", url: "/internal/notify", headers, payload: { to: 42 } })).statusCode).toBe(400);
+      expect(send).not.toHaveBeenCalled();
+      expect((await internal.inject({ method: "POST", url: "/internal/notify", headers, payload: { to: "person@example.com" } })).statusCode).toBe(200);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect((await internal.inject({ method: "POST", url: "/internal/collab/flush", headers, payload: { orgId: "o1", notebookId: "n1", entryId: "e1", yjsBase64: "***" } })).statusCode).toBe(400);
+      expect((await internal.inject({ method: "POST", url: "/internal/ai/complete", headers, payload: { prompt: "hello", temperature: "hot" } })).statusCode).toBe(400);
+      expect((await internal.inject({ method: "GET", url: "/public/o/unknown" })).statusCode).toBe(404);
+      expect((await internal.inject({ method: "POST", url: "/internal/jobs/j1/progress", payload: { orgId: 42 } })).statusCode).toBe(403);
+      expect((await internal.inject({ method: "POST", url: "/internal/jobs/j1/progress", headers, payload: { orgId: 42 } })).statusCode).toBe(400);
+      expect((await internal.inject({ method: "PUT", url: "/internal/metadata/doc/org/o1", headers, payload: { data: { name: "Org" } } })).statusCode).toBe(200);
+      expect((await internal.inject({ method: "POST", url: "/internal/metadata/query/org%2Fo1%2Fnotebook", headers, payload: {} })).statusCode).toBe(200);
+      expect((await internal.inject({ method: "POST", url: "/internal/metadata/query/org%2Fo1", headers, payload: {} })).statusCode).toBe(400);
+      expect((await internal.inject({ method: "POST", url: "/internal/metadata/batch", headers, payload: { ops: [{ op: "set", path: "org/o2" }] } })).statusCode).toBe(400);
+      expect((await internal.inject({ method: "GET", url: "/internal/compile/snapshot?orgId=o1&notebookId=n1%2Fbad", headers })).statusCode).toBe(400);
+      await store.set("org/o1/notebook/n1", { name: "Notebook" });
+      const pdfHeaders = { ...headers, "content-type": "application/pdf" };
+      const pdfUrl = "/internal/compile/export?orgId=o1&notebookId=n1";
+      expect((await internal.inject({ method: "PUT", url: pdfUrl, headers: pdfHeaders, payload: Buffer.from("invalid") })).statusCode).toBe(400);
+      expect((await internal.inject({ method: "PUT", url: pdfUrl, headers: pdfHeaders, payload: Buffer.from("%PDF-1.7\n") })).statusCode).toBe(200);
+      expect((await internal.inject({ method: "PATCH", url: "/internal/judge/rubric", headers, payload: { orgId: "o1", notebookId: "n1", rubricId: "r1", matrix: { categories: [null] } } })).statusCode).toBe(400);
+      expect((await internal.inject({ method: "POST", url: "/internal/judge/complete", headers, payload: { orgId: "o1", notebookId: "n1", judgmentId: "j1", result: { totalPoints: "ten" } } })).statusCode).toBe(400);
+      await store.set("org/o1/notebook/n1/rubric/r1", { name: "Rubric", status: "normalizing" });
+      const matrix = { title: "Rubric", categories: [{ id: "c1", name: "Design", maxPoints: 5, levels: [{ id: "l1", label: "Good", points: 5, description: "Good work" }] }], totalMaxPoints: 5 };
+      const modelMatrix = { ...matrix, categories: [{ ...matrix.categories[0], levels: [{ ...matrix.categories[0].levels[0], points: "5" }] }] };
+      expect((await internal.inject({ method: "PATCH", url: "/internal/judge/rubric", headers, payload: { orgId: "o1", notebookId: "n1", rubricId: "r1", status: "ready", matrix: modelMatrix } })).statusCode).toBe(200);
+      expect((await store.get("org/o1/notebook/n1/rubric/r1"))?.matrix).toEqual(matrix);
+      const poison = await internal.inject({ method: "POST", url: "/internal/jobs/dead-letter", headers, payload: { orgId: 42 } });
+      expect(poison.statusCode).toBe(200);
+      expect(poison.json()).toMatchObject({ ignored: true });
+    } finally {
+      await internal.close();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("rejects malformed member, asset, and reorder requests", async () => {
+    const headers = { authorization: "Bearer user-tok" };
+    const cases = [
+      { url: "/org/o1/members", payload: { uid: "u2", role: "superuser" } },
+      { url: "/org/o1/assets", payload: { byteSize: -1 } },
+      { url: "/org/o1/notebooks", payload: { access: { mode: "anyone" } } },
+      { url: "/org/o1/notebook/n1/rubric/custom", payload: { matrix: { categories: [null] } } },
+      { url: "/org/o1/notebook/n1/judge", payload: { rubricId: "r1", byok: { apiKey: 123 } } },
+      { url: "/org/o1/notebook/n1/entry/reorder", payload: { mode: "day", orderedIds: [null] } },
+    ];
+    for (const { url, payload } of cases) {
+      expect((await app.inject({ method: "POST", url, headers, payload })).statusCode).toBe(400);
+    }
+    expect((await app.inject({ method: "PUT", url: "/org/o1/projects/new", headers, payload: { title: "Project", highlights: [null] } })).statusCode).toBe(400);
+  });
+
+  it("rejects non-PDF compile output before writing it", async () => {
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    await expect(recordCompilePreview({ orgId: "o1", notebookId: "n1", storage, pdf: Buffer.from("not a pdf") })).rejects.toMatchObject({ statusCode: 400 });
+    expect(await storage.exists(gcsKeys.exportPdf("o1", "n1", "latest"))).toBe(false);
+    await expect(recordCompilePreview({ orgId: "o1", notebookId: "n1", storage, pdf: Buffer.from("%PDF-1.7\n") })).resolves.toMatchObject({ exportId: "latest" });
+  });
   let store: MemoryDocStore;
   let storage: MemoryStorage;
   let app: ReturnType<typeof Fastify>;
@@ -75,7 +209,8 @@ describe("Core API routes", () => {
     storage = new MemoryStorage();
     setDocumentStore(store);
 
-    app = Fastify();
+    app = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
+    registerRequestValidation(app);
     const auth = makeAuth({
       "user-tok": { uid: "u1", email: "u1@example.com", displayName: "User One", grants: {}, emailVerified: true },
       "admin-tok": { uid: "a1", email: "a1@example.com", displayName: "Admin", platformRole: "service_admin", grants: {}, emailVerified: true },
@@ -84,8 +219,276 @@ describe("Core API routes", () => {
     app.addHook("preHandler", requireAuth);
 
     await registerUserRoutes(app, createNotificationPort(), storage);
-    await registerAdminRoutes(app);
+    await registerAdminRoutes(app, undefined, storage);
     await registerOrgRoutes(app, storage, createNotificationPort());
+    await registerJudgeUserRoutes(app, storage);
+  });
+
+  it("uses reusable unsubscribe tokens until a category is re-enabled", async () => {
+    const headers = { authorization: "Bearer user-tok" };
+    const initial = await app.inject({ method: "GET", url: "/user/me/email-preferences", headers });
+    expect(initial.json()).toEqual({ orgInvites: true, commentMentions: true });
+    expect((await app.inject({ method: "PATCH", url: "/user/me/email-preferences", headers, payload: { orgInvites: "false" } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PATCH", url: "/user/me/email-preferences", headers, payload: { commentMentions: false } })).json().commentMentions).toBe(false);
+    const publicApp = Fastify();
+    await registerUnsubscribeRoutes(publicApp);
+    const token = await createUnsubscribeToken("u1@example.com", "orgInvites");
+    expect(token).not.toContain("u1@example.com");
+    const tokenId = createHash("sha256").update(token).digest("hex");
+    const stored = await store.get(`emailUnsubscribeToken/${tokenId}`);
+    expect(JSON.stringify(stored)).not.toContain("u1@example.com");
+    expect(JSON.stringify(stored)).not.toContain(token);
+    expect(stored?.expiresAt).toBeUndefined();
+    expect((await publicApp.inject({ method: "GET", url: "/email/unsubscribe" })).statusCode).toBe(404);
+    expect((await publicApp.inject({ method: "POST", url: "/email/unsubscribe/inspect", payload: { token } })).statusCode).toBe(200);
+    expect((await getEmailPreferences("u1@example.com")).orgInvites).toBe(true);
+    expect((await publicApp.inject({ method: "POST", url: "/email/unsubscribe", payload: { token: `${token}x` } })).statusCode).toBe(400);
+    const results = await Promise.all([1, 2].map(() => publicApp.inject({ method: "POST", url: "/email/unsubscribe", payload: { token } })));
+    expect(results.map((result) => result.statusCode).sort()).toEqual([200, 200]);
+    expect((await getEmailPreferences("U1@example.com"))).toEqual({ orgInvites: false, commentMentions: false });
+    const stale = await createUnsubscribeToken("u1@example.com", "orgInvites");
+    await setEmailPreference("u1@example.com", "orgInvites", true);
+    expect((await publicApp.inject({ method: "POST", url: "/email/unsubscribe", payload: { token: stale } })).statusCode).toBe(400);
+    expect((await publicApp.inject({ method: "POST", url: "/email/unsubscribe", payload: { token } })).statusCode).toBe(400);
+    expect((await getEmailPreferences("u1@example.com")).orgInvites).toBe(true);
+    const expired = await createUnsubscribeToken("u1@example.com", "orgInvites");
+    const expiredId = createHash("sha256").update(expired).digest("hex");
+    await store.update(`emailUnsubscribeToken/${expiredId}`, { expiresAt: "2000-01-01T00:00:00.000Z" });
+    expect((await publicApp.inject({ method: "POST", url: "/email/unsubscribe/inspect", payload: { token: expired } })).statusCode).toBe(200);
+    const optional = resolveNotificationTemplate("comment_mention", { unsubscribeUrl: "https://example.com/unsubscribe#token=abc" });
+    expect(optional.text).toContain("https://example.com/unsubscribe#token=abc");
+    expect(optional.html).toContain("Email preferences / unsubscribe");
+    expect(resolveNotificationTemplate("two_factor_otp", { unsubscribeUrl: "https://example.com" }).text).not.toContain("unsubscribe");
+    await publicApp.close();
+  });
+
+  it("sends secondary-email verification tokens in a browser fragment", async () => {
+    await store.set("profile/verify-user", { uid: "verify-user", email: "u1@example.com", secondaryEmails: [] });
+    const send = vi.fn(async (_message: import("../src/notifications/notificationPort.js").NotificationMessage) => {});
+    const accountApp = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
+    const auth = makeAuth({ "user-tok": { uid: "verify-user", email: "u1@example.com", emailVerified: true, grants: {} } });
+    accountApp.addHook("preHandler", createAuthGuard(auth));
+    await registerUserRoutes(accountApp, { send }, storage);
+    const response = await accountApp.inject({ method: "POST", url: "/user/me/secondary-emails", headers: { authorization: "Bearer user-tok" }, payload: { email: "alt@example.com" } });
+    expect(response.statusCode).toBe(200);
+    const message = send.mock.calls[0]?.[0];
+    const url = new URL(String(message?.data?.verifyUrl));
+    expect(url.searchParams.has("verifyEmail")).toBe(false);
+    const token = new URLSearchParams(url.hash.slice(1)).get("token");
+    expect(token).toBeTruthy();
+    const profile = await store.get("profile/verify-user");
+    expect((profile?.secondaryEmails as Array<{ verifyExpiresAt: string }>)[0].verifyExpiresAt).toBeTruthy();
+    const expired = (profile?.secondaryEmails as Array<Record<string, unknown>>).map((entry) => ({ ...entry, verifyExpiresAt: "2000-01-01T00:00:00.000Z" }));
+    await store.update("profile/verify-user", { secondaryEmails: expired });
+    expect((await accountApp.inject({ method: "POST", url: "/user/me/secondary-emails/verify", headers: { authorization: "Bearer user-tok" }, payload: { token } })).statusCode).toBe(410);
+    expect((await accountApp.inject({ method: "POST", url: "/user/me/secondary-emails/resend", headers: { authorization: "Bearer user-tok" }, payload: { email: "alt@example.com" } })).statusCode).toBe(200);
+    const replacement = new URLSearchParams(new URL(String(send.mock.calls[1][0].data?.verifyUrl)).hash.slice(1)).get("token");
+    expect(replacement).not.toBe(token);
+    expect((await accountApp.inject({ method: "POST", url: "/user/me/secondary-emails/verify", headers: { authorization: "Bearer user-tok" }, payload: { token: replacement } })).statusCode).toBe(200);
+    await accountApp.close();
+  });
+
+  it("sends a fresh unsubscribe link without requiring a session", async () => {
+    const send = vi.fn(async (_message: import("../src/notifications/notificationPort.js").NotificationMessage) => {});
+    const publicApp = Fastify();
+    await registerUnsubscribeRoutes(publicApp, { send });
+    const response = await publicApp.inject({ method: "POST", url: "/email/unsubscribe/resend", payload: { email: "recipient@example.com", category: "commentMentions" } });
+    expect(response.statusCode).toBe(200);
+    const link = send.mock.calls[0][0].text?.match(/https?:\/\/\S+/)?.[0];
+    const token = new URLSearchParams(new URL(link!).hash.slice(1)).get("token");
+    const inspect = await publicApp.inject({ method: "POST", url: "/email/unsubscribe/inspect", payload: { token } });
+    expect(inspect.json()).toEqual({ category: "commentMentions" });
+    await publicApp.close();
+  });
+
+  it("restricts asset takedowns to service admins and records the removal", async () => {
+    await store.set("org/o1/notebook/n1/asset/a1", { gcsPath: "asset/file", gcsPathOriginal: "asset/original" });
+    await storage.putObject("asset/file", "content");
+    await storage.putObject("asset/original", "original");
+    const payload = { orgId: "o1", notebookId: "n1", assetId: "a1", reason: "Copyright report 123" };
+    const denied = await app.inject({ method: "POST", url: "/admin/asset-takedowns", headers: { authorization: "Bearer user-tok" }, payload });
+    expect(denied.statusCode).toBe(403);
+    expect(await storage.exists("asset/file")).toBe(true);
+    const response = await app.inject({ method: "POST", url: "/admin/asset-takedowns", headers: { authorization: "Bearer admin-tok" }, payload });
+    expect(response.statusCode).toBe(200);
+    expect(await store.get("org/o1/notebook/n1/asset/a1")).toBeNull();
+    expect(await storage.exists("asset/file")).toBe(false);
+    expect(await storage.exists("asset/original")).toBe(false);
+    expect(await store.get(`assetTakedown/${response.json().auditId}`)).toMatchObject({ actorUid: "a1", status: "completed", reason: payload.reason });
+    await store.set("profile/u2", { uid: "u2", displayName: "Person", imageAssetId: "avatar" });
+    await storage.putObject("profile/u2/avatar", "image");
+    const avatar = await app.inject({ method: "POST", url: "/admin/asset-takedowns", headers: { authorization: "Bearer admin-tok" }, payload: { uid: "u2", reason: "Copyright report 124" } });
+    expect(avatar.statusCode).toBe(200);
+    expect(await storage.exists("profile/u2/avatar")).toBe(false);
+    expect(await store.get("profile/u2")).toEqual({ uid: "u2", displayName: "Person" });
+    await store.set("org/o1/asset/a2", { gcsPath: "asset/failure" });
+    const deletion = vi.spyOn(storage, "deleteObject").mockRejectedValueOnce(new Error("storage failure"));
+    const failed = await app.inject({ method: "POST", url: "/admin/asset-takedowns", headers: { authorization: "Bearer admin-tok" }, payload: { orgId: "o1", assetId: "a2", reason: "Copyright report 125" } });
+    expect(failed.statusCode).toBe(500);
+    expect(await store.get("org/o1/asset/a2")).not.toBeNull();
+    expect((await store.query("assetTakedown")).find((row) => row.assetId === "a2")?.status).toBe("failed");
+    deletion.mockRestore();
+  });
+
+  it("honors invite opt-outs even for recipients without accounts", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const headers = { authorization: "Bearer user-tok" };
+      const payload = { email: "invitee@example.com", role: "member" };
+      expect((await app.inject({ method: "POST", url: "/org/o1/invites", headers, payload })).statusCode).toBe(200);
+      expect(log.mock.calls.some((args) => String(args[0]).includes("template=org_invite"))).toBe(true);
+      log.mockClear();
+      await setEmailPreference(payload.email, "orgInvites", false);
+      expect((await app.inject({ method: "POST", url: "/org/o1/invites", headers, payload })).statusCode).toBe(200);
+      expect(log.mock.calls.some((args) => String(args[0]).includes("template=org_invite"))).toBe(false);
+    } finally { log.mockRestore(); }
+  });
+
+  it("invalidates references to trashed phases, restores them, and requires Trash before purge", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    const phase = { name: "Design", description: "", iconName: "Shapes", color: "#000000", order: 0 };
+    await store.set("org/o1/notebook/n1", { name: "Notebook", phases: { p1: phase } });
+    await store.set("org/o1/notebook/n1/entry/e1", { title: "Entry", authors: ["u1"], date: "2026-01-01", phase: "p1", isValid: true });
+    const headers = { authorization: "Bearer user-tok" };
+    const base = "/org/o1/notebook/n1";
+    expect((await app.inject({ method: "DELETE", url: `${base}/phases/p1/permanent`, headers })).statusCode).toBe(409);
+    expect((await app.inject({ method: "PATCH", url: base, headers, payload: { phases: {} } })).statusCode).toBe(409);
+    expect((await app.inject({ method: "PATCH", url: base, headers, payload: { phases: { p1: { ...phase, deletedAt: "2026-01-01" } } } })).statusCode).toBe(409);
+    expect((await app.inject({ method: "DELETE", url: `${base}/phases/p1`, headers })).statusCode).toBe(200);
+    expect((await store.get("org/o1/notebook/n1/entry/e1"))?.isValid).toBe(false);
+    expect((await app.inject({ method: "POST", url: `${base}/phases/p1/restore`, headers })).statusCode).toBe(200);
+    expect((await store.get("org/o1/notebook/n1/entry/e1"))?.isValid).toBe(true);
+    expect((await app.inject({ method: "DELETE", url: `${base}/phases/p1`, headers })).statusCode).toBe(200);
+    expect((await app.inject({ method: "DELETE", url: `${base}/phases/p1/permanent`, headers })).statusCode).toBe(200);
+    const entry = await store.get("org/o1/notebook/n1/entry/e1");
+    expect(entry?.phase).toBe("p1");
+    expect(entry?.isValid).toBe(false);
+  });
+
+  it("requires Trash before permanently deleting supported objects and allows restore", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const headers = { authorization: "Bearer user-tok" };
+    const base = "/org/o1/notebook/n1";
+    const objects = [
+      { path: "entry/e1", doc: "org/o1/notebook/n1/entry/e1", data: { title: "Entry" } },
+      { path: "rubric/r1", doc: "org/o1/notebook/n1/rubric/r1", data: { name: "Rubric", status: "ready" } },
+      { path: "judgments/g1", doc: "org/o1/notebook/n1/judgment/g1", data: { status: "completed" } },
+      { path: "exports/p1", doc: "org/o1/notebook/n1/compileExport/p1", data: { createdAt: "2026-01-01", label: "PDF" } },
+    ];
+    for (const object of objects) {
+      await store.set(object.doc, object.data);
+      if (object.path === "exports/p1") {
+        await storage.putObject("org/o1/notebook/n1/export/p1.pdf", Buffer.from("pdf"), "application/pdf");
+        expect((await app.inject({ method: "GET", url: `${base}/exports/p1/pdf`, headers })).statusCode).toBe(200);
+      }
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}/permanent`, headers })).statusCode).toBe(409);
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}`, headers })).statusCode).toBe(200);
+      expect((await store.get(object.doc))?.deletedAt).toBeTruthy();
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}`, headers })).json()).toMatchObject({ alreadyTrashed: true });
+      expect((await app.inject({ method: "POST", url: `${base}/${object.path}/restore`, headers, payload: { unexpected: true } })).statusCode).toBe(400);
+      expect((await store.get(object.doc))?.deletedAt).toBeTruthy();
+      if (object.path === "judgments/g1") {
+        expect((await app.inject({ method: "GET", url: `${base}/judgments`, headers })).json()).toHaveLength(0);
+        expect((await app.inject({ method: "GET", url: `${base}/judgments?trashed=1`, headers })).json()).toHaveLength(1);
+      }
+      if (object.path === "exports/p1") {
+        expect((await app.inject({ method: "GET", url: `${base}/exports`, headers })).json().exports).toHaveLength(0);
+        expect((await app.inject({ method: "GET", url: `${base}/exports?trashed=1`, headers })).json().exports).toHaveLength(1);
+        expect((await app.inject({ method: "GET", url: `${base}/exports/p1/url`, headers })).statusCode).toBe(404);
+      }
+      expect((await app.inject({ method: "POST", url: `${base}/${object.path}/restore`, headers })).statusCode).toBe(200);
+      expect((await store.get(object.doc))?.deletedAt).toBeNull();
+      if (object.path === "exports/p1") expect((await app.inject({ method: "GET", url: `${base}/exports/p1/pdf`, headers })).statusCode).toBe(200);
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}`, headers })).statusCode).toBe(200);
+      expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}/permanent`, headers })).statusCode).toBe(200);
+      expect(await store.get(object.doc)).toBeNull();
+      if (object.path === "exports/p1") expect(await storage.getObject("org/o1/notebook/n1/export/p1.pdf")).toBeNull();
+    }
+    await store.set("org/o1/notebook/n1/judgment/running", { status: "running" });
+    expect((await app.inject({ method: "DELETE", url: `${base}/judgments/running`, headers })).statusCode).toBe(409);
+    await store.set("org/o1/notebook/n1/member/legacy", { name: "Legacy contributor" });
+    expect((await app.inject({ method: "DELETE", url: `${base}/members/legacy/permanent`, headers })).statusCode).toBe(409);
+  });
+
+  it("distinguishes blank creation, no-option actions, and required inputs", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const headers = { authorization: "Bearer user-tok" };
+    const base = "/org/o1/notebook/n1";
+    expect((await app.inject({ method: "POST", url: "/org/o1/invites", headers })).statusCode).toBe(200);
+    const notebook = await app.inject({ method: "POST", url: "/org/o1/notebooks", headers });
+    expect(notebook.statusCode).toBe(200);
+    expect(notebook.json().name).toBe("Untitled Notebook");
+    expect((await app.inject({ method: "POST", url: `${base}/folders`, headers, payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: `${base}/share-links`, headers, payload: {} })).statusCode).toBe(400);
+    const blank = await app.inject({ method: "POST", url: `${base}/entries`, headers });
+    expect(blank.statusCode).toBe(200);
+    expect(blank.json().title).toBe("Untitled Entry");
+    const named = await app.inject({ method: "POST", url: `${base}/entries`, headers, payload: { title: "Named" } });
+    expect(named.json().title).toBe("Named");
+    const comments = `${base}/entry/${named.json().id}/comments`;
+    expect((await app.inject({ method: "POST", url: comments, headers })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: comments, headers, payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: comments, headers, payload: { body: "Hello" } })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: `${base}/jobs`, headers, payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: `${base}/jobs`, headers })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: `${base}/judge`, headers, payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PATCH", url: "/user/me", headers, payload: {} })).statusCode).toBe(400);
+    const rubric = await app.inject({ method: "POST", url: `${base}/rubric/custom`, headers });
+    expect(rubric.statusCode).toBe(201);
+  });
+
+  it("keeps a trashed publication record when storage deletion fails", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    await store.set("org/o1/notebook/n1/compileExport/p1", { deletedAt: "2026-01-01T00:00:00Z" });
+    vi.spyOn(storage, "deleteObject").mockRejectedValueOnce(new Error("storage unavailable"));
+    const result = await app.inject({ method: "DELETE", url: "/org/o1/notebook/n1/exports/p1/permanent", headers: { authorization: "Bearer user-tok" } });
+    expect(result.statusCode).toBe(500);
+    expect(await store.get("org/o1/notebook/n1/compileExport/p1")).toBeTruthy();
+  });
+
+  it("broadcasts rubric Trash and restore changes to the active notebook", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    await store.set("org/o1/notebook/n1/rubric/r1", { name: "Rubric", status: "ready" });
+    const write = vi.fn();
+    const unsubscribe = subscribeNotebookEvents("o1", "n1", { write, writableEnded: false } as unknown as Parameters<typeof subscribeNotebookEvents>[2]);
+    try {
+      const headers = { authorization: "Bearer user-tok" };
+      expect((await app.inject({ method: "DELETE", url: "/org/o1/notebook/n1/rubric/r1", headers })).statusCode).toBe(200);
+      expect((await app.inject({ method: "POST", url: "/org/o1/notebook/n1/rubric/r1/restore", headers })).statusCode).toBe(200);
+      expect(write.mock.calls.filter(([chunk]) => String(chunk).includes("event: rubrics.changed"))).toHaveLength(2);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("allows members to leave only themselves and protects the last owner", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "member" });
+    await store.set("org/o1/member/owner", { uid: "owner", role: "owner" });
+    await store.set("profile/u1/orgMembership/o1", { orgId: "o1", role: "member" });
+    const headers = { authorization: "Bearer user-tok" };
+    const forbidden = await app.inject({ method: "DELETE", url: "/org/o1/members/owner", headers });
+    expect(forbidden.statusCode).toBe(403);
+    const leave = await app.inject({ method: "DELETE", url: "/org/o1/members/u1", headers });
+    expect(leave.statusCode).toBe(200);
+    expect(await store.get("org/o1/member/u1")).toBeNull();
+    expect(await store.get("profile/u1/orgMembership/o1")).toBeNull();
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.delete("org/o1/member/owner");
+    const lastOwner = await app.inject({ method: "DELETE", url: "/org/o1/members/u1", headers });
+    expect(lastOwner.statusCode).toBe(400);
+    expect(await store.get("org/o1/member/u1")).toBeTruthy();
   });
 
   it("POST /user/me/bootstrap creates profile/{uid} without touching user/{uid}", async () => {

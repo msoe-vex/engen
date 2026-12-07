@@ -17,6 +17,9 @@ All Firestore collections and document paths are **strictly singular** across th
 | `twoFactor/{id}` | Better Auth MFA settings (`userId`, `secret`, `backupCodes`) |
 | `org/{orgId}` | Organization metadata (`name`, `createdBy`, `createdAt`, `updatedAt`) |
 | `invite/{inviteId}` | Organization invites (`orgId`, `email`, `role`, `status`, `expiresAt`) |
+| `emailPreference/{sha256(normalizedEmail)}` | Optional invitation and comment-mention email choices, including recipients without an account; retained to honor opt-outs |
+| `emailUnsubscribeToken/{sha256(token)}` | Hashed preference identifier, category, and opt-in generation for a reusable unsubscribe link; old generation records remain stored after opt-in |
+| `assetTakedown/{id}` | Service-admin takedown case reference, asset identifiers, actor, timestamps, and status |
 | `orgSlug/{slug}` | Global uniqueness lookup for public organization vanity URLs |
 | `system/metrics` | Platform request counters (`totalRequests`, `status2xx/4xx/5xx`, `totalLatencyMs`, `persistedAt`) |
 
@@ -34,9 +37,9 @@ All Firestore collections and document paths are **strictly singular** across th
 | `notebook/{id}/entry/{entryId}/comment/{commentId}` | Comment thread body | `body`, `createdBy`, `createdAt`, `resolvedAt?`, `anchorQuote?`, `mentionedUids?` |
 | `notebook/{id}/asset/{assetId}` | Notebook asset metadata | `contentType`, `byteSize`, `gcsPath`, `createdBy`, `usedBy[]` |
 | `notebook/{id}/rubric/{rubricId}` | Competition rubrics | `name`, `matrix?`, `status`, `sourceGcsPath?`, `deletedAt?` |
-| `notebook/{id}/judgment/{judgmentId}` | Judge grades | `rubricId`, `matrix`, `categories[]`, `totalPoints`, `totalMaxPoints`, `summary`, `status` |
+| `notebook/{id}/judgment/{judgmentId}` | Judge grades | `rubricId`, `matrix`, `categories[]`, `totalPoints`, `totalMaxPoints`, `summary`, `status`, `deletedAt?` |
 | `notebook/{id}/job/{jobId}` | Async jobs | `type` (`compile`\|`judge`), `status`, `payload`, `result?` |
-| `notebook/{id}/compileExport/{exportId}` | Compiled export metadata | Export status, format, GCS PDF path |
+| `notebook/{id}/compileExport/{exportId}` | Compiled export metadata | Export status, format, GCS PDF path, `deletedAt?` |
 | `notebook/{id}/shareLink/{linkId}` | Public share links | `token`, `role`, `accessMode`, `expiresAt` |
 
 ### Notebook summary (`NotebookSummary`)

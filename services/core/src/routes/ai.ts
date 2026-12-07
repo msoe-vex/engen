@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { isServiceAdmin } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
+import { aiRequestSchema } from "../http/validate.js";
 import { assertInternalSecret } from "../http/internalAuth.js";
 import { byokComplete, type ByokProvider } from "../ai/byokComplete.js";
 import { vertexComplete } from "../ai/vertexComplete.js";
@@ -32,7 +33,7 @@ function promptFromBody(body: CompleteBody): string {
  * worker via /internal/ai/complete (ephemeral key, not stored).
  */
 export async function registerAiRoutes(app: FastifyInstance) {
-  app.post("/ai/complete", async (request, reply) => {
+  app.post("/ai/complete", { schema: { body: aiRequestSchema } }, async (request, reply) => {
     const user = getUser(request);
     if (!user.grants?.platformAi && !isServiceAdmin(user)) {
       return reply.code(403).send({ error: "platformAi grant required" });
@@ -125,6 +126,11 @@ export async function registerInternalAiRoutes(app: FastifyInstance) {
     };
   };
 
-  app.post("/internal/ai/complete", handleInternalComplete);
-  app.post("/internal/ai/byok", handleInternalComplete);
+  const options = { schema: { body: aiRequestSchema }, preValidation: async (request: import("fastify").FastifyRequest, reply: import("fastify").FastifyReply) => {
+    const denied = assertInternalSecret(request, reply);
+    if (denied) return denied;
+    request.body ??= {};
+  } };
+  app.post("/internal/ai/complete", options, handleInternalComplete);
+  app.post("/internal/ai/byok", options, handleInternalComplete);
 }

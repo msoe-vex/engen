@@ -17,6 +17,8 @@ Browser (website)
 
 Core path style: **no `/v1/` prefix** (`/orgs/...`, `/ai/...`, `/health`, `/internal/...`).
 
+Core validates structured request bodies and query strings with Fastify JSON Schema and bounds route parameters. Invalid requests return 400; JSON values are not implicitly coerced except where explicitly documented, such as numeric invite expiration. Fastify removes unknown properties from schemas that disallow them. Mutating actions without options accept no body or an empty JSON object and reject nonempty bodies; blank entry, notebook, custom rubric, and invite creation, profile bootstrap, saved-export creation, and rubric normalization also accept omitted bodies because they have defaults. JSON operations that require fields reject missing inputs, and PATCH bodies must include at least one field. Binary routes validate their stream separately: `BODY_LIMIT_BYTES` applies to both declared and chunked bodies, and a rubric upload also has a 20 MiB limit. Compiled PDF uploads must contain a PDF header in the first 1024 bytes.
+
 ## Website Next.js routes (`website/src/app/api`)
 
 | Route today | Role | Disposition |
@@ -60,13 +62,14 @@ Auth: `Authorization: Bearer <Firebase ID token | local uid>`
 - `PUT /user/me/avatar` — binary image upload for account default photo; `GET /user/me/avatar/url`; `DELETE /user/me/avatar`
 - `POST /user/me/secondary-emails` `{ email }` — rejects **409 `email_taken`** if the address is another account’s primary or verified secondary (or already claimed); sends verify via `NotificationPort`
 - `POST /user/me/secondary-emails/verify` `{ token }`
+- `POST /user/me/secondary-emails/resend` `{ email }` — replaces the unverified address's token and sends a link valid for 24 hours
 - `DELETE /user/me/secondary-emails/:email` — releases the email uniqueness claim
 
 ### Organizations
 
 - `GET/POST /orgs`
 - `GET/PATCH/DELETE /orgs/:orgId` — PATCH may include `name`, `slug` (unique), `publicPage` (`visibility`, `about` / legacy `mission`, `logoAssetId`, announcement, cta, `sections`). Name/slug changes refresh `profile/*/orgMembership/{orgId}` summaries. DELETE clears member reverse indexes.
-- `GET/POST /orgs/:orgId/members`, `PATCH/DELETE /orgs/:orgId/members/:uid` — PATCH `{ role?, status?: active|alumni, imageAssetId?, displayName?, title?, public? }`. `status` / `alumniAt` are **cosmetic People labels only** — they do not change ACL/RBAC (#61). DELETE also removes `profile/{uid}/orgMembership/{orgId}` (+ team memberships).
+- `GET/POST /orgs/:orgId/members`, `PATCH/DELETE /orgs/:orgId/members/:uid` — PATCH `{ role?, status?: active|alumni, imageAssetId?, displayName?, title?, public? }`. `status` / `alumniAt` are **cosmetic People labels only** — they do not change ACL/RBAC (#61). Members may DELETE their own membership to leave; deleting another member requires admin privileges, and the last owner cannot leave or be removed. DELETE also removes `profile/{uid}/orgMembership/{orgId}` (+ team memberships).
 - `GET/PUT/DELETE /orgs/:orgId/donors|projects|events|social-links[/:itemId]` — org catalogs; each item has `public?: boolean` (default true). Site chrome + section gates via `PATCH /orgs/:orgId`.
 - `GET/POST /orgs/:orgId/invites`, `DELETE /orgs/:orgId/invites/:inviteId` — create may send email via `NotificationPort`; `status`: `pending`\|`accepted`\|`revoked` (DELETE soft-revokes pending invites)
 - `POST /invites/:inviteId/accept` — rejects expired/revoked invites; optional email match when invite has an email. **Merge-on-accept:** if already a member, preserves `title` / `imageAssetId` / `status` / `alumniAt` / `public` / custom `displayName` and never demotes role; refreshes email + membership index only.
@@ -99,6 +102,7 @@ Headless CMS endpoints for public organization data and published PDF documents.
 - `GET/POST /orgs/:orgId/notebooks` — **POST create is org admin+ only** (#46)
 - `GET/PATCH/DELETE /orgs/:orgId/notebooks/:notebookId`  
   PATCH (settings / ACL / branding / phases / `contributorUids` / legacy share fields) is **org admin+ only** (#46). Prefer **Share links** APIs below for publish.  
+- Phases use `DELETE …/phases/:phaseId` to move to Trash, `POST …/phases/:phaseId/restore` to restore, and `DELETE …/phases/:phaseId/permanent` to purge a trashed phase. These operations require org admin+ and a writable notebook. Settings PATCH cannot remove phases or change their Trash state. Entries referencing a trashed or missing phase are invalid.
   Public URL shape: `/o/:orgSlug/n/:key` (per share link)  
   DELETE cascades entries/assets/rubrics/judgments GCS blobs + subcollections (admin+)
 - `POST /orgs/:orgId/notebooks/:notebookId/archive` — sets `archivedAt`, locks notebook into read-only mode (admins/owners only; blocks entry/folder/asset/contributor/rubric/judge/compile mutations with 403)
@@ -126,11 +130,11 @@ Headless CMS endpoints for public organization data and published PDF documents.
   - `day` → `order` (calendar/compile same-day tiebreaker)
 - `GET/PATCH/DELETE /orgs/:orgId/notebooks/:notebookId/entries/:entryId` — `DELETE` soft-deletes (`deletedAt`); SSE `entry.upserted`
 - `POST .../entries/:entryId/restore` — clear `deletedAt`
-- `DELETE .../entries/:entryId/permanent` — hard-delete TipTap/Yjs + metadata (+ comments); SSE `entry.deleted`
+- `DELETE .../entries/:entryId/permanent` — hard-delete TipTap/Yjs + metadata (+ comments); rejects a live entry with 409; SSE `entry.deleted`
 - `GET/PUT .../entries/:entryId/content` (TipTap JSON via GCS)
 - `GET/POST …/entries/:entryId/comments` — thread body in MetadataStore; TipTap `commentAnchor` mark holds `commentId` (Yjs); POST may include `mentionedUids` (org members → `NotificationPort` `comment_mention`)
 - `PATCH/DELETE …/entries/:entryId/comments/:commentId` — PATCH `{ body?, resolved? }`; SSE `comment.upserted` / `comment.deleted`; denorm `openCommentCount` / `commentCount` on entry
-- `GET /orgs/:orgId/notebooks/:notebookId/events` — **SSE** metadata fanout (`text/event-stream`). Auth: `Authorization: Bearer …` (use `fetch`, not `EventSource`). Events: `entry.upserted`, `entry.deleted`, `notebook.updated`, `entries.changed`, `comment.upserted`, `comment.deleted`, `job.*`, `ping`. Website must not open Firestore listeners.
+- `GET /orgs/:orgId/notebooks/:notebookId/events` — **SSE** metadata fanout (`text/event-stream`). Auth: `Authorization: Bearer …` (use `fetch`, not `EventSource`). Events: `entry.upserted`, `entry.deleted`, `notebook.updated`, `entries.changed`, `rubrics.changed`, `comment.upserted`, `comment.deleted`, `job.*`, `ping`. Website must not open Firestore listeners.
 
 Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorerOrder` (explorer).
 
@@ -157,7 +161,7 @@ Over-limit bodies return **413**. Clients should preflight with `assertUploadSiz
 - `POST /orgs/:orgId/notebooks/:notebookId/exports/save` — `{ label? }` snapshot current preview into a permanent saved version; **409** at `MAX_COMPILE_EXPORTS` (10)
 - `PATCH /orgs/:orgId/notebooks/:notebookId/exports/:exportId` — `{ label }` rename a version
 - `GET /orgs/:orgId/notebooks/:notebookId/exports/:exportId/url` — signed URL (`latest` → preview or `latestExportId`)
-- `DELETE /orgs/:orgId/notebooks/:notebookId/exports/:exportId` — delete a saved version (share links retarget to next latest or revoke; deleting latest promotes the next newest)
+- `DELETE /orgs/:orgId/notebooks/:notebookId/exports/:exportId` — move a saved version to Trash (share links retarget to next latest or revoke; deleting latest promotes the next newest); `GET …/exports?trashed=1` lists trashed versions; `POST …/exports/:exportId/restore` restores without republishing; `DELETE …/exports/:exportId/permanent` purges only a trashed version (409 otherwise).
 
 ### Share links (public PDF URLs)
 
@@ -219,13 +223,14 @@ Extract and score are **separate** jobs (Python LangGraph worker — [ADR-007](.
 - `POST …/rubrics/custom` `{ name?, matrix? }` → `201` blank/custom rubric (`status: ready`)
 - `GET …/rubrics` | `GET …/rubrics?trashed=1` | `GET …/rubrics/:rubricId`
 - `PATCH …/rubrics/:rubricId` `{ name?, matrix? }` → edit matrix (sets `ready`)
-- `DELETE …/rubrics/:rubricId` — soft-delete (Trash); `POST …/restore`; `DELETE …/permanent`
+- `DELETE …/rubrics/:rubricId` — soft-delete (Trash); `POST …/restore`; `DELETE …/permanent` rejects live rubrics with 409.
 - `POST …/rubrics/:rubricId/normalize` `{ inference?, byok? }` → `202 { jobId }` extract PDF/text → matrix only
 - `POST …/judge` `{ rubricId, inference?, byok? }` → `202 { jobId, judgmentId }` | `409` in flight  
   - Requires rubric `status: ready` with categories (not trashed)  
   - BYOK keys are **dispatch-only**; `vertex` needs `platformAi` / service admin
 - `GET …/judgments` | `GET …/judgments/:judgmentId`
-- `DELETE …/judgments/:judgmentId` | `DELETE …/judgments` — delete one grade / clear all past grades
+- `GET …/judgments?trashed=1` lists trashed grades. `DELETE …/judgments/:id` moves a completed or failed grade to Trash; running grades return 409. `POST …/judgments/:id/restore` restores it; `DELETE …/judgments/:id/permanent` purges only a trashed grade (409 otherwise).
+- `DELETE …/judgments` — move all completed and failed grades to Trash; running grades remain active.
 
 Internal: `GET/PATCH /internal/judge/rubric`, `POST /internal/judge/normalize-complete`, `POST /internal/judge/progress|complete|failed`, `POST /internal/ai/complete` (unified Vertex + BYOK; `/internal/ai/byok` alias)
 
@@ -259,6 +264,16 @@ Judge worker inference uses Core `/internal/ai/complete` (Vertex + BYOK dispatch
 ## Agents — removed
 
 Former `services/agents` deleted. Vertex proxy lives on Core; notebook Judge lives in `services/judge`.
+
+### Email preferences
+
+`GET|PATCH /user/me/email-preferences` reads or updates optional email categories for the verified account email. `POST /email/unsubscribe/inspect` checks an opaque token without changing the preference; `POST /email/unsubscribe` applies the opt-out. Both take `{ token }` in the request body. Tokens do not expire, repeated opt-outs succeed, and old tokens become invalid when the category is re-enabled. Security and verification emails do not use these preferences.
+
+`POST /email/unsubscribe/resend` accepts `{ email, category }` to send a new link, subject to per-IP and per-address rate limits. The website's `POST /api/email/unsubscribe?token=...` accepts the RFC 8058 form field `List-Unsubscribe=One-Click` and forwards the token to Core. The URL is a credential and requires HTTPS.
+
+### `POST /admin/asset-takedowns`
+
+Service-admin only. Takes `orgId`, `assetId`, optional `notebookId`, and a short `reason`, or `uid` and `reason` for an account avatar. Deletes the stored files and metadata and records an audit entry; see the [copyright takedown runbook](../ops/runbooks/copyright-takedown.md) for limits and follow-up.
 
 ### `GET /admin/logs`
 Service-admin only. Queries Cloud Run structured logs via `LoggingPort` (`GcpLoggingAdapter` in production, `MemoryLoggingAdapter` locally).

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   DndContext,
   closestCenter,
@@ -14,14 +15,15 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, UserRound, X } from "lucide-react";
+import { GripVertical, UserRound } from "lucide-react";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import { OrgPeopleSearchPanel } from "@/components/org/OrgPeopleSearchPanel";
 import { showNotification } from "@/components/overlays/Notification";
 import { ContributorsPageSkeleton } from "@/components/shell/notebookPageSkeletons";
-import { Button, EmptyState } from "@/components/ui";
+import { ContextMenu, DropdownMenu, EmptyState } from "@/components/ui";
 import { cloudApi, type MemberSummary } from "@/lib/api/api";
 import { useAppDndSensors } from "@/lib/dnd/dndSensors";
+import { getNotebookContributorActions } from "@/lib/objectActions";
 
 type ContributorRow = {
   uid: string;
@@ -33,12 +35,16 @@ type ContributorRow = {
 function SortableContributor({
   row,
   onRemove,
+  onEditUser,
   readOnly,
 }: {
   row: ContributorRow;
   onRemove: () => void;
+  onEditUser: () => void;
   readOnly?: boolean;
 }) {
+  const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
+  const items = getNotebookContributorActions(row, { canManage: !readOnly, onEditUser, onRemove });
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: row.uid,
     disabled: readOnly,
@@ -53,6 +59,11 @@ function SortableContributor({
         opacity: isDragging ? 0.45 : 1,
       }}
       className="flex items-center gap-2 rounded-nb-xl border border-nb-outline-variant/25 bg-nb-surface px-2 py-2"
+      onContextMenu={(event) => {
+        if (!items.length) return;
+        event.preventDefault();
+        setMenuPosition({ x: event.clientX, y: event.clientY });
+      }}
     >
       {!readOnly && (
         <button
@@ -74,16 +85,13 @@ function SortableContributor({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-nb-on-surface">{row.name}</p>
-        <p className="truncate text-nb-caption text-nb-on-surface-variant">
+        <p className="break-words font-semibold text-nb-on-surface">{row.name}</p>
+        <p className="break-words text-nb-caption text-nb-on-surface-variant">
           {row.title || "Member"}
         </p>
       </div>
-      {!readOnly && (
-        <Button size="sm" variant="ghost" className="text-nb-danger" onClick={onRemove} title="Remove">
-          <X size={14} />
-        </Button>
-      )}
+      {items.length > 0 && <DropdownMenu items={items} />}
+      <ContextMenu open={Boolean(menuPosition)} x={menuPosition?.x ?? 0} y={menuPosition?.y ?? 0} items={items} onClose={() => setMenuPosition(null)} />
     </div>
   );
 }
@@ -98,6 +106,7 @@ function rowFromMember(p: MemberSummary, photoUrl?: string): ContributorRow {
 }
 
 export default function NotebookContributorsPage() {
+  const router = useRouter();
   const {
     orgId,
     notebookId,
@@ -265,6 +274,7 @@ export default function NotebookContributorsPage() {
                   key={row.uid}
                   row={row}
                   readOnly={isArchived || busy}
+                  onEditUser={() => router.push(`/org/${orgId}/people`)}
                   onRemove={() => void persist(rows.filter((r) => r.uid !== row.uid))}
                 />
               ))}

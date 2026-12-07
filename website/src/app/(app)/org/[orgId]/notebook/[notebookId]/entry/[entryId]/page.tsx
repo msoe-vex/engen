@@ -30,6 +30,7 @@ import {
 } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
 import { cloudApi } from "@/lib/api/api";
+import { useEntryActions } from "@/components/notebook/useEntryActions";
 import { patchEditorChrome } from "@/lib/workspace/editorChromeStore";
 import { formatCloudError } from "@/lib/api/errors";
 import { getIdToken } from "@/lib/auth/client";
@@ -68,11 +69,10 @@ export default function EntryPage() {
     refresh,
     setEntries,
     setError,
-    showConfirm,
-    showPrompt,
     isNarrowViewport,
     openMobileExplorer,
   } = useNotebookWorkspace();
+  const entryActions = useEntryActions();
   const meta = entries[entryId];
   const docName = collabDocName(orgId, notebookId, entryId);
   const basePath = `/org/${orgId}/notebook/${notebookId}`;
@@ -88,6 +88,7 @@ export default function EntryPage() {
     narrow && viewMode === "split" ? "editor" : viewMode;
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingTitleRef = useRef<{ entryId: string; title: string } | null>(null);
   const editorPanelRef = useRef<ImperativePanelHandle>(null);
   const previewPanelRef = useRef<ImperativePanelHandle>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -184,6 +185,7 @@ export default function EntryPage() {
         if (body.phase !== undefined) next.phase = (body.phase as string | null) ?? null;
         if (body.authors !== undefined) next.authors = body.authors as string[];
         if (body.isTemplate !== undefined) next.isTemplate = Boolean(body.isTemplate);
+        if (body.hidden !== undefined) next.hidden = Boolean(body.hidden);
         const metaErrors = validateEntryMetadataFields(next, phasesRecord);
         const { validationErrors, isValid } = mergeMetadataValidationErrors(
           next.validationErrors,
@@ -199,6 +201,9 @@ export default function EntryPage() {
 
   const patchMeta = useCallback(
     (body: Record<string, unknown>) => {
+      const nextTitle = typeof body.title === "string" ? body.title : null;
+      if (nextTitle !== null && pendingTitleRef.current?.entryId === entryId && pendingTitleRef.current.title === nextTitle) return;
+      if (nextTitle !== null) pendingTitleRef.current = { entryId, title: nextTitle };
       applyOptimistic(body);
       setSaveState("saving");
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
@@ -234,6 +239,8 @@ export default function EntryPage() {
           setSaveState("error");
           setError(formatCloudError(err, "Could not save entry"));
           refresh();
+        }).finally(() => {
+          if (nextTitle !== null && pendingTitleRef.current?.entryId === entryId && pendingTitleRef.current.title === nextTitle) pendingTitleRef.current = null;
         });
     },
     [applyOptimistic, entryId, notebookId, orgId, refresh, setEntries, setError]
@@ -376,6 +383,7 @@ export default function EntryPage() {
   }
 
   const title = meta.title;
+  const headerActions = entryActions(entryId, { omitOpen: true });
   const savingMeta = saveState === "saving";
 
   return (
@@ -473,46 +481,7 @@ export default function EntryPage() {
           >
             <ChevronDown size={16} />
           </button>
-          {!isArchived && (
-            <DropdownMenu
-              items={[
-                {
-                  id: "rename",
-                  label: "Rename",
-                  onSelect: () =>
-                    showPrompt("Rename entry", title, (next) => {
-                      setTitleDraft(next);
-                      patchMeta({ title: next });
-                    }),
-                },
-                {
-                  id: "template",
-                  label: meta?.isTemplate ? "Unset template" : "Mark as template",
-                  onSelect: () => patchMeta({ isTemplate: !meta?.isTemplate }),
-                },
-                {
-                  id: "delete",
-                  label: "Delete",
-                  danger: true,
-                  onSelect: () =>
-                    showConfirm(
-                      "Delete entry?",
-                      `Delete "${title}"? This cannot be undone.`,
-                      () => {
-                        void cloudApi
-                          .deleteEntry(orgId, notebookId, entryId)
-                          .then(() => {
-                            refresh();
-                            router.push(basePath);
-                          })
-                          .catch((err) => setError((err as Error).message));
-                      },
-                      "danger"
-                    ),
-                },
-              ]}
-            />
-          )}
+          {headerActions.length > 0 && <DropdownMenu items={headerActions} />}
         </div>
 
         <div

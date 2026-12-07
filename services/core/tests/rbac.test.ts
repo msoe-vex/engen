@@ -16,6 +16,7 @@ import {
 
 class MemoryDocumentStore implements DocumentStore {
   private docs = new Map<string, DocumentData>();
+  async runTransaction<T>(callback: (transaction: import("../src/db/documentStore.js").DocumentTransaction) => Promise<T>): Promise<T> { return callback(this); }
 
   async count(collectionPath: string): Promise<number> {
     let count = 0;

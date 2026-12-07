@@ -3,7 +3,8 @@
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BookOpen, Edit2, Plus, Settings, Share2, Trash2 } from "lucide-react";
+import { getNotebookActions } from "@/lib/objectActions";
+import { ArrowRight, BookOpen, Plus } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
 import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
@@ -33,54 +34,23 @@ export default function OrgNotebooksPage() {
   const [ctx, setCtx] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
   function notebookMenuItems(nb: CloudNotebookSummary): MenuItem[] {
-    return [
-      {
-        id: "open",
-        label: "Open",
-        onSelect: () => router.push(`/org/${orgId}/notebook/${nb.id}`),
+    return getNotebookActions(nb, {
+      canManage,
+      isArchived: Boolean(nb.archivedAt),
+      onOpen: () => router.push(`/org/${orgId}/notebook/${nb.id}`),
+      onShare: canManage ? () => setShareNb(nb) : undefined,
+      onSettings: () => router.push(`/org/${orgId}/notebook/${nb.id}/setup`),
+      onRename: () => setRenameNb(nb),
+      onExport: () => router.push(`/org/${orgId}/notebook/${nb.id}?action=export`),
+      onToggleArchive: () => {
+        if (nb.archivedAt) {
+          setUnarchiveNb(nb);
+        } else {
+          setArchiveNb(nb);
+        }
       },
-      ...(canManage
-        ? [
-            {
-              id: "share",
-              label: "Share…",
-              icon: <Share2 size={14} />,
-              onSelect: () => setShareNb(nb),
-            },
-            {
-              id: "settings",
-              label: "Settings",
-              icon: <Settings size={14} />,
-              onSelect: () => router.push(`/org/${orgId}/notebook/${nb.id}/setup`),
-            },
-            {
-              id: "archive",
-              label: nb.archivedAt ? "Unarchive" : "Archive",
-              onSelect: () => {
-                if (nb.archivedAt) {
-                  setUnarchiveNb(nb);
-                } else {
-                  setArchiveNb(nb);
-                }
-              },
-            },
-            { id: "sep", separator: true },
-            {
-              id: "rename",
-              label: "Rename",
-              icon: <Edit2 size={14} />,
-              onSelect: () => setRenameNb(nb),
-            },
-            {
-              id: "delete",
-              label: "Delete",
-              icon: <Trash2 size={14} />,
-              danger: true,
-              onSelect: () => setDeleteNb(nb),
-            },
-          ]
-        : []),
-    ];
+      onDelete: () => setDeleteNb(nb),
+    });
   }
 
   function onNotebookContextMenu(
@@ -136,8 +106,8 @@ export default function OrgNotebooksPage() {
                 <BookOpen size={22} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-sm font-bold text-nb-on-surface">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="min-w-0 break-words text-sm font-bold text-nb-on-surface">
                     {nb.title || nb.name}
                   </h3>
                   {nb.archivedAt && (
@@ -214,7 +184,7 @@ export default function OrgNotebooksPage() {
           setRenameNb(null);
           if (!id) return;
           void cloudApi
-            .patchNotebook(orgId, id, { name })
+            .patchNotebook(orgId, id, { name, title: name })
             .then(refresh)
             .catch((err) => setError((err as Error).message));
         }}

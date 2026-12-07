@@ -25,7 +25,7 @@ See [`website/.env.example`](../../website/.env.example).
 | `COLLAB_AUTH_DISABLED` | `true` local only | **false** in prod |
 | `CORE_API_URL` | Collab → Core | Flush / connections |
 | `INVITE_TTL_DAYS` | `14` | Invite expiry default |
-| `BODY_LIMIT_BYTES` | `67108864` (64 MiB) | Core Fastify max request body (assets + PDF exports). Defaults to `MAX_UPLOAD_BYTES` in shared. |
+| `BODY_LIMIT_BYTES` | `67108864` (64 MiB) | Positive integer maximum for Core request bodies, including streamed/chunked assets and PDF exports. Rubric uploads are additionally limited to 20 MiB. Defaults to `MAX_UPLOAD_BYTES` in shared. |
 | `VERTEX_STUB` | `true` local | When `true`, Core `POST /ai/complete` returns 503 (fail closed) |
 | `VERTEX_ACCESS_TOKEN` | optional | Vertex bearer; else ADC via `google-auth-library` |
 | `VERTEX_LOCATION` / `VERTEX_MODEL` | `us-central1` / `gemini-2.0-flash-001` | Vertex target |
@@ -36,6 +36,7 @@ See [`website/.env.example`](../../website/.env.example).
 | `PUBSUB_TOPIC_COMPILE` / `PUBSUB_TOPIC_JUDGE` | `notebook-jobs-compile` / `notebook-jobs-judge` | Topic overrides |
 | `PUBSUB_SUBSCRIPTION_COMPILE` / `PUBSUB_SUBSCRIPTION_JUDGE` | `…-worker` | Worker pull subscriptions |
 | `NOTIFICATION_PROVIDER` | `console` | `console` \| `none` \| `resend` |
+| `NOTIFICATION_LOG_BODY` | unset | Set to `1` only for local development to print console email bodies, which may contain verification links or codes. Ignored in production; unsubscribe tokens are always redacted. |
 | `RESEND_API_KEY` / `RESEND_FROM` | — | Required when provider=`resend` |
 | `PUBLIC_APP_URL` | `http://localhost:3000` | Links in invite / secondary-email verify emails |
 | `INTERNAL_SERVICE_SECRET` | compose `local-dev-secret` | **Required** for Core ↔ worker / collab. Fail closed when unset (403) unless local `ALLOW_INSECURE_INTERNAL=1`. Fatal if unset when `NODE_ENV=production`. |

@@ -1,9 +1,10 @@
 "use client";
 
-import { assertUploadSize } from "@engineering-notebook/shared";
+import { assertUploadSize, type ProjectPhase } from "@engineering-notebook/shared";
 import { getIdToken } from "@/lib/auth/client";
 import { dedupeGet, dedupeKey } from "@/lib/api/fetchDedupe";
 import { getAppConfigSync } from "@/lib/api/appConfig";
+import { notifyLocalRubricsChanged } from "@/lib/api/notebookEvents";
 
 const coreBase = () => getAppConfigSync().coreApiUrl;
 
@@ -202,6 +203,7 @@ export type CompileExportSummary = {
   createdBy?: string;
   byteSize?: number;
   label?: string;
+  deletedAt?: string | null;
 };
 
 export type NotebookShareLinkSummary = {
@@ -230,6 +232,9 @@ export const cloudApi = {
   bootstrap: (body?: { displayName?: string }) =>
     coreFetch("/user/me/bootstrap", { method: "POST", body: JSON.stringify(body || {}) }),
   me: () => coreFetch("/user/me"),
+  getEmailPreferences: () => coreFetch<{ orgInvites: boolean; commentMentions: boolean }>("/user/me/email-preferences"),
+  updateEmailPreferences: (preferences: Partial<{ orgInvites: boolean; commentMentions: boolean }>) =>
+    coreFetch<{ orgInvites: boolean; commentMentions: boolean }>("/user/me/email-preferences", { method: "PATCH", body: JSON.stringify(preferences) }),
   patchMe: (body: {
     displayName?: string;
     /** Account default avatar marker; does not change org member overrides. */
@@ -293,6 +298,7 @@ export const cloudApi = {
       "/user/me/secondary-emails/verify",
       { method: "POST", body: JSON.stringify({ token }) }
     ),
+  resendSecondaryEmail: (email: string) => coreFetch<{ ok: boolean }>("/user/me/secondary-emails/resend", { method: "POST", body: JSON.stringify({ email }) }),
   removeSecondaryEmail: (email: string) =>
     coreFetch<{ secondaryEmails: Array<{ email: string; verified: boolean }> }>(
       `/user/me/secondary-emails/${encodeURIComponent(email)}`,
@@ -474,6 +480,12 @@ export const cloudApi = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  trashPhase: (orgId: string, notebookId: string, phaseId: string) =>
+    coreFetch<{ ok: boolean; alreadyTrashed?: boolean; phases?: Record<string, ProjectPhase> }>(`/org/${orgId}/notebook/${notebookId}/phases/${phaseId}`, { method: "DELETE" }),
+  restorePhase: (orgId: string, notebookId: string, phaseId: string) =>
+    coreFetch<{ ok: boolean; phases?: Record<string, ProjectPhase> }>(`/org/${orgId}/notebook/${notebookId}/phases/${phaseId}/restore`, { method: "POST" }),
+  purgePhase: (orgId: string, notebookId: string, phaseId: string) =>
+    coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}/phases/${phaseId}/permanent`, { method: "DELETE" }),
   deleteNotebook: (orgId: string, notebookId: string) =>
     coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}`, { method: "DELETE" }),
   archiveNotebook: (orgId: string, notebookId: string) =>
@@ -634,7 +646,7 @@ export const cloudApi = {
     }),
   /** Soft-delete: move entry to Trash (content retained until permanent purge). */
   deleteEntry: (orgId: string, notebookId: string, entryId: string) =>
-    coreFetch<{ ok: boolean; deletedAt?: string }>(
+    coreFetch<{ ok: boolean; deletedAt?: string; alreadyTrashed?: boolean }>(
       `/org/${orgId}/notebook/${notebookId}/entry/${entryId}`,
       { method: "DELETE" }
     ),
@@ -904,14 +916,14 @@ export const cloudApi = {
       byteSize: number;
     }>;
   },
-  listCompileExports: (orgId: string, notebookId: string) =>
+  listCompileExports: (orgId: string, notebookId: string, opts?: { trashed?: boolean }) =>
     coreFetch<{
       exports: CompileExportSummary[];
       latestExportId?: string | null;
       publicExportId?: string | null;
       publicAccess?: "off" | "unlisted" | "public";
       publicKey?: string | null;
-    }>(`/org/${orgId}/notebook/${notebookId}/exports`),
+    }>(`/org/${orgId}/notebook/${notebookId}/exports${opts?.trashed ? "?trashed=1" : ""}`),
   getExportPdfUrl: (orgId: string, notebookId: string, exportId = "latest") =>
     coreFetch<{ url: string; exportId: string }>(
       `/org/${orgId}/notebook/${notebookId}/exports/${exportId}/url`
@@ -929,12 +941,17 @@ export const cloudApi = {
   deleteCompileExport: (orgId: string, notebookId: string, exportId: string) =>
     coreFetch<{
       ok: boolean;
+      alreadyTrashed?: boolean;
       latestExportId: string | null;
       publicExportId: string | null;
       publicAccess: "off" | "unlisted" | "public";
     }>(`/org/${orgId}/notebook/${notebookId}/exports/${exportId}`, {
       method: "DELETE",
     }),
+  restoreCompileExport: (orgId: string, notebookId: string, exportId: string) =>
+    coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}/exports/${exportId}/restore`, { method: "POST" }),
+  purgeCompileExport: (orgId: string, notebookId: string, exportId: string) =>
+    coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}/exports/${exportId}/permanent`, { method: "DELETE" }),
   saveCompileExport: (
     orgId: string,
     notebookId: string,
@@ -1053,8 +1070,8 @@ export const cloudApi = {
       body: JSON.stringify(body),
     }),
 
-  listRubrics: (orgId: string, notebookId: string, opts?: { trashed?: boolean }) =>
-    coreFetch<RubricRecord[]>(
+  listRubrics: (orgId: string, notebookId: string, opts?: { trashed?: boolean; fresh?: boolean }) =>
+    (opts?.fresh ? coreFetchOnce<RubricRecord[]> : coreFetch<RubricRecord[]>)(
       `/org/${orgId}/notebook/${notebookId}/rubrics${opts?.trashed ? "?trashed=1" : ""}`
     ),
 
@@ -1062,16 +1079,19 @@ export const cloudApi = {
     coreFetch<RubricRecord>(`/org/${orgId}/notebook/${notebookId}/rubric/${rubricId}`),
 
   trashRubric: (orgId: string, notebookId: string, rubricId: string) =>
-    coreFetch<{ ok: boolean; deletedAt?: string }>(
+    coreFetch<{ ok: boolean; deletedAt?: string; alreadyTrashed?: boolean }>(
       `/org/${orgId}/notebook/${notebookId}/rubric/${rubricId}`,
       { method: "DELETE" }
     ),
 
-  restoreRubric: (orgId: string, notebookId: string, rubricId: string) =>
-    coreFetch<RubricRecord>(
+  restoreRubric: async (orgId: string, notebookId: string, rubricId: string) => {
+    const result = await coreFetch<RubricRecord>(
       `/org/${orgId}/notebook/${notebookId}/rubric/${rubricId}/restore`,
       { method: "POST" }
-    ),
+    );
+    notifyLocalRubricsChanged(orgId, notebookId);
+    return result;
+  },
 
   purgeRubric: (orgId: string, notebookId: string, rubricId: string) =>
     coreFetch<{ ok: boolean }>(
@@ -1190,6 +1210,7 @@ export const cloudApi = {
     } catch (err) {
       // Best-effort cleanup if enqueue failed before the job ran.
       try {
+        await cloudApi.trashRubric(orgId, notebookId, doc.id);
         await cloudApi.purgeRubric(orgId, notebookId, doc.id);
       } catch {
         /* ignore */
@@ -1198,8 +1219,8 @@ export const cloudApi = {
     }
   },
 
-  listJudgments: (orgId: string, notebookId: string) =>
-    coreFetch<JudgmentRecord[]>(`/org/${orgId}/notebook/${notebookId}/judgments`),
+  listJudgments: (orgId: string, notebookId: string, opts?: { trashed?: boolean; fresh?: boolean }) =>
+    (opts?.fresh ? coreFetchOnce<JudgmentRecord[]> : coreFetch<JudgmentRecord[]>)(`/org/${orgId}/notebook/${notebookId}/judgments${opts?.trashed ? "?trashed=1" : ""}`),
 
   getJudgment: (orgId: string, notebookId: string, judgmentId: string) =>
     coreFetch<JudgmentRecord>(
@@ -1207,10 +1228,14 @@ export const cloudApi = {
     ),
 
   deleteJudgment: (orgId: string, notebookId: string, judgmentId: string) =>
-    coreFetch<{ ok: boolean }>(
+    coreFetch<{ ok: boolean; alreadyTrashed?: boolean }>(
       `/org/${orgId}/notebook/${notebookId}/judgments/${judgmentId}`,
       { method: "DELETE" }
     ),
+  restoreJudgment: (orgId: string, notebookId: string, judgmentId: string) =>
+    coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}/judgments/${judgmentId}/restore`, { method: "POST" }),
+  purgeJudgment: (orgId: string, notebookId: string, judgmentId: string) =>
+    coreFetch<{ ok: boolean }>(`/org/${orgId}/notebook/${notebookId}/judgments/${judgmentId}/permanent`, { method: "DELETE" }),
 
   clearJudgments: (orgId: string, notebookId: string) =>
     coreFetch<{ ok: boolean; deleted: number }>(
@@ -1309,6 +1334,7 @@ export type JudgmentRecord = {
   }>;
   error?: string;
   createdAt?: string;
+  deletedAt?: string | null;
 };
 
 export function collabWsUrl(): string {

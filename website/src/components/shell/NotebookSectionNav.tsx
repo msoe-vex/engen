@@ -82,7 +82,7 @@ export function NotebookSectionBottomTabs({
             key={item.id || item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] font-semibold transition-colors ${
+            className={`flex min-h-12 shrink-0 flex-col items-center justify-center gap-0.5 px-3 py-1.5 text-[10px] font-semibold whitespace-nowrap transition-colors ${
               active
                 ? "text-nb-primary"
                 : "text-nb-on-surface-variant hover:text-nb-on-surface"

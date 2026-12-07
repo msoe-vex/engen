@@ -5,6 +5,7 @@ import { BetterAuthAdapter } from "../src/auth/betterAuthAdapter.js";
 
 class MemoryDocStore implements DocumentStore {
   docs = new Map<string, DocumentData>();
+  async runTransaction<T>(callback: (transaction: import("../src/db/documentStore.js").DocumentTransaction) => Promise<T>): Promise<T> { return callback(this); }
 
   async get(path: string): Promise<DocumentData | null> {
     const d = this.docs.get(path);

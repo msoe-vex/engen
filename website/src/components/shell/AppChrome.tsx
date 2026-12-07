@@ -407,13 +407,6 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
                 : "Sign in to open your organizations and notebooks."}
           </p>
           <div className="mt-8 space-y-3">
-            {!forgotPassword && isSignUp && (
-              <TextField
-                placeholder="Full name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            )}
             {twoFactorStep ? (
               <form onSubmit={(e) => void handleTwoFactorVerify(e)} className="space-y-4">
                 <div>
@@ -463,7 +456,12 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
                 </div>
               </form>
             ) : (
-              <>
+              <form className="space-y-3" onSubmit={(event) => {
+                event.preventDefault();
+                if (forgotPassword) void handlePasswordReset();
+                else void handleEmailSignIn(isSignUp);
+              }}>
+                {!forgotPassword && isSignUp && <TextField placeholder="Full name" value={name} onChange={(event) => setName(event.target.value)} />}
                 <TextField
                   placeholder="Email"
                   type="email"
@@ -478,27 +476,13 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
                     onChange={(e) => setPassword(e.target.value)}
                   />
                 )}
-              </>
+                <Button type="submit" variant="primary" className="w-full justify-center">
+                  {forgotPassword ? "Send reset email" : isSignUp ? "Create account" : "Sign in"}
+                </Button>
+              </form>
             )}
             <div className="flex flex-col gap-3 pt-1">
-              {forgotPassword ? (
-                <Button
-                  variant="primary"
-                  className="w-full justify-center"
-                  onClick={() => void handlePasswordReset()}
-                >
-                  Send reset email
-                </Button>
-              ) : (
-                <Button
-                  variant="primary"
-                  className="w-full justify-center"
-                  onClick={() => void handleEmailSignIn(isSignUp)}
-                >
-                  {isSignUp ? "Create account" : "Sign in"}
-                </Button>
-              )}
-              {!forgotPassword && (
+              {!forgotPassword && !twoFactorStep && (
                 <>
                   <div className="relative my-2 flex items-center justify-center">
                     <div className="absolute inset-0 flex items-center">
@@ -544,7 +528,7 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
                   </div>
                 </>
               )}
-              {!forgotPassword && !isSignUp && (
+              {!forgotPassword && !isSignUp && !twoFactorStep && (
                 <Button
                   type="button"
                   variant="secondary"
@@ -609,15 +593,17 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
               <summary className="cursor-pointer text-nb-label font-semibold text-nb-on-surface-variant">
                 Local development
               </summary>
+              <form onSubmit={(event) => { event.preventDefault(); void handleDevSignIn(); }}>
               <TextField
                 className="mt-2"
                 placeholder="Local uid"
                 value={devUid}
                 onChange={(e) => setDevUid(e.target.value)}
               />
-              <Button className="mt-2" variant="secondary" onClick={handleDevSignIn}>
+              <Button type="submit" className="mt-2" variant="secondary">
                 Continue with local token
               </Button>
+              </form>
             </details>
           )}
           {error && (

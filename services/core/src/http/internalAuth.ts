@@ -1,4 +1,4 @@
-import type { FastifyRequest } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 
 type ReplyLike = {
   code: (n: number) => { send: (b: unknown) => unknown };
@@ -48,6 +48,11 @@ export function assertInternalSecret(
     });
   }
   return null;
+}
+
+/** Authenticate before Fastify validates a worker request. */
+export async function requireInternalPreValidation(request: FastifyRequest, reply: FastifyReply) {
+  if (assertInternalSecret(request, reply)) return reply;
 }
 
 /** Call once at boot. Fatal in production when secret missing. */

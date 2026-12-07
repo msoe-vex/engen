@@ -22,7 +22,8 @@ import {
   assertNotebookNotArchived,
 } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
-import { assertInternalSecret } from "../http/internalAuth.js";
+import { inferenceSchema, judgeResultSchema, judgeSchema, rubricEditSchema, rubricUploadQuerySchema, trashedQuerySchema, workerSchema } from "../http/validate.js";
+import { assertInternalSecret, requireInternalPreValidation } from "../http/internalAuth.js";
 import { limitCompileOrJudgeJob, rateLimitReply } from "../http/rateLimit.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
@@ -31,6 +32,22 @@ import { completeJob, failJob, updateJobProgress } from "../jobs/jobStore.js";
 import { publishNotebookEvent } from "../realtime/notebookEvents.js";
 
 const jobDispatch = createJobDispatch();
+
+/** Older rubric matrices and model output can contain numeric level strings. */
+async function validateJudgeWorker(request: import("fastify").FastifyRequest, reply: import("fastify").FastifyReply) {
+  if (await requireInternalPreValidation(request, reply)) return reply;
+  const body = request.body as { matrix?: unknown; result?: { matrix?: unknown } } | undefined;
+  const matrix = body?.matrix ?? body?.result?.matrix;
+  if (!matrix || typeof matrix !== "object" || !("categories" in matrix) || !Array.isArray(matrix.categories)) return;
+  for (const category of matrix.categories) {
+    if (!category || typeof category !== "object" || !Array.isArray(category.levels)) continue;
+    for (const level of category.levels) {
+      if (!level || typeof level !== "object" || typeof level.points !== "string" || !level.points.trim()) continue;
+      const value = Number(level.points);
+      if (Number.isFinite(value)) level.points = value;
+    }
+  }
+}
 
 function nowIso() {
   return new Date().toISOString();
@@ -178,7 +195,7 @@ function parseInference(
 export async function registerJudgeUserRoutes(app: FastifyInstance, storage: StoragePort) {
   const store = () => getDocumentStore();
 
-  app.get("/org/:orgId/notebook/:notebookId/rubrics", async (request) => {
+  app.get("/org/:orgId/notebook/:notebookId/rubrics", { schema: { querystring: trashedQuerySchema } }, async (request) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookAccess(user, orgId, notebookId);
@@ -212,7 +229,10 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
   });
 
   /** Upload rubric source (text/pdf/docx). Body = raw bytes; Content-Type + optional X-Rubric-Name. */
-  app.post("/org/:orgId/notebook/:notebookId/rubrics", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/rubrics", { config: { rawBody: true }, bodyLimit: 20 * 1024 * 1024, schema: {
+    querystring: rubricUploadQuerySchema,
+    headers: { type: "object", properties: { "x-rubric-name": { type: "string", maxLength: 500 } }, additionalProperties: true },
+  } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookWritable(user, orgId, notebookId);
@@ -273,7 +293,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
   });
 
   /** Create a blank/custom rubric matrix (no source file). Ready to edit + score. */
-  app.post("/org/:orgId/notebook/:notebookId/rubric/custom", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/rubric/custom", { schema: { body: rubricEditSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookWritable(user, orgId, notebookId);
@@ -301,7 +321,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
   });
 
   /** Edit rubric name / matrix after extract (or for custom rubrics). */
-  app.patch("/org/:orgId/notebook/:notebookId/rubric/:rubricId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/rubric/:rubricId", { schema: { body: rubricEditSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, rubricId } = request.params as {
       orgId: string;
@@ -353,6 +373,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       }
       const ts = nowIso();
       await store().update(path, { deletedAt: ts, updatedAt: ts });
+      publishNotebookEvent(orgId, notebookId, { type: "rubrics.changed", at: ts });
       return { ok: true, id: rubricId, deletedAt: ts };
     }
   );
@@ -376,6 +397,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       }
       const ts = nowIso();
       await store().update(path, { deletedAt: null, updatedAt: ts });
+      publishNotebookEvent(orgId, notebookId, { type: "rubrics.changed", at: ts });
       return { ...prev, id: rubricId, deletedAt: null, updatedAt: ts };
     }
   );
@@ -395,14 +417,12 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       const existing = await store().get(path);
       if (!existing) return reply.code(404).send({ error: "not found" });
       const prev = existing as unknown as NotebookRubric;
+      if (!prev.deletedAt) return reply.code(409).send({ error: "rubric must be in trash before permanent deletion" });
       if (prev.sourceGcsPath) {
-        try {
-          await storage.deleteObject(prev.sourceGcsPath);
-        } catch (err) {
-          console.warn("[judge] delete rubric source failed", prev.sourceGcsPath, err);
-        }
+        await storage.deleteObject(prev.sourceGcsPath);
       }
       await store().delete(path);
+      publishNotebookEvent(orgId, notebookId, { type: "rubrics.changed", at: nowIso() });
       return { ok: true };
     }
   );
@@ -413,6 +433,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
    */
   app.post(
     "/org/:orgId/notebook/:notebookId/rubric/:rubricId/normalize",
+    { schema: { body: inferenceSchema }, preValidation: async (request) => { request.body ??= {}; } },
     async (request, reply) => {
       const user = getUser(request);
       const { orgId, notebookId, rubricId } = request.params as {
@@ -486,12 +507,13 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
     }
   );
 
-  app.get("/org/:orgId/notebook/:notebookId/judgments", async (request) => {
+  app.get("/org/:orgId/notebook/:notebookId/judgments", { schema: { querystring: trashedQuerySchema } }, async (request) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookAccess(user, orgId, notebookId);
+    const trashed = String((request.query as { trashed?: string }).trashed || "") === "1";
     const docs = await store().query(judgmentsCollection(orgId, notebookId));
-    return docs.sort((a, b) =>
+    return docs.filter((doc) => Boolean(doc.deletedAt) === trashed).sort((a, b) =>
       String((b as { createdAt?: string }).createdAt || "").localeCompare(
         String((a as { createdAt?: string }).createdAt || "")
       )
@@ -509,7 +531,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       };
       await assertNotebookAccess(user, orgId, notebookId);
       const doc = await store().get(judgmentPath(orgId, notebookId, judgmentId));
-      if (!doc) return reply.code(404).send({ error: "not found" });
+      if (!doc || doc.deletedAt) return reply.code(404).send({ error: "not found" });
       return doc;
     }
   );
@@ -528,7 +550,9 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
       const path = judgmentPath(orgId, notebookId, judgmentId);
       const existing = await store().get(path);
       if (!existing) return reply.code(404).send({ error: "not found" });
-      await store().delete(path);
+      if (existing.status === "running") return reply.code(409).send({ error: "cannot trash a running grade" });
+      if (existing.deletedAt) return { ok: true, alreadyTrashed: true };
+      await store().update(path, { deletedAt: nowIso() });
       return { ok: true };
     }
   );
@@ -539,13 +563,37 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookWritable(user, orgId, notebookId);
     const docs = await store().query(judgmentsCollection(orgId, notebookId));
+    const active = docs.filter((d) => !d.deletedAt && d.status !== "running");
+    const deletedAt = nowIso();
     await store().batch(
-      docs.map((d) => ({
-        op: "delete" as const,
+      active.map((d) => ({
+        op: "update" as const,
         path: judgmentPath(orgId, notebookId, String(d.id)),
+        data: { deletedAt },
       }))
     );
-    return { ok: true, deleted: docs.length };
+    return { ok: true, deleted: active.length };
+  });
+
+  app.post("/org/:orgId/notebook/:notebookId/judgments/:judgmentId/restore", async (request, reply) => {
+    const { orgId, notebookId, judgmentId } = request.params as { orgId: string; notebookId: string; judgmentId: string };
+    await assertNotebookWritable(getUser(request), orgId, notebookId);
+    const path = judgmentPath(orgId, notebookId, judgmentId);
+    const existing = await store().get(path);
+    if (!existing) return reply.code(404).send({ error: "not found" });
+    if (existing.deletedAt) await store().update(path, { deletedAt: null });
+    return { ok: true };
+  });
+
+  app.delete("/org/:orgId/notebook/:notebookId/judgments/:judgmentId/permanent", async (request, reply) => {
+    const { orgId, notebookId, judgmentId } = request.params as { orgId: string; notebookId: string; judgmentId: string };
+    await assertNotebookWritable(getUser(request), orgId, notebookId);
+    const path = judgmentPath(orgId, notebookId, judgmentId);
+    const existing = await store().get(path);
+    if (!existing) return reply.code(404).send({ error: "not found" });
+    if (!existing.deletedAt) return reply.code(409).send({ error: "grade must be in trash before permanent deletion" });
+    await store().delete(path);
+    return { ok: true };
   });
 
   /**
@@ -554,7 +602,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
    *
    * inference: `vertex` | `byok` (keys dispatch-only).
    */
-  app.post("/org/:orgId/notebook/:notebookId/judge", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/judge", { schema: { body: judgeSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const { role } = await assertNotebookWritable(user, orgId, notebookId);
@@ -692,7 +740,7 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
     await store().delete(path);
   }
 
-  app.get("/internal/judge/rubric", async (request, reply) => {
+  app.get("/internal/judge/rubric", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId", "rubricId"], ["orgId", "notebookId", "rubricId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -707,7 +755,11 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
     return doc;
   });
 
-  app.patch("/internal/judge/rubric", async (request, reply) => {
+  app.patch("/internal/judge/rubric", { preValidation: validateJudgeWorker, schema: { body: {
+    ...workerSchema(["orgId", "notebookId", "rubricId"], ["orgId", "notebookId", "rubricId", "error"]),
+    properties: { ...workerSchema([], ["orgId", "notebookId", "rubricId", "error"]).properties,
+      status: { enum: ["uploaded", "normalizing", "ready", "failed"] }, matrix: rubricEditSchema.properties.matrix },
+  } } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -739,7 +791,7 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
   });
 
   /** Mark a normalize-only job succeeded; discard temp source file. */
-  app.post("/internal/judge/normalize-complete", async (request, reply) => {
+  app.post("/internal/judge/normalize-complete", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "jobId", "rubricId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -768,7 +820,10 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
     return { ok: true };
   });
 
-  app.post("/internal/judge/complete", async (request, reply) => {
+  app.post("/internal/judge/complete", { preValidation: validateJudgeWorker, schema: { body: {
+    ...workerSchema(["orgId", "notebookId", "judgmentId", "result"], ["orgId", "notebookId", "judgmentId", "jobId", "result"]),
+    properties: { ...workerSchema([], ["orgId", "notebookId", "judgmentId", "jobId"]).properties, result: judgeResultSchema },
+  } } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -823,7 +878,7 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
     return { ok: true, judgment: merged };
   });
 
-  app.post("/internal/judge/failed", async (request, reply) => {
+  app.post("/internal/judge/failed", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "judgmentId", "jobId", "rubricId", "error"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -867,7 +922,7 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
     return { ok: true };
   });
 
-  app.post("/internal/judge/progress", async (request, reply) => {
+  app.post("/internal/judge/progress", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "jobId", "status", "progress", "stage", "detail"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply

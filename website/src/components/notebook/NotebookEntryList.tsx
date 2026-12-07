@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEntryActions } from "@/components/notebook/useEntryActions";
+import { trashEntries } from "@/lib/notebook/trashItems";
 import {
   useEffect,
   useMemo,
@@ -29,7 +31,6 @@ import {
 import {
   ChevronDown,
   ChevronRight,
-  Copy,
   FileText,
   Folder,
   FolderOpen,
@@ -894,6 +895,7 @@ export function NotebookEntryList({
     optimisticEntryId,
     setOptimisticEntryId,
   } = useNotebookWorkspace();
+  const entryActions = useEntryActions();
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -1086,43 +1088,13 @@ export function NotebookEntryList({
   }
 
   function moveEntriesToTrash(ids: string[]) {
-    const targets = ids.filter((id) => entries[id] && !isEntryTrashed(entries[id]));
+    const targets = ids.filter((id) => entries[id] && !isEntryTrashed(entries[id]))
+      .map((id) => ({ id, title: entries[id].title || "Untitled" }));
     if (!targets.length) return;
-    const deletedAt = new Date().toISOString();
-    setEntries?.((prev) => {
-      const next = { ...prev };
-      for (const id of targets) {
-        if (!next[id]) continue;
-        next[id] = { ...next[id], deletedAt };
-      }
-      return next;
-    });
     clearSelection();
-    if (activeEntryId && targets.includes(activeEntryId)) {
-      router.push(basePath);
-    }
-    const titles = Object.fromEntries(
-      targets.map((id) => [id, entries[id]?.title || "Untitled"])
-    );
-    void Promise.all(targets.map((id) => cloudApi.deleteEntry(orgId, notebookId, id)))
-      .then(() => {
-        // Prefer SSE upsert; soft refresh keeps deletedAt from the API.
-        refresh();
-        const label =
-          targets.length === 1
-            ? `Moved “${titles[targets[0]]}” to Trash`
-            : `Moved ${targets.length} items to Trash`;
-        showNotification(label, "success", {
-          action: {
-            label: "View Trash",
-            onClick: () => router.push(`${basePath}/trash`),
-          },
-        });
-      })
-      .catch((err) => {
-        setError((err as Error).message);
-        refresh();
-      });
+    void trashEntries(orgId, notebookId, targets, refresh, setError).then((deleted) => {
+      if (activeEntryId && deleted.includes(activeEntryId)) router.push(basePath);
+    });
   }
 
   function deleteFolderNow(folderId: string) {
@@ -1172,14 +1144,7 @@ export function NotebookEntryList({
   }
 
   function bulkDelete() {
-    const ids = [...selectedIds];
-    if (!ids.length) return;
-    showConfirm(
-      `Move ${ids.length} items to Trash?`,
-      "Selected entries and templates will move to Trash. You can restore them later.",
-      () => moveEntriesToTrash(ids),
-      "danger"
-    );
+    moveEntriesToTrash([...selectedIds]);
   }
 
   function bulkMove(folderId: string | null) {
@@ -1355,25 +1320,7 @@ export function NotebookEntryList({
       });
   }
 
-  function duplicateEntry(id: string) {
-    const meta = entries[id];
-    createEntry({
-      title: `${meta?.title || "Entry"} (copy)`,
-      isTemplate: Boolean(meta?.isTemplate),
-      fromId: id,
-    });
-  }
 
-  function deleteEntry(id: string) {
-    const meta = entries[id];
-    const label = meta?.isTemplate ? "template" : "entry";
-    showConfirm(
-      `Move ${label} to Trash?`,
-      `Move “${meta?.title || "Untitled"}” to Trash? You can restore it later.`,
-      () => moveEntriesToTrash([id]),
-      "danger"
-    );
-  }
 
   function moveEntry(id: string, folderId: string | null) {
     const srcFolder = entries[id]?.folderId ?? null;
@@ -1430,9 +1377,6 @@ export function NotebookEntryList({
     setRenaming({ kind: "folder", id: folderId });
   }
 
-  function renameEntry(entryId: string) {
-    setRenaming({ kind: "entry", id: entryId });
-  }
 
   function deleteFolder(folderId: string) {
     const name = folders[folderId]?.name ?? "Folder";
@@ -1495,81 +1439,8 @@ export function NotebookEntryList({
     ];
   }
 
-  function getEntryMenuItems(id: string, e: EntryMeta): MenuItem[] {
-    if (isArchived) {
-      return [
-        {
-          id: "open",
-          label: "Open",
-          onSelect: () => router.push(`${basePath}/entry/${id}`),
-        },
-      ];
-    }
-    return [
-      {
-        id: "open",
-        label: "Open",
-        onSelect: () => router.push(`${basePath}/entry/${id}`),
-      },
-      {
-        id: "rename",
-        label: "Rename",
-        onSelect: () => renameEntry(id),
-      },
-      ...(e.isTemplate
-        ? [
-            {
-              id: "from-tpl",
-              label: "New entry from template",
-              onSelect: () =>
-                createEntry({
-                  title: e.title || "New Entry",
-                  isTemplate: false,
-                  fromId: id,
-                }),
-            },
-          ]
-        : [
-            {
-              id: "toggle-hidden",
-              label: e.hidden ? "Include in PDF" : "Hide from PDF",
-              onSelect: () => {
-                void cloudApi
-                  .patchEntry(orgId, notebookId, id, { hidden: !e.hidden })
-                  .then(() => refresh())
-                  .catch((err) =>
-                    showNotification((err as Error).message || "Update failed", "error")
-                  );
-              },
-            },
-          ]),
-      {
-        id: "dup",
-        label: "Duplicate",
-        icon: <Copy size={12} />,
-        onSelect: () => duplicateEntry(id),
-      },
-      { id: "sep-move", label: "", separator: true },
-      {
-        id: "move",
-        label: "Move to…",
-        icon: <Folder size={12} />,
-        onSelect: () =>
-          openMoveDialog({
-            mode: "entry",
-            entryId: id,
-            excludeFolderId: e.folderId ?? null,
-          }),
-      },
-      { id: "sep-del", label: "", separator: true },
-      {
-        id: "del",
-        label: "Move to Trash",
-        icon: <Trash2 size={12} />,
-        danger: true,
-        onSelect: () => deleteEntry(id),
-      },
-    ];
+  function getEntryMenuItems(id: string): MenuItem[] {
+    return entryActions(id);
   }
 
   function getFolderMenuItems(fid: string): MenuItem[] {
@@ -1614,11 +1485,11 @@ export function NotebookEntryList({
     });
   }
 
-  function handleEntryContextMenu(e: ReactMouseEvent, id: string, entryMeta: EntryMeta) {
+  function handleEntryContextMenu(e: ReactMouseEvent, id: string) {
     e.preventDefault();
     e.stopPropagation();
     const bulk =
-      selectedIds.size > 1 && selectedIds.has(id) ? getBulkMenuItems() : getEntryMenuItems(id, entryMeta);
+      selectedIds.size > 1 && selectedIds.has(id) ? getBulkMenuItems() : getEntryMenuItems(id);
     if (!bulk.length) return;
     setContextMenu({
       x: e.clientX,
@@ -1804,8 +1675,8 @@ export function NotebookEntryList({
     }
   }
 
-  function entryMenu(id: string, e: EntryMeta) {
-    return <DropdownMenu items={getEntryMenuItems(id, e)} />;
+  function entryMenu(id: string) {
+    return <DropdownMenu items={getEntryMenuItems(id)} />;
   }
 
   function renderEntryList(
@@ -1822,13 +1693,14 @@ export function NotebookEntryList({
             selected={selectedIds.has(id)}
             basePath={basePath}
             entry={e}
-            menu={entryMenu(id, e)}
+            menu={entryMenu(id)}
             phases={phases}
             indent={indent}
             renaming={renaming?.kind === "entry" && renaming.id === id}
             onRenameCommit={(title) => commitRename({ kind: "entry", id }, title)}
             onRenameCancel={() => setRenaming(null)}
-            onContextMenu={(evt) => handleEntryContextMenu(evt, id, e)}
+            // eslint-disable-next-line react-hooks/refs -- refs are read in the event handler, not during render
+            onContextMenu={(evt) => handleEntryContextMenu(evt, id)}
             onSelectClick={handleSelectClick}
             onOpenIntent={(entryId) => setOptimisticEntryId?.(entryId)}
             isOverEntry={dragOverId === id}

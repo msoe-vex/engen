@@ -20,24 +20,19 @@ import {
   ChevronRight,
   LayoutGrid,
   Rows3,
-  Trash2,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { PhaseChip } from "@/components/notebook/PhaseChip";
 import { CalendarPageSkeleton } from "@/components/shell/notebookPageSkeletons";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
-import { showNotification } from "@/components/overlays/Notification";
-import { Button, ContextMenu, Dialog, TextField } from "@/components/ui";
+import { Button, ContextMenu, Dialog, DropdownMenu, TextField } from "@/components/ui";
 import type { MenuItem } from "@/components/ui/menuTypes";
 import { useCloudWorkspace } from "@/hooks/useCloudWorkspace";
-import { cloudApi } from "@/lib/api/api";
-import { workspaceState } from "@/lib/workspace/workspaceState";
 import { formatAuthors, sortedEntries } from "@/lib/notebook/metadata";
 import { getPhaseConfig, getPhases } from "@/lib/notebook/phases";
 import { useAppDndSensors } from "@/lib/dnd/dndSensors";
+import { useEntryActions } from "@/components/notebook/useEntryActions";
 
 const UNDATED = "__undated__";
 const MOBILE_CAL_MQ = "(max-width: 1023px)";
@@ -140,6 +135,7 @@ interface CardProps {
   onOpen: () => void;
   onHover: (el: HTMLElement | null) => void;
   onContextMenu?: (e: ReactMouseEvent) => void;
+  items: MenuItem[];
   disabled?: boolean;
 }
 
@@ -151,6 +147,7 @@ function SortableCard({
   onOpen,
   onHover,
   onContextMenu,
+  items,
   disabled = false,
 }: CardProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -164,6 +161,7 @@ function SortableCard({
     borderLeftColor: color || "var(--color-nb-outline-variant)",
   };
   return (
+    <div className="flex min-w-0 items-center" onContextMenu={onContextMenu}>
     <button
       ref={setNodeRef}
       type="button"
@@ -192,12 +190,14 @@ function SortableCard({
         if (!isDragging) onHover(e.currentTarget);
       }}
       onMouseLeave={() => onHover(null)}
-      className={`nb-cal-card touch-none ${disabled ? "cursor-pointer" : ""}`}
+      className={`nb-cal-card !min-w-0 !w-auto !flex-1 !shrink touch-none ${disabled ? "cursor-pointer" : ""}`}
       data-cal-entry={id}
     >
       {PhaseIcon ? <PhaseIcon size={12} className="nb-cal-card-icon shrink-0" style={{ color }} /> : null}
       <span className="truncate">{title || "Untitled"}</span>
     </button>
+    <DropdownMenu ariaLabel={`Actions for ${title || "entry"}`} items={items} />
+    </div>
   );
 }
 
@@ -212,6 +212,7 @@ function DayColumn({
   onOpen,
   onHover,
   onEntryContextMenu,
+  getEntryMenuItems,
   disabled = false,
 }: {
   dateKey: string;
@@ -224,6 +225,7 @@ function DayColumn({
   onOpen: (id: string) => void;
   onHover: (id: string | null, el: HTMLElement | null) => void;
   onEntryContextMenu?: (e: ReactMouseEvent, id: string) => void;
+  getEntryMenuItems: (id: string) => MenuItem[];
   disabled?: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({
@@ -252,6 +254,7 @@ function DayColumn({
             onOpen={() => onOpen(id)}
             onHover={(el) => onHover(id, el)}
             onContextMenu={(e) => onEntryContextMenu?.(e, id)}
+            items={getEntryMenuItems(id)}
             disabled={disabled}
           />
         ))}
@@ -477,16 +480,8 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
     calendarCursor,
     isInitialized,
   } = useCloudWorkspace();
-  const {
-    orgId,
-    notebookId,
-    refresh,
-    setError,
-    setEntries,
-    isArchived,
-  } = useNotebookWorkspace();
-  const router = useRouter();
-  const basePath = `/org/${orgId}/notebook/${notebookId}`;
+  const { isArchived } = useNotebookWorkspace();
+  const entryActions = useEntryActions();
   const isMobileLayout = useMobileCalendarLayout();
   const mode = isMobileLayout ? "week" : calendarMode;
   const cursor = useMemo(() => parseYmd(calendarCursor), [calendarCursor]);
@@ -498,7 +493,6 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
   const [dateEditor, setDateEditor] = useState<{ id: string; title: string; date: string } | null>(
     null
   );
-  const [confirmTrash, setConfirmTrash] = useState<{ id: string; title: string } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef(cursor);
   const modeRef = useRef(mode);
@@ -694,58 +688,14 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
     [byDate, reorderCalendarEntry, isArchived]
   );
 
-  const trashEntry = useCallback(
-    (id: string, title: string) => {
-      if (isArchived) return;
-      const deletedAt = new Date().toISOString();
-      setEntries?.((prev) => {
-        if (!prev[id]) return prev;
-        return { ...prev, [id]: { ...prev[id], deletedAt } };
-      });
-      if (workspaceState.metadata.entries[id]) {
-        const entries = { ...workspaceState.metadata.entries };
-        delete entries[id];
-        workspaceState.setMetadata({ ...workspaceState.metadata, entries });
-      }
-      void cloudApi
-        .deleteEntry(orgId, notebookId, id)
-        .then(() => {
-          refresh();
-          showNotification(`Moved “${title}” to Trash`, "success", {
-            action: {
-              label: "View Trash",
-              onClick: () => router.push(`${basePath}/trash`),
-            },
-          });
-        })
-        .catch((err) => {
-          setError((err as Error).message);
-          refresh();
-        });
-    },
-    [orgId, notebookId, refresh, setEntries, setError, router, basePath, isArchived]
-  );
-
   const entryMenuItems = useCallback(
     (id: string): MenuItem[] => {
       const entry = metadata.entries[id];
       const title = entry?.title || cards[id]?.title || "Untitled";
       const hasDate = Boolean(entry?.date?.trim());
-      if (isArchived) {
-        return [
-          {
-            id: "open",
-            label: "Open",
-            onSelect: () => navigateTo({ entry: id, resource: null }, "/workspace/editor"),
-          },
-        ];
-      }
-      return [
-        {
-          id: "open",
-          label: "Open",
-          onSelect: () => navigateTo({ entry: id, resource: null }, "/workspace/editor"),
-        },
+      const actions = entryActions(id);
+      if (isArchived) return actions;
+      actions.splice(1, 0,
         {
           id: "change-date",
           label: "Change date…",
@@ -766,17 +716,10 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
               },
             ]
           : []),
-        { id: "sep-del", separator: true, label: "" },
-        {
-          id: "trash",
-          label: "Move to Trash",
-          icon: <Trash2 size={12} />,
-          danger: true,
-          onSelect: () => setConfirmTrash({ id, title }),
-        },
-      ];
+      );
+      return actions;
     },
-    [metadata.entries, cards, moveEntryToDate, navigateTo, isArchived]
+    [metadata.entries, cards, moveEntryToDate, entryActions, isArchived]
   );
 
   const handleEntryContextMenu = (e: ReactMouseEvent, id: string) => {
@@ -809,6 +752,7 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
         onOpen={openEntry}
         onHover={handleHover}
         onEntryContextMenu={handleEntryContextMenu}
+        getEntryMenuItems={entryMenuItems}
         disabled={isArchived}
       />
     );
@@ -931,6 +875,7 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
               onOpen={openEntry}
               onHover={handleHover}
               onEntryContextMenu={handleEntryContextMenu}
+              getEntryMenuItems={entryMenuItems}
               disabled={isArchived}
             />
           </div>
@@ -994,7 +939,13 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
         title="Change date"
         size="sm"
       >
-        <div className="flex flex-col gap-4">
+        <form className="flex flex-col gap-4" onSubmit={(event) => {
+          event.preventDefault();
+          if (!dateEditor?.date) return;
+          const { id, date } = dateEditor;
+          setDateEditor(null);
+          void moveEntryToDate(id, date);
+        }}>
           <p className="text-nb-caption text-nb-on-surface-variant">
             {dateEditor?.title || "Entry"}
           </p>
@@ -1026,36 +977,18 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
               Cancel
             </Button>
             <Button
-              type="button"
+              type="submit"
               variant="primary"
               size="sm"
               disabled={!dateEditor?.date}
-              onClick={() => {
-                if (!dateEditor?.date) return;
-                const { id, date } = dateEditor;
-                setDateEditor(null);
-                void moveEntryToDate(id, date);
-              }}
             >
               Save
             </Button>
           </div>
-        </div>
+        </form>
       </Dialog>
 
-      <ConfirmationDialog
-        isOpen={Boolean(confirmTrash)}
-        title="Move entry to Trash?"
-        message={`Move “${confirmTrash?.title || "Untitled"}” to Trash? You can restore it later.`}
-        confirmLabel="Move to Trash"
-        variant="danger"
-        onCancel={() => setConfirmTrash(null)}
-        onConfirm={() => {
-          const target = confirmTrash;
-          setConfirmTrash(null);
-          if (target) trashEntry(target.id, target.title);
-        }}
-      />
+
     </div>
   );
 }

@@ -5,7 +5,17 @@ import { getAppConfigSync } from "@/lib/api/appConfig";
 
 const coreBase = () => getAppConfigSync().coreApiUrl;
 
+export const LOCAL_RUBRICS_CHANGED = "engen:rubrics-changed";
+
+/** Notify the current tab even when its SSE connection reaches another Core instance. */
+export function notifyLocalRubricsChanged(orgId: string, notebookId: string) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(LOCAL_RUBRICS_CHANGED, { detail: { orgId, notebookId } }));
+  }
+}
+
 export type NotebookRealtimeEvent =
+  | { type: "rubrics.changed"; at: string }
   | {
       type: "entry.upserted";
       entryId: string;
