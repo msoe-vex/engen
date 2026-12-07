@@ -273,7 +273,7 @@ export async function registerInternalCompileRoutes(
     return { assetId, ...ref };
   });
 
-  app.put("/internal/compile/export", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "exportId", "jobId"]) } }, async (request, reply) => {
+  app.put("/internal/compile/export", { config: { rawBody: true }, preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "exportId", "jobId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply

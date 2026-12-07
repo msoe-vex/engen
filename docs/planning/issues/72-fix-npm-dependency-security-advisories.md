@@ -12,4 +12,4 @@
 
 ## Progress
 
-The website lockfile updates `cross-spawn`, `minimatch`, `websocket-driver`, and `ws` to patched versions. The root, Core, and Collab lockfiles also update the vulnerable WebSocket driver; Core uses Zod 4 with compatible record validation. The root workspace lockfile was regenerated to include previously missing Core dependencies. Website, root, Core, and Collab npm audits report zero vulnerabilities; a clean workspace `npm ci --dry-run` accepts the regenerated lockfile.
+The website lockfile updates `cross-spawn`, `minimatch`, `websocket-driver`, and `ws` to patched versions. The root, Core, and Collab lockfiles also update the vulnerable WebSocket driver. The root workspace lockfile was regenerated to include previously missing Core dependencies. Zod was subsequently removed during [#73](./73-core-request-validation.md). Website, root, standalone Core, and standalone Collab npm audits reported zero vulnerabilities on 2026-12-06; a clean workspace `npm ci --dry-run` accepts the regenerated lockfile.

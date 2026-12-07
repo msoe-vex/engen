@@ -23,7 +23,7 @@ import { subscribeNotebookEvents } from "../src/realtime/notebookEvents.js";
 import { createNotificationPort } from "../src/notifications/notificationPort.js";
 import { createUnsubscribeToken, getEmailPreferences, registerUnsubscribeRoutes, setEmailPreference } from "../src/notifications/emailPreferences.js";
 import { resolveNotificationTemplate } from "../src/notifications/templates.js";
-import { registerRouteParameterValidation } from "../src/http/validate.js";
+import { registerRequestValidation } from "../src/http/validate.js";
 
 class MemoryDocStore implements DocumentStore {
   docs = new Map<string, DocumentData>();
@@ -93,7 +93,7 @@ function makeAuth(users: Record<string, SessionUser>): AuthPort {
 describe("Core API routes", () => {
   it("validates route identifiers before the handler", async () => {
     const checked = Fastify();
-    registerRouteParameterValidation(checked);
+    registerRequestValidation(checked);
     checked.get("/test/:id", async () => ({ ok: true }));
     checked.get("/internal/metadata/query/:collection", async () => ({ ok: true }));
     expect((await checked.inject({ method: "GET", url: "/test/entry-1" })).statusCode).toBe(200);
@@ -103,7 +103,7 @@ describe("Core API routes", () => {
   });
   it("keeps CORS preflight working with route parameter validation", async () => {
     const checked = Fastify();
-    registerRouteParameterValidation(checked);
+    registerRequestValidation(checked);
     await checked.register(cors, { origin: true });
     checked.get("/test/:id", async () => ({ ok: true }));
     const response = await checked.inject({ method: "OPTIONS", url: "/test/a", headers: { origin: "https://example.com", "access-control-request-method": "GET" } });
@@ -128,7 +128,7 @@ describe("Core API routes", () => {
   it("authenticates and validates worker requests while preserving metadata paths and poison-message acknowledgement", async () => {
     vi.stubEnv("INTERNAL_SERVICE_SECRET", "test-internal-secret");
     const internal = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
-    registerRouteParameterValidation(internal);
+    registerRequestValidation(internal);
     registerBinaryParsers(internal, 1024 * 1024);
     try {
       await registerInternalMetadataRoutes(internal);
@@ -210,7 +210,7 @@ describe("Core API routes", () => {
     setDocumentStore(store);
 
     app = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
-    registerRouteParameterValidation(app);
+    registerRequestValidation(app);
     const auth = makeAuth({
       "user-tok": { uid: "u1", email: "u1@example.com", displayName: "User One", grants: {}, emailVerified: true },
       "admin-tok": { uid: "a1", email: "a1@example.com", displayName: "Admin", platformRole: "service_admin", grants: {}, emailVerified: true },
@@ -390,6 +390,8 @@ describe("Core API routes", () => {
       expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}`, headers })).statusCode).toBe(200);
       expect((await store.get(object.doc))?.deletedAt).toBeTruthy();
       expect((await app.inject({ method: "DELETE", url: `${base}/${object.path}`, headers })).json()).toMatchObject({ alreadyTrashed: true });
+      expect((await app.inject({ method: "POST", url: `${base}/${object.path}/restore`, headers, payload: { unexpected: true } })).statusCode).toBe(400);
+      expect((await store.get(object.doc))?.deletedAt).toBeTruthy();
       if (object.path === "judgments/g1") {
         expect((await app.inject({ method: "GET", url: `${base}/judgments`, headers })).json()).toHaveLength(0);
         expect((await app.inject({ method: "GET", url: `${base}/judgments?trashed=1`, headers })).json()).toHaveLength(1);
@@ -411,6 +413,35 @@ describe("Core API routes", () => {
     expect((await app.inject({ method: "DELETE", url: `${base}/judgments/running`, headers })).statusCode).toBe(409);
     await store.set("org/o1/notebook/n1/member/legacy", { name: "Legacy contributor" });
     expect((await app.inject({ method: "DELETE", url: `${base}/members/legacy/permanent`, headers })).statusCode).toBe(409);
+  });
+
+  it("distinguishes blank creation, no-option actions, and required inputs", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const headers = { authorization: "Bearer user-tok" };
+    const base = "/org/o1/notebook/n1";
+    expect((await app.inject({ method: "POST", url: "/org/o1/invites", headers })).statusCode).toBe(200);
+    const notebook = await app.inject({ method: "POST", url: "/org/o1/notebooks", headers });
+    expect(notebook.statusCode).toBe(200);
+    expect(notebook.json().name).toBe("Untitled Notebook");
+    expect((await app.inject({ method: "POST", url: `${base}/folders`, headers, payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: `${base}/share-links`, headers, payload: {} })).statusCode).toBe(400);
+    const blank = await app.inject({ method: "POST", url: `${base}/entries`, headers });
+    expect(blank.statusCode).toBe(200);
+    expect(blank.json().title).toBe("Untitled Entry");
+    const named = await app.inject({ method: "POST", url: `${base}/entries`, headers, payload: { title: "Named" } });
+    expect(named.json().title).toBe("Named");
+    const comments = `${base}/entry/${named.json().id}/comments`;
+    expect((await app.inject({ method: "POST", url: comments, headers })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: comments, headers, payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: comments, headers, payload: { body: "Hello" } })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: `${base}/jobs`, headers, payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: `${base}/jobs`, headers })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: `${base}/judge`, headers, payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PATCH", url: "/user/me", headers, payload: {} })).statusCode).toBe(400);
+    const rubric = await app.inject({ method: "POST", url: `${base}/rubric/custom`, headers });
+    expect(rubric.statusCode).toBe(201);
   });
 
   it("keeps a trashed publication record when storage deletion fails", async () => {

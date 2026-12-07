@@ -177,7 +177,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
     return { ok: true, mode, orderedIds };
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/entries", { schema: { body: entryCreateSchema } }, async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/entries", { schema: { body: entryCreateSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookWritable(user, orgId, notebookId);

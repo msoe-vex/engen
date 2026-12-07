@@ -121,7 +121,7 @@ const inferenceProperties = {
   }, additionalProperties: false },
 };
 export const inferenceSchema = { type: "object", properties: inferenceProperties, additionalProperties: false };
-export const judgeSchema = { type: "object", properties: { ...inferenceProperties, rubricId: { type: "string", maxLength: 128 } }, additionalProperties: false };
+export const judgeSchema = { type: "object", required: ["rubricId"], properties: { ...inferenceProperties, rubricId: { type: "string", minLength: 1, maxLength: 128 } }, additionalProperties: false };
 export const catalogItemSchema = { type: "object", properties: {
   id: shortText, name: shortText, title: shortText, label: shortText, url: shortText, tier: shortText,
   season: shortText, summary: { type: "string", maxLength: 20000 }, highlights: stringArray(200, 1000),
@@ -143,7 +143,7 @@ export const takedownSchema = { type: "object", required: ["reason"], properties
   reason: { type: "string", minLength: 1, maxLength: 500 },
 }, additionalProperties: false };
 export const exportLabelSchema = { type: "object", properties: { label: stringOrNull(500) }, additionalProperties: false };
-export const jobCreateSchema = { type: "object", properties: {
+export const jobCreateSchema = { type: "object", required: ["type"], properties: {
   type: { type: "string", minLength: 1, maxLength: 128 }, resourceKey: { type: "string", maxLength: 500 }, payload: { type: "object" },
 }, additionalProperties: false };
 export const trashedQuerySchema = { type: "object", properties: { trashed: { type: "string", maxLength: 16 } }, additionalProperties: false };
@@ -154,7 +154,7 @@ export const notebookMemberSchema = { type: "object", properties: {
   id: { type: "string", minLength: 1, maxLength: 128, pattern: "^(?!\\.{1,2}$)[^/]+$" },
   name: shortText, role: shortText, order: { type: "number" }, imageAssetId: stringOrNull(128), orgMemberUid: stringOrNull(128),
 }, additionalProperties: false };
-export const aiRequestSchema = { type: "object", properties: {
+export const aiRequestSchema = { type: "object", anyOf: [{ required: ["prompt"] }, { required: ["messages"] }], properties: {
   provider: { enum: ["vertex", "openai", "anthropic", "gemini"] }, prompt: { type: "string", maxLength: 2_000_000 },
   system: { type: "string", maxLength: 1_000_000 }, model: shortText, temperature: { type: "number" },
   apiKey: { type: "string", maxLength: 4096 }, baseUrl: { type: "string", maxLength: 2048 },
@@ -187,9 +187,21 @@ export const judgeResultSchema = { type: "object", properties: {
   status: { enum: ["running", "completed", "failed"] }, error: { type: "string", maxLength: 20000 },
   updatedAt: { type: "string", maxLength: 64 }, deletedAt: stringOrNull(64),
 }, additionalProperties: false };
-/** Apply basic bounds to every declared route parameter; route schemas may be stricter. */
-export function registerRouteParameterValidation(app: FastifyInstance) {
+/** Apply shared body rules and parameter bounds; route schemas may be stricter. */
+export function registerRequestValidation(app: FastifyInstance) {
   app.addHook("onRoute", (route) => {
+    const methods = Array.isArray(route.method) ? route.method : [route.method];
+    const hasDeclaredBody = Boolean(route.schema?.body);
+    if (methods.some((method) => ["POST", "PUT", "PATCH", "DELETE"].includes(method)) && !route.schema?.body && !(route.config as { rawBody?: boolean } | undefined)?.rawBody) {
+      // Some clients send an empty JSON object for actions without options.
+      route.schema = { ...route.schema, body: { type: "object", maxProperties: 0, additionalProperties: true } };
+      const normalizeEmptyBody = async (request: { body?: unknown }) => { if (request.body === undefined) request.body = {}; };
+      route.preValidation = [...(Array.isArray(route.preValidation) ? route.preValidation : route.preValidation ? [route.preValidation] : []), normalizeEmptyBody];
+    }
+    const body = route.schema?.body;
+    if (hasDeclaredBody && methods.includes("PATCH") && body && typeof body === "object" && !Array.isArray(body) && (body as { type?: unknown }).type === "object") {
+      route.schema = { ...route.schema, body: { ...body, minProperties: Math.max(1, Number((body as { minProperties?: number }).minProperties ?? 0)) } };
+    }
     const names = [...route.url.matchAll(/:([A-Za-z][A-Za-z0-9_]*)/g)].map((match) => match[1]);
     if (route.url.includes("*")) names.push("*");
     if (!names.length || route.schema?.params) return;

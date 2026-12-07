@@ -134,7 +134,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     }));
   });
 
-  app.post("/org", { schema: { body: nameSchema } }, async (request, reply) => {
+  app.post("/org", { schema: { body: { ...nameSchema, required: ["name"] } } }, async (request, reply) => {
     const user = getUser(request);
     const body = request.body as { name?: string };
     const name = body.name?.trim();
@@ -302,7 +302,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     return store().query(teamsCollection(orgId));
   });
 
-  app.post("/org/:orgId/teams", { schema: { body: nameSchema } }, async (request, reply) => {
+  app.post("/org/:orgId/teams", { schema: { body: { ...nameSchema, required: ["name"] } } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
     await requireOrgMember(user, orgId, "admin");
@@ -575,6 +575,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
   });
 
   app.post("/org/:orgId/invites", { schema: { body: inviteCreateSchema }, preValidation: async (request) => {
+    if (request.body === undefined) request.body = {};
     const body = request.body;
     if (body && typeof body === "object" && "expiresInDays" in body && typeof body.expiresInDays === "string" && body.expiresInDays.trim()) {
       body.expiresInDays = Number(body.expiresInDays);

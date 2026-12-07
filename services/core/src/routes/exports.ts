@@ -134,7 +134,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     };
   });
 
-  app.put("/org/:orgId/notebook/:notebookId/exports/:exportId/content", async (request, reply) => {
+  app.put("/org/:orgId/notebook/:notebookId/exports/:exportId/content", { config: { rawBody: true } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, exportId } = request.params as {
       orgId: string;
@@ -320,7 +320,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
    * Generic notebook job enqueue. Compile shortcut below uses type "compile".
    * Progress/done/failed arrive on notebook SSE as job.*.
    */
-  app.post("/org/:orgId/notebook/:notebookId/jobs", { schema: { body: jobCreateSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/jobs", { schema: { body: jobCreateSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const { role } = await assertNotebookWritable(user, orgId, notebookId);
@@ -477,7 +477,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     return { links };
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/share-links", { schema: { body: shareLinkSchema } }, async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/share-links", { schema: { body: { ...shareLinkSchema, required: ["exportId"] } } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const nbSnap = await store().get(notebookPath(orgId, notebookId));

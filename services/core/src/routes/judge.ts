@@ -229,7 +229,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
   });
 
   /** Upload rubric source (text/pdf/docx). Body = raw bytes; Content-Type + optional X-Rubric-Name. */
-  app.post("/org/:orgId/notebook/:notebookId/rubrics", { bodyLimit: 20 * 1024 * 1024, schema: {
+  app.post("/org/:orgId/notebook/:notebookId/rubrics", { config: { rawBody: true }, bodyLimit: 20 * 1024 * 1024, schema: {
     querystring: rubricUploadQuerySchema,
     headers: { type: "object", properties: { "x-rubric-name": { type: "string", maxLength: 500 } }, additionalProperties: true },
   } }, async (request, reply) => {
@@ -321,7 +321,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
   });
 
   /** Edit rubric name / matrix after extract (or for custom rubrics). */
-  app.patch("/org/:orgId/notebook/:notebookId/rubric/:rubricId", { schema: { body: rubricEditSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/rubric/:rubricId", { schema: { body: rubricEditSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, rubricId } = request.params as {
       orgId: string;
@@ -602,7 +602,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
    *
    * inference: `vertex` | `byok` (keys dispatch-only).
    */
-  app.post("/org/:orgId/notebook/:notebookId/judge", { schema: { body: judgeSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/judge", { schema: { body: judgeSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const { role } = await assertNotebookWritable(user, orgId, notebookId);

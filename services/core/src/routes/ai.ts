@@ -33,7 +33,7 @@ function promptFromBody(body: CompleteBody): string {
  * worker via /internal/ai/complete (ephemeral key, not stored).
  */
 export async function registerAiRoutes(app: FastifyInstance) {
-  app.post("/ai/complete", { schema: { body: aiRequestSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
+  app.post("/ai/complete", { schema: { body: aiRequestSchema } }, async (request, reply) => {
     const user = getUser(request);
     if (!user.grants?.platformAi && !isServiceAdmin(user)) {
       return reply.code(403).send({ error: "platformAi grant required" });

@@ -126,7 +126,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     return out;
   });
 
-  app.post("/org/:orgId/notebooks", { schema: { body: notebookCreateSchema } }, async (request, reply) => {
+  app.post("/org/:orgId/notebooks", { schema: { body: notebookCreateSchema }, preValidation: async (request) => { if (request.body === undefined) request.body = {}; } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
     // #46: create notebooks is admin+ only
@@ -450,7 +450,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
 
   // ── Folders (mutate notebook.folders map without full replace) ──────────
 
-  app.post("/org/:orgId/notebook/:notebookId/folders", { schema: { body: folderSchema } }, async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/folders", { schema: { body: { ...folderSchema, required: ["name"] } } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const body = request.body as { name?: string; parentId?: string | null; order?: number };
@@ -628,7 +628,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       .filter((m) => !m.deletedAt);
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/members", { schema: { body: notebookMemberSchema } }, async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/members", { schema: { body: { ...notebookMemberSchema, required: ["name"] } } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const nb = await store().get(notebookPath(orgId, notebookId));

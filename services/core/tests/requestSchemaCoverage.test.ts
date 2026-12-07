@@ -46,7 +46,9 @@ it("declares Fastify schemas for structured bodies and query strings read by rou
         if (path && (ts.isStringLiteral(path) || ts.isNoSubstitutionTemplateLiteral(path) || ts.isTemplateExpression(path)) && handler) {
           const routePath = ts.isTemplateExpression(path) ? path.getText(source).slice(1, -1) : path.text;
           const route = `${node.expression.name.text.toUpperCase()} ${routePath}`;
-          const schema = object(property(object(node.arguments[1]), "schema"));
+          const options = object(node.arguments[1]);
+          const schema = object(property(options, "schema"));
+          if (binaryBodies.has(route) && property(object(property(options, "config")), "rawBody")?.getText(source) !== "true") missing.push(`${file}: ${route} raw-body declaration`);
           const reads = new Set<string>();
           function findReads(part: ts.Node) {
             if (ts.isPropertyAccessExpression(part) && ts.isIdentifier(part.expression) && part.expression.text === "request" && ["body", "query"].includes(part.name.text)) reads.add(part.name.text);

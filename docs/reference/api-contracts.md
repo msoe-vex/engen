@@ -17,7 +17,7 @@ Browser (website)
 
 Core path style: **no `/v1/` prefix** (`/orgs/...`, `/ai/...`, `/health`, `/internal/...`).
 
-Core validates structured request bodies and query strings with Fastify JSON Schema and bounds route parameters. Invalid requests return 400; JSON values are not implicitly coerced except where explicitly documented, such as numeric invite expiration. Fastify removes unknown properties from schemas that disallow them. Binary routes validate their stream separately: `BODY_LIMIT_BYTES` applies to both declared and chunked bodies, and a rubric upload also has a 20 MiB limit. Compiled PDF uploads must contain a PDF header in the first 1024 bytes.
+Core validates structured request bodies and query strings with Fastify JSON Schema and bounds route parameters. Invalid requests return 400; JSON values are not implicitly coerced except where explicitly documented, such as numeric invite expiration. Fastify removes unknown properties from schemas that disallow them. Mutating actions without options accept no body or an empty JSON object and reject nonempty bodies; blank entry, notebook, custom rubric, and invite creation, profile bootstrap, saved-export creation, and rubric normalization also accept omitted bodies because they have defaults. JSON operations that require fields reject missing inputs, and PATCH bodies must include at least one field. Binary routes validate their stream separately: `BODY_LIMIT_BYTES` applies to both declared and chunked bodies, and a rubric upload also has a 20 MiB limit. Compiled PDF uploads must contain a PDF header in the first 1024 bytes.
 
 ## Website Next.js routes (`website/src/app/api`)
 

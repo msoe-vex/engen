@@ -121,7 +121,7 @@ export async function registerAssetsRoutes(app: FastifyInstance, storage: Storag
     return { asset, uploadPath, uploadUrl: uploadPath };
   });
 
-  app.put("/org/:orgId/assets/:assetId/content", async (request, reply) => {
+  app.put("/org/:orgId/assets/:assetId/content", { config: { rawBody: true } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, assetId } = request.params as { orgId: string; assetId: string };
     await requireOrgMember(user, orgId, "admin");
@@ -213,7 +213,7 @@ export async function registerAssetsRoutes(app: FastifyInstance, storage: Storag
     return { asset, uploadPath, uploadUrl: uploadPath };
   });
 
-  app.put("/org/:orgId/notebook/:notebookId/assets/:assetId/content", async (request, reply) => {
+  app.put("/org/:orgId/notebook/:notebookId/assets/:assetId/content", { config: { rawBody: true } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, assetId } = request.params as {
       orgId: string;

@@ -362,7 +362,7 @@ export async function registerUserRoutes(
   });
 
   /** Upload account default avatar (independent of org member photos). */
-  app.put("/user/me/avatar", async (request, reply) => {
+  app.put("/user/me/avatar", { config: { rawBody: true } }, async (request, reply) => {
     if (!storage) return reply.code(503).send({ error: "storage unavailable" });
     const user = getUser(request);
     const path = profilePath(user.uid);

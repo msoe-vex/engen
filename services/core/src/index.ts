@@ -29,7 +29,7 @@ import { registerInternalMetadataRoutes } from "./routes/internalMetadata.js";
 import { registerJudgeInternalRoutes, registerJudgeUserRoutes } from "./routes/judge.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { coreLogRedaction } from "./http/logRedaction.js";
-import { registerRouteParameterValidation } from "./http/validate.js";
+import { registerRequestValidation } from "./http/validate.js";
 import { registerBinaryParsers } from "./http/binaryParser.js";
 
 loadAppSecretsFromEnv();
@@ -45,7 +45,7 @@ const app = Fastify({
   bodyLimit,
 });
 
-registerRouteParameterValidation(app);
+registerRequestValidation(app);
 
 assertInternalSecretBootConfig(app.log);
 
