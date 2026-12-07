@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { publicPdfQuerySchema } from "../http/validate.js";
 import {
   orgPath,
   orgSlugPath,
@@ -363,7 +364,7 @@ export async function registerPublicRoutes(app: FastifyInstance, storage: Storag
    * Public Publication PDF stream. Streams PDF bytes through Core.
    * Pass `?json=1` for `{ url }` (signed/storage URL) when a caller explicitly wants a redirect target.
    */
-  app.get("/public/o/:slug/publications/:key/pdf", async (request, reply) => {
+  app.get("/public/o/:slug/publications/:key/pdf", { schema: { querystring: publicPdfQuerySchema } }, async (request, reply) => {
     const { slug, key } = request.params as { slug: string; key: string };
     const wantJson =
       (request.query as { json?: string }).json === "1" ||

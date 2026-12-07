@@ -18,6 +18,7 @@ All Firestore collections and document paths are **strictly singular** across th
 | `org/{orgId}` | Organization metadata (`name`, `createdBy`, `createdAt`, `updatedAt`) |
 | `invite/{inviteId}` | Organization invites (`orgId`, `email`, `role`, `status`, `expiresAt`) |
 | `emailPreference/{sha256(normalizedEmail)}` | Optional invitation and comment-mention email choices, including recipients without an account; retained to honor opt-outs |
+| `emailUnsubscribeToken/{sha256(token)}` | Hashed preference identifier, category, and opt-in generation for a reusable unsubscribe link; old generation records remain stored after opt-in |
 | `assetTakedown/{id}` | Service-admin takedown case reference, asset identifiers, actor, timestamps, and status |
 | `orgSlug/{slug}` | Global uniqueness lookup for public organization vanity URLs |
 | `system/metrics` | Platform request counters (`totalRequests`, `status2xx/4xx/5xx`, `totalLatencyMs`, `persistedAt`) |

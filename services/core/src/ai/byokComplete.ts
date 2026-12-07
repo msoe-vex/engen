@@ -149,11 +149,11 @@ async function anthropicComplete(input: ByokCompleteInput): Promise<ByokComplete
 
 async function geminiComplete(input: ByokCompleteInput): Promise<ByokCompleteResult> {
   const model = input.model || "gemini-2.0-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const result = await withRetries("Gemini", async () => {
     const res = await fetch(url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-goog-api-key": input.apiKey },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: input.prompt }] }],
         generationConfig: { temperature: temp(input.temperature) },

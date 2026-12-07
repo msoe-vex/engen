@@ -86,6 +86,7 @@ import {
 } from "../rbac.js";
 
 import { getUser } from "../http/authPlugin.js";
+import { folderSchema, notebookCreateSchema, notebookMemberSchema, notebookPatchSchema, trashedQuerySchema } from "../http/validate.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
@@ -95,12 +96,6 @@ import {
   limitInviteSend,
   rateLimitReply,
 } from "../http/rateLimit.js";
-import {
-  entryCreateSchema,
-  entryPatchSchema,
-  inviteCreateSchema,
-  parseBody,
-} from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 
 import {
@@ -131,7 +126,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     return out;
   });
 
-  app.post("/org/:orgId/notebooks", async (request, reply) => {
+  app.post("/org/:orgId/notebooks", { schema: { body: notebookCreateSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
     // #46: create notebooks is admin+ only
@@ -215,7 +210,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     request.raw.on("error", onClose);
   });
 
-  app.patch("/org/:orgId/notebook/:notebookId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId", { schema: { body: notebookPatchSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const refPath = notebookPath(orgId, notebookId);
@@ -455,7 +450,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
 
   // ── Folders (mutate notebook.folders map without full replace) ──────────
 
-  app.post("/org/:orgId/notebook/:notebookId/folders", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/folders", { schema: { body: folderSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const body = request.body as { name?: string; parentId?: string | null; order?: number };
@@ -484,7 +479,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     return { id, folder, folders };
   });
 
-  app.patch("/org/:orgId/notebook/:notebookId/folders/:folderId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/folders/:folderId", { schema: { body: folderSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, folderId } = request.params as {
       orgId: string;
@@ -583,7 +578,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
 
 
 
-  app.get("/org/:orgId/notebook/:notebookId/members", async (request, reply) => {
+  app.get("/org/:orgId/notebook/:notebookId/members", { schema: { querystring: trashedQuerySchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const trashed = String((request.query as { trashed?: string }).trashed || "") === "1";
@@ -633,7 +628,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
       .filter((m) => !m.deletedAt);
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/members", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/members", { schema: { body: notebookMemberSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const nb = await store().get(notebookPath(orgId, notebookId));
@@ -658,7 +653,7 @@ export async function registerNotebooksRoutes(app: FastifyInstance, storage: Sto
     return member;
   });
 
-  app.patch("/org/:orgId/notebook/:notebookId/members/:memberId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/members/:memberId", { schema: { body: notebookMemberSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, memberId } = request.params as {
       orgId: string;

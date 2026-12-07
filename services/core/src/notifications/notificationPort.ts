@@ -34,10 +34,11 @@ function resolveMessage(message: NotificationMessage) {
 export class ConsoleNotificationAdapter implements NotificationPort {
   async send(message: NotificationMessage): Promise<void> {
     const resolved = resolveMessage(message);
-    console.log(
-      `[notify] to=${resolved.to} subject=${JSON.stringify(resolved.subject)} template=${resolved.template}`
-    );
-    if (resolved.text) console.log(`[notify] body=${resolved.text.replace(/(\/unsubscribe\?token=)[^\s]+/g, "$1[redacted]").slice(0, 500)}`);
+    console.log(`[notify] template=${resolved.template}`);
+    // Email bodies may contain verification links or one-time codes; never log them in production.
+    if (process.env.NODE_ENV !== "production" && process.env.NOTIFICATION_LOG_BODY === "1" && resolved.text) {
+      console.log(`[notify] body=${resolved.text.replace(/(\/unsubscribe[?#]token=)[^\s]+/g, "$1[redacted]").slice(0, 500)}`);
+    }
   }
 }
 
@@ -49,6 +50,10 @@ export class ResendNotificationAdapter implements NotificationPort {
 
   async send(message: NotificationMessage): Promise<void> {
     const resolved = resolveMessage(message);
+    const optional = message.template === "org_invite" || message.template === "comment_mention";
+    const unsubscribe = optional && typeof message.data?.unsubscribeUrl === "string" ? new URL(message.data.unsubscribeUrl) : null;
+    const token = unsubscribe && new URLSearchParams(unsubscribe.hash.slice(1)).get("token");
+    const oneClickUrl = token && unsubscribe ? `${unsubscribe.origin}/api/email/unsubscribe?token=${encodeURIComponent(token)}` : null;
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -61,6 +66,7 @@ export class ResendNotificationAdapter implements NotificationPort {
         subject: resolved.subject,
         text: resolved.text,
         html: resolved.html || undefined,
+        ...(oneClickUrl ? { headers: { "List-Unsubscribe": `<${oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
       }),
     });
     if (!res.ok) {

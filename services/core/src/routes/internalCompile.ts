@@ -16,7 +16,8 @@ import { recordCompileExport, recordCompilePreview } from "../compile/recordComp
 import { getDocumentStore } from "../db/documentStore.js";
 import { completeJob, failJob, updateJobProgress } from "../jobs/jobStore.js";
 import { publishNotebookEvent } from "../realtime/notebookEvents.js";
-import { assertInternalSecret } from "../http/internalAuth.js";
+import { assertInternalSecret, requireInternalPreValidation } from "../http/internalAuth.js";
+import { workerSchema } from "../http/validate.js";
 import type { StoragePort } from "../storage/storagePort.js";
 
 function nowIso() {
@@ -83,7 +84,7 @@ export async function registerInternalCompileRoutes(
    * Metadata snapshot — no TipTap bodies or asset bytes (scales to many assets).
    * Entries include tipTapGcsPath; assets map is contentType + gcsPath only.
    */
-  app.get("/internal/compile/snapshot", async (request, reply) => {
+  app.get("/internal/compile/snapshot", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -209,7 +210,7 @@ export async function registerInternalCompileRoutes(
    * Stream a storage object to the worker (TipTap JSON, assets, rubric sources, …).
    * Key must be under the notebook prefix or org-scoped assets for this org.
    */
-  app.get("/internal/storage/object", async (request, reply) => {
+  app.get("/internal/storage/object", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId", "key"], ["orgId", "notebookId", "key"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -249,7 +250,7 @@ export async function registerInternalCompileRoutes(
   /**
    * Resolve one asset to object key + contentType (notebook asset, else org asset).
    */
-  app.get("/internal/compile/asset-ref", async (request, reply) => {
+  app.get("/internal/compile/asset-ref", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId", "assetId"], ["orgId", "notebookId", "assetId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -272,7 +273,7 @@ export async function registerInternalCompileRoutes(
     return { assetId, ...ref };
   });
 
-  app.put("/internal/compile/export", async (request, reply) => {
+  app.put("/internal/compile/export", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "exportId", "jobId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -368,7 +369,7 @@ export async function registerInternalCompileRoutes(
     };
   });
 
-  app.post("/internal/compile/failed", async (request, reply) => {
+  app.post("/internal/compile/failed", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "jobId", "error"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -392,7 +393,7 @@ export async function registerInternalCompileRoutes(
     return { ok: true };
   });
 
-  app.post("/internal/compile/progress", async (request, reply) => {
+  app.post("/internal/compile/progress", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "jobId", "status", "progress", "stage", "detail"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply

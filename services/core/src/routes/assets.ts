@@ -82,6 +82,7 @@ import {
 } from "../rbac.js";
 
 import { getUser } from "../http/authPlugin.js";
+import { assetCreateSchema } from "../http/validate.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
@@ -91,12 +92,6 @@ import {
   limitInviteSend,
   rateLimitReply,
 } from "../http/rateLimit.js";
-import {
-  entryCreateSchema,
-  entryPatchSchema,
-  inviteCreateSchema,
-  parseBody,
-} from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 
 import {
@@ -105,7 +100,7 @@ import {
 } from "./orgHelpers.js";
 
 export async function registerAssetsRoutes(app: FastifyInstance, storage: StoragePort, notifications: NotificationPort) {
-  app.post("/org/:orgId/assets", async (request, reply) => {
+  app.post("/org/:orgId/assets", { schema: { body: assetCreateSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
     await requireOrgMember(user, orgId, "admin");
@@ -191,7 +186,7 @@ export async function registerAssetsRoutes(app: FastifyInstance, storage: Storag
     return { ok: true };
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/assets", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/assets", { schema: { body: assetCreateSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookWritable(user, orgId, notebookId);

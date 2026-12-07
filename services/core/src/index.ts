@@ -9,13 +9,11 @@ import { initFirestore } from "./db/firestore.js";
 import { createStorage } from "./storage/gcsStorage.js";
 import { createAuthGuard } from "./http/authPlugin.js";
 import {
-  assertInternalSecret,
   assertInternalSecretBootConfig,
 } from "./http/internalAuth.js";
 import { limitAuthIp, rateLimitReply } from "./http/rateLimit.js";
 import {
   observeRequest,
-  setActiveCollaborationConnections,
   startMetricsPersistence,
 } from "./metrics/store.js";
 import { createNotificationPort } from "./notifications/notificationPort.js";
@@ -25,27 +23,29 @@ import { registerUserRoutes } from "./routes/user.js";
 import { registerUnsubscribeRoutes } from "./notifications/emailPreferences.js";
 import { registerAiRoutes, registerInternalAiRoutes } from "./routes/ai.js";
 import { registerInternalCompileRoutes } from "./routes/internalCompile.js";
+import { registerInternalServiceRoutes } from "./routes/internalService.js";
 import { registerInternalJobRoutes } from "./routes/internalJobs.js";
 import { registerInternalMetadataRoutes } from "./routes/internalMetadata.js";
 import { registerJudgeInternalRoutes, registerJudgeUserRoutes } from "./routes/judge.js";
 import { registerPublicRoutes } from "./routes/public.js";
+import { coreLogRedaction } from "./http/logRedaction.js";
+import { registerRouteParameterValidation } from "./http/validate.js";
+import { registerBinaryParsers } from "./http/binaryParser.js";
 
 loadAppSecretsFromEnv();
 
 /** Default 64 MiB — assets, logos, and compiled PDF exports share this Fastify limit. */
 const bodyLimit = Number(process.env.BODY_LIMIT_BYTES || MAX_UPLOAD_BYTES);
+if (!Number.isSafeInteger(bodyLimit) || bodyLimit <= 0) throw new Error("BODY_LIMIT_BYTES must be a positive integer");
 const app = Fastify({
+  ajv: { customOptions: { coerceTypes: false } },
   logger: {
-    redact: {
-      paths: ["req.headers.authorization", "req.headers.cookie", "req.url"],
-      censor: (value: unknown, path: string[]) =>
-        path[path.length - 1] === "url" && typeof value === "string"
-          ? value.replace(/(\/email\/unsubscribe\?)[^ ]*/, "$1[redacted]")
-          : "[Redacted]",
-    },
+    redact: coreLogRedaction,
   },
   bodyLimit,
 });
+
+registerRouteParameterValidation(app);
 
 assertInternalSecretBootConfig(app.log);
 
@@ -128,26 +128,8 @@ app.get("/auth/session", async (request, reply) => {
   return auth.verifySession(token);
 });
 
-// Raw binary bodies for asset / export / internal compile uploads (register once).
-for (const type of [
-  "application/octet-stream",
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "text/plain",
-  "text/markdown",
-  "text/csv",
-  "image/png",
-  "image/jpeg",
-  "image/jpg",
-  "image/gif",
-  "image/webp",
-  "image/svg+xml",
-]) {
-  app.addContentTypeParser(type, (_req, payload, done) => {
-    done(null, payload);
-  });
-}
+// Raw binary bodies are bounded while streaming to storage.
+registerBinaryParsers(app, bodyLimit);
 
 app.register(async (scoped) => {
   scoped.addHook("preHandler", requireAuth);
@@ -158,160 +140,15 @@ app.register(async (scoped) => {
   await registerAdminRoutes(scoped, undefined, storage);
 });
 
-await registerUnsubscribeRoutes(app);
+await registerUnsubscribeRoutes(app, notifications);
 await registerPublicRoutes(app, storage);
 await registerInternalJobRoutes(app);
 await registerInternalMetadataRoutes(app);
 await registerInternalCompileRoutes(app, storage);
 await registerJudgeInternalRoutes(app, storage);
 
-app.post("/internal/notify", async (request, reply) => {
-  assertInternalSecret(request, reply);
-  const body = (request.body || {}) as {
-    to?: string;
-    template?: string;
-    data?: Record<string, unknown>;
-    subject?: string;
-    text?: string;
-    html?: string;
-  };
-  if (!body.to) {
-    return reply.code(400).send({ error: "to required" });
-  }
-  await notifications.send({
-    to: body.to,
-    template: body.template,
-    data: body.data,
-    subject: body.subject,
-    text: body.text,
-    html: body.html,
-  });
-  return { ok: true };
-});
+await registerInternalServiceRoutes(app, auth, storage, notifications);
 await registerInternalAiRoutes(app);
-
-app.post("/internal/collab/connections", async (request, reply) => {
-  const denied = assertInternalSecret(request, reply);
-  if (denied) return denied;
-  const body = request.body as { activeConnections?: number };
-  setActiveCollaborationConnections(body.activeConnections ?? 0);
-  return { ok: true };
-});
-
-/**
- * Collab authorization — verify bearer via AuthPort + org membership via DocumentStore/rbac.
- * Collab must not fork Firebase Admin membership checks.
- */
-app.post("/internal/collab/authorize", async (request, reply) => {
-  const denied = assertInternalSecret(request, reply);
-  if (denied) return denied;
-  const body = request.body as {
-    token?: string;
-    orgId?: string;
-    notebookId?: string;
-    entryId?: string;
-  };
-  if (!body.token || !body.orgId) {
-    return reply.code(400).send({ error: "token and orgId required" });
-  }
-  let user;
-  try {
-    user = await auth.verifySession(body.token);
-  } catch {
-    return reply.code(401).send({ error: "invalid token" });
-  }
-  const { requireOrgReader, canAccessNotebook } = await import("./rbac.js");
-  const { notebookPath } = await import("@engineering-notebook/shared");
-  const { getDocumentStore } = await import("./db/documentStore.js");
-  try {
-    await requireOrgReader(user, body.orgId);
-  } catch {
-    return reply.code(403).send({ error: "forbidden" });
-  }
-  if (body.notebookId) {
-    const nb = await getDocumentStore().get(notebookPath(body.orgId, body.notebookId));
-    if (!nb) return reply.code(404).send({ error: "notebook not found" });
-    const ok = await canAccessNotebook(
-      user,
-      body.orgId,
-      nb as { access?: import("@engineering-notebook/shared").NotebookAccess }
-    );
-    if (!ok) return reply.code(403).send({ error: "forbidden" });
-  }
-  return { ok: true, uid: user.uid, email: user.email };
-});
-
-/** Collab loads persisted Yjs from Core storage (works with memory backend + fake-gcs). */
-app.get("/internal/collab/yjs", async (request, reply) => {
-  const denied = assertInternalSecret(request, reply);
-  if (denied) return denied;
-  const q = request.query as { orgId?: string; notebookId?: string; entryId?: string };
-  if (!q.orgId || !q.notebookId || !q.entryId) {
-    return reply.code(400).send({ error: "orgId, notebookId, entryId required" });
-  }
-  const { entryPath, gcsKeys } = await import("@engineering-notebook/shared");
-  const { getDocumentStore } = await import("./db/documentStore.js");
-  const snap = await getDocumentStore().get(entryPath(q.orgId, q.notebookId, q.entryId));
-  if (!snap) return reply.code(404).send({ error: "entry not found" });
-  const meta = snap as { yjsGcsPath?: string };
-  const key = meta.yjsGcsPath || gcsKeys.yjs(q.orgId, q.notebookId, q.entryId);
-  const buf = await storage.getObject(key);
-  if (!buf) return reply.code(404).send({ error: "yjs not found" });
-  return { yjsBase64: buf.toString("base64"), yjsGcsPath: key };
-});
-
-/** Internal flush helper used by collab service. */
-app.post("/internal/collab/flush", async (request, reply) => {
-  const denied = assertInternalSecret(request, reply);
-  if (denied) return denied;
-  const body = request.body as {
-    orgId: string;
-    notebookId: string;
-    entryId: string;
-    tipTapJson?: unknown;
-    yjsBase64?: string;
-    meta?: Record<string, unknown>;
-  };
-  const { entryPath, gcsKeys } = await import("@engineering-notebook/shared");
-  const { getDocumentStore } = await import("./db/documentStore.js");
-  const entryDocPath = entryPath(body.orgId, body.notebookId, body.entryId);
-  const snap = await getDocumentStore().get(entryDocPath);
-  if (!snap) return reply.code(404).send({ error: "entry not found" });
-  const existing = snap as { tipTapRev?: number; yjsRev?: number };
-  const tipTapKey = gcsKeys.tipTap(body.orgId, body.notebookId, body.entryId);
-  const yjsKey = gcsKeys.yjs(body.orgId, body.notebookId, body.entryId);
-  const tipTapRev = (existing.tipTapRev ?? 0) + 1;
-  const yjsRev = (existing.yjsRev ?? 0) + 1;
-  // Only persist real TipTap JSON — collab used to flush a stub that wiped content.
-  if (body.tipTapJson !== undefined && body.tipTapJson !== null) {
-    const stubby =
-      typeof body.tipTapJson === "object" &&
-      body.tipTapJson !== null &&
-      Array.isArray((body.tipTapJson as { content?: unknown[] }).content) &&
-      String(
-        (
-          (body.tipTapJson as { content?: Array<{ content?: Array<{ text?: string }> }> })
-            .content?.[0]?.content?.[0]?.text
-        ) || ""
-      ).startsWith("[yjs-fragment");
-    if (!stubby) {
-      await storage.putObject(tipTapKey, JSON.stringify(body.tipTapJson), "application/json");
-    }
-  }
-  if (body.yjsBase64) {
-    await storage.putObject(yjsKey, Buffer.from(body.yjsBase64, "base64"), "application/octet-stream");
-  }
-  // Do not apply body.meta title/authors/phase/date — those are owned by entry PATCH.
-  const patch: Record<string, unknown> = {
-    tipTapGcsPath: tipTapKey,
-    yjsGcsPath: yjsKey,
-    tipTapRev,
-    yjsRev,
-    updatedAt: new Date().toISOString(),
-  };
-  await getDocumentStore().update(entryDocPath, patch);
-  return { ok: true, tipTapRev, yjsRev };
-});
 
 startMetricsPersistence();
 

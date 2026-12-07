@@ -12,10 +12,12 @@
 | Issue | Title | Details |
 | --- | --- | --- |
 | [#72](https://github.com/msoe-vex/engen/issues/72) | Fix npm dependency security advisories | [72-fix-npm-dependency-security-advisories.md](./issues/72-fix-npm-dependency-security-advisories.md) |
+| [#74](https://github.com/msoe-vex/engen/issues/74) | Move user file uploads directly to Cloud Storage | [74-direct-storage-uploads.md](./issues/74-direct-storage-uploads.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#73](https://github.com/msoe-vex/engen/issues/73) | Validate Core API requests with Fastify schemas | [73-core-request-validation.md](./issues/73-core-request-validation.md) |
 
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |

@@ -91,12 +91,6 @@ import {
   limitInviteSend,
   rateLimitReply,
 } from "../http/rateLimit.js";
-import {
-  entryCreateSchema,
-  entryPatchSchema,
-  inviteCreateSchema,
-  parseBody,
-} from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 
 export async function ensureNotebookContributor(orgId: string, notebookId: string, uid: string) {

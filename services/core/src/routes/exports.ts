@@ -84,6 +84,7 @@ import {
 } from "../rbac.js";
 
 import { getUser } from "../http/authPlugin.js";
+import { catalogItemSchema, exportLabelSchema, jobCreateSchema, shareLinkQuerySchema, shareLinkSchema, trashedQuerySchema } from "../http/validate.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
@@ -94,12 +95,6 @@ import {
   limitCompileOrJudgeJob,
   rateLimitReply,
 } from "../http/rateLimit.js";
-import {
-  entryCreateSchema,
-  entryPatchSchema,
-  inviteCreateSchema,
-  parseBody,
-} from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 
 import {
@@ -109,7 +104,7 @@ import {
 } from "./orgHelpers.js";
 
 export async function registerExportsRoutes(app: FastifyInstance, storage: StoragePort, notifications: NotificationPort) {
-  app.get("/org/:orgId/notebook/:notebookId/exports", async (request, reply) => {
+  app.get("/org/:orgId/notebook/:notebookId/exports", { schema: { querystring: trashedQuerySchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookAccess(user, orgId, notebookId);
@@ -194,7 +189,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     };
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/exports/save", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/exports/save", { schema: { body: exportLabelSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as {
       orgId: string;
@@ -325,7 +320,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
    * Generic notebook job enqueue. Compile shortcut below uses type "compile".
    * Progress/done/failed arrive on notebook SSE as job.*.
    */
-  app.post("/org/:orgId/notebook/:notebookId/jobs", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/jobs", { schema: { body: jobCreateSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const { role } = await assertNotebookWritable(user, orgId, notebookId);
@@ -444,7 +439,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
 
   // ── Compile export labels ───────────────────────────────────────────────
 
-  app.patch("/org/:orgId/notebook/:notebookId/exports/:exportId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/exports/:exportId", { schema: { body: exportLabelSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, exportId } = request.params as {
       orgId: string;
@@ -472,7 +467,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
 
   // ── Explicit PDF share links ────────────────────────────────────────────
 
-  app.get("/org/:orgId/notebook/:notebookId/share-links", async (request, reply) => {
+  app.get("/org/:orgId/notebook/:notebookId/share-links", { schema: { querystring: shareLinkQuerySchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookAccess(user, orgId, notebookId);
@@ -482,7 +477,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     return { links };
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/share-links", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/share-links", { schema: { body: shareLinkSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const nbSnap = await store().get(notebookPath(orgId, notebookId));
@@ -513,7 +508,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     }
   });
 
-  app.patch("/org/:orgId/notebook/:notebookId/share-links/:linkId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/share-links/:linkId", { schema: { body: shareLinkSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, linkId } = request.params as {
       orgId: string;
@@ -604,7 +599,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
         .sort((a, b) => Number((a as { order?: number }).order ?? 0) - Number((b as { order?: number }).order ?? 0));
     });
 
-    app.put(`/org/:orgId/${section}/:itemId`, async (request, reply) => {
+    app.put(`/org/:orgId/${section}/:itemId`, { schema: { body: catalogItemSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
       const user = getUser(request);
       const { orgId, itemId } = request.params as { orgId: string; itemId: string };
       await requireOrgMember(user, orgId, "admin");

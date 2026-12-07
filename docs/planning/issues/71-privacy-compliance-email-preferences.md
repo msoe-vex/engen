@@ -7,13 +7,14 @@
 ## Implementation approach
 
 - Reuse bundled fonts; document age, content rights, AI, storage, and future billing disclosures accurately.
-- Enforce email preferences at delivery and provide account controls and signed unsubscribe links; security messages remain mandatory.
+- Enforce email preferences at delivery and provide account controls and opaque unsubscribe links; security messages remain mandatory.
 - State upload-rights responsibilities in the Terms and provide an operator takedown procedure. Use the supplied copyright contact without claiming an unverified agent registration.
 - Test the implementation and update the relevant feature and operations documentation.
+- Replace signed unsubscribe links with opaque reusable tokens stored as hashes; keep previews non-mutating and invalidate older links on opt-in. Browser links use fragments; one-click email headers require a server-accessible token URL, which must be protected in logs.
 
 ## Current status
 
-Local implementation covers bundled fonts, age and upload-rights copy, email preferences and signed links, and audited takedowns for organization assets, notebook assets, and account avatars. The operator has chosen to use `accounts@msoevex.com` as the copyright contact for now without a formal DMCA agent designation; see the [takedown runbook](../../ops/runbooks/copyright-takedown.md). Production retention windows, existing exported-copy takedowns, and legal review remain follow-up items. The formal agent designation is not a completion requirement for this issue.
+Local implementation covers bundled fonts, age and upload-rights copy, email preferences and opaque links, and audited takedowns for organization assets, notebook assets, and account avatars. The operator has chosen to use `accounts@msoevex.com` as the copyright contact for now without a formal DMCA agent designation; see the [takedown runbook](../../ops/runbooks/copyright-takedown.md). Production retention windows, existing exported-copy takedowns, and legal review remain follow-up items. The formal agent designation is not a completion requirement for this issue.
 
 ## Goal
 Address privacy, legal compliance, and email-preference gaps across the website, Core API, and transactional emails.
@@ -49,7 +50,7 @@ Address privacy, legal compliance, and email-preference gaps across the website,
 - **Plan:**
   - **Backend (`services/core`):**
     - Add `emailPreferences` on `user/{uid}` (e.g., `{ productUpdates: boolean, orgInvites: boolean, judgeNotifications: boolean }`; security/verification/2FA emails remain mandatory).
-    - Add `GET /user/me/email-preferences` and `PATCH /user/me/email-preferences` (plus a signed-token `GET/POST /email/unsubscribe?token=...` endpoint so one-click unsubscribe works without logging in).
+    - Add `GET /user/me/email-preferences` and `PATCH /user/me/email-preferences`, plus opaque unsubscribe links that work without logging in.
     - Update `services/core/src/notifications/templates.ts` to include an **Unsubscribe / Email preferences** footer link on non-essential emails.
   - **Frontend (`website`):**
     - Add an **Email Preferences** section in `website/src/app/(app)/account/preferences/page.tsx` (or account settings) with toggles for each optional email category.

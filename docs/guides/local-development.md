@@ -157,7 +157,7 @@ cd ../infra && docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 - Compose sets `AUTH_FALLBACK=true`: bearer can be a plain uid (`service-admin`) or Firebase ID token.
 - `service-admin` is the local Service Administrator (`SERVICE_ADMIN_UID`).
 - Password reset uses Firebase Auth emulator (`sendPasswordResetEmail`). Social / link providers need Firebase console config (limited on emulator).
-- `NOTIFICATION_PROVIDER=console` logs invite + secondary-email verify messages; set `resend` + `RESEND_API_KEY` for prod.
+- `NOTIFICATION_PROVIDER=console` logs notification metadata without message bodies. For local testing only, `NOTIFICATION_LOG_BODY=1` prints bodies, which can expose verification links and codes; unsubscribe tokens remain redacted. Set `resend` + `RESEND_API_KEY` for production.
 - Compose sets `INTERNAL_SERVICE_SECRET=local-dev-secret` on Core, Collab, compile, and judge. Without it, internal routes return 403 unless you explicitly set `ALLOW_INSECURE_INTERNAL=1` (local only).
 
 See [api-contracts.md](../03-reference/api-contracts.md) for routes.
@@ -172,7 +172,7 @@ With the full stack up (`firebase gcs pubsub core collab compile judge website`)
 4. **Notebook share link** — Compile a PDF; on Compile → **Links**, create a share link bound to a version; copy `/o/<slug>/n/<key>`; opening the link should show the PDF (website → Core proxy, not a raw GCS URL).
 5. **Alumni** — Mark a member alumni; confirm they **still** have the same role-based access (label only — #61).
 6. **Member photo** — People → upload photo; avatar shows; public Members card uses `imageAssetId` when curated.
-7. **Secondary email** — Account → add secondary; verify via console-logged link (`?verifyEmail=`); invite matching accepts verified secondary.
+7. **Secondary email** — Account → add secondary; with `NOTIFICATION_LOG_BODY=1` in local development, verify via the console-logged link (`#token=`); invite matching accepts verified secondary. Treat the printed link as a credential. Links expire after 24 hours; use Send new link on the pending address to replace one.
 
 ## Handoff / continue later
 

@@ -1,65 +1,98 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { normalizeEmail } from "@engineering-notebook/shared";
 import { getDocumentStore } from "../db/documentStore.js";
+import { checkRateLimit, rateLimitReply } from "../http/rateLimit.js";
+import type { NotificationPort } from "./notificationPort.js";
 
 export const emailCategories = ["orgInvites", "commentMentions"] as const;
 export type EmailCategory = (typeof emailCategories)[number];
 export type EmailPreferences = Record<EmailCategory, boolean>;
 
-function path(email: string) {
-  return `emailPreference/${createHash("sha256").update(normalizeEmail(email)).digest("hex")}`;
-}
-
-function secret(): string {
-  const value = process.env.EMAIL_UNSUBSCRIBE_SECRET || process.env.INTERNAL_SERVICE_SECRET;
-  if (value) return value;
-  if (process.env.NODE_ENV === "production") throw new Error("EMAIL_UNSUBSCRIBE_SECRET or INTERNAL_SERVICE_SECRET is required");
-  return "local-development-email-unsubscribe-secret";
-}
+function hash(value: string) { return createHash("sha256").update(value).digest("hex"); }
+function preferencePath(email: string) { return `emailPreference/${hash(normalizeEmail(email))}`; }
+function generationKey(category: EmailCategory) { return `${category}Generation`; }
+function tokenPath(token: string) { return `emailUnsubscribeToken/${hash(token)}`; }
+function isToken(token: unknown): token is string { return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token); }
 
 export async function getEmailPreferences(email: string): Promise<EmailPreferences> {
-  const value = await getDocumentStore().get(path(email));
+  const value = await getDocumentStore().get(preferencePath(email));
   return { orgInvites: value?.orgInvites !== false, commentMentions: value?.commentMentions !== false };
 }
 
 export async function setEmailPreference(email: string, category: EmailCategory, enabled: boolean) {
-  await getDocumentStore().set(path(email), { [category]: enabled }, { merge: true });
+  await getDocumentStore().set(preferencePath(email), {
+    [category]: enabled,
+    ...(enabled ? { [generationKey(category)]: randomBytes(16).toString("hex") } : {}),
+  }, { merge: true });
 }
 
-export function createUnsubscribeToken(email: string, category: EmailCategory): string {
-  const payload = Buffer.from(JSON.stringify({ email: normalizeEmail(email), category })).toString("base64url");
-  const signature = createHmac("sha256", secret()).update(payload).digest("base64url");
-  return `${payload}.${signature}`;
-}
-
-export function readUnsubscribeToken(token: string): { email: string; category: EmailCategory } | null {
-  const [payload, signature, extra] = token.split(".");
-  if (!payload || !signature || extra) return null;
-  const expected = createHmac("sha256", secret()).update(payload).digest();
-  const actual = Buffer.from(signature, "base64url");
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
-  try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as { email?: unknown; category?: unknown };
-    if (typeof data.email !== "string" || !data.email || !emailCategories.includes(data.category as EmailCategory)) return null;
-    return { email: data.email, category: data.category as EmailCategory };
-  } catch { return null; }
-}
-
-export async function registerUnsubscribeRoutes(app: FastifyInstance) {
-  app.get("/email/unsubscribe", async (request, reply) => {
-    reply.header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer");
-    const token = (request.query as { token?: string }).token || "";
-    const data = readUnsubscribeToken(token);
-    if (!data) return reply.code(400).send({ error: "Invalid unsubscribe link" });
-    return { category: data.category };
+export async function createUnsubscribeToken(email: string, category: EmailCategory): Promise<string> {
+  const store = getDocumentStore();
+  const prefPath = preferencePath(email);
+  const preference = await store.get(prefPath);
+  const token = randomBytes(32).toString("base64url");
+  await store.set(tokenPath(token), {
+    preferenceId: prefPath.slice("emailPreference/".length), category,
+    generation: preference?.[generationKey(category)] ?? null,
   });
-  app.post("/email/unsubscribe", async (request, reply) => {
+  return token;
+}
+
+type TokenRecord = { preferenceId: string; category: EmailCategory; generation: string | null };
+function validRecord(value: Record<string, unknown> | null): value is Record<string, unknown> & TokenRecord {
+  return Boolean(value && typeof value.preferenceId === "string" && /^[a-f0-9]{64}$/.test(value.preferenceId) &&
+    emailCategories.includes(value.category as EmailCategory) && (value.generation === null || typeof value.generation === "string"));
+}
+
+export async function inspectUnsubscribeToken(token: unknown): Promise<EmailCategory | null> {
+  if (!isToken(token)) return null;
+  const store = getDocumentStore();
+  const data = await store.get(tokenPath(token));
+  if (!validRecord(data)) return null;
+  const preference = await store.get(`emailPreference/${data.preferenceId}`);
+  return (preference?.[generationKey(data.category)] ?? null) === data.generation ? data.category : null;
+}
+
+export async function consumeUnsubscribeToken(token: unknown): Promise<EmailCategory | null> {
+  if (!isToken(token)) return null;
+  return getDocumentStore().runTransaction(async (tx) => {
+    const recordPath = tokenPath(token);
+    const data = await tx.get(recordPath);
+    if (!validRecord(data)) return null;
+    const prefPath = `emailPreference/${data.preferenceId}`;
+    const preference = await tx.get(prefPath);
+    if ((preference?.[generationKey(data.category)] ?? null) !== data.generation) return null;
+    tx.set(prefPath, { [data.category]: false }, { merge: true });
+    return data.category;
+  });
+}
+
+export async function registerUnsubscribeRoutes(app: FastifyInstance, notifications?: NotificationPort) {
+  const schema = { body: { type: "object", required: ["token"], properties: { token: { type: "string", pattern: "^[A-Za-z0-9_-]{43}$" } }, additionalProperties: false } };
+  app.post("/email/unsubscribe/inspect", { schema }, async (request, reply) => {
     reply.header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer");
-    const token = (request.query as { token?: string }).token || "";
-    const data = readUnsubscribeToken(token);
-    if (!data) return reply.code(400).send({ error: "Invalid unsubscribe link" });
-    await setEmailPreference(data.email, data.category, false);
-    return { ok: true, category: data.category };
+    const category = await inspectUnsubscribeToken((request.body as { token: string }).token);
+    if (!category) return reply.code(400).send({ error: "Invalid unsubscribe link" });
+    return { category };
+  });
+  app.post("/email/unsubscribe", { schema }, async (request, reply) => {
+    reply.header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer");
+    const category = await consumeUnsubscribeToken((request.body as { token: string }).token);
+    if (!category) return reply.code(400).send({ error: "Invalid unsubscribe link" });
+    return { ok: true, category };
+  });
+  app.post("/email/unsubscribe/resend", { schema: { body: { type: "object", required: ["email", "category"], properties: { email: { type: "string", format: "email", maxLength: 320 }, category: { type: "string", enum: emailCategories } }, additionalProperties: false } } }, async (request, reply) => {
+    const { email, category } = request.body as { email: string; category: EmailCategory };
+    const ipLimit = checkRateLimit(`unsubscribe-resend:ip:${request.ip}`, { windowMs: 60 * 60 * 1000, max: 5 });
+    if (!ipLimit.ok) return rateLimitReply(reply, ipLimit);
+    const emailLimit = checkRateLimit(`unsubscribe-resend:email:${hash(normalizeEmail(email))}`, { windowMs: 60 * 60 * 1000, max: 3 });
+    if (!emailLimit.ok) return rateLimitReply(reply, emailLimit);
+    if (!notifications) return reply.code(503).send({ error: "Email unavailable" });
+    const site = (process.env.PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+    const link = `${site}/unsubscribe#token=${await createUnsubscribeToken(email, category)}`;
+    try { await notifications.send({ to: normalizeEmail(email), subject: "Your email preferences link", text: `Use this link to change your ${category === "orgInvites" ? "organization invitation" : "comment mention"} email preference:\n${link}\n` }); }
+    catch { request.log.warn("unsubscribe link resend failed"); return reply.code(502).send({ error: "Could not send email" }); }
+    return { ok: true };
   });
 }

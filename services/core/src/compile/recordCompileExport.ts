@@ -51,6 +51,11 @@ export async function recordCompilePreview(opts: {
   byteSize: number;
 }> {
   const { orgId, notebookId, storage, pdf } = opts;
+  if (pdf.subarray(0, 1024).indexOf("%PDF-") < 0) {
+    const error = new Error("Invalid PDF content") as Error & { statusCode: number };
+    error.statusCode = 400;
+    throw error;
+  }
   const ts = nowIso();
   const byteSize = pdf.byteLength;
   const latestKey = gcsKeys.exportPdf(orgId, notebookId, "latest");

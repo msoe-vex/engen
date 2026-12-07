@@ -28,6 +28,7 @@ export type SecondaryEmail = {
   verifiedAt?: string;
   /** Opaque verify token (server-only; omit from public responses when possible). */
   verifyToken?: string;
+  verifyExpiresAt?: string;
   addedAt: string;
 };
 

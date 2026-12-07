@@ -95,10 +95,11 @@ import {
   rateLimitReply,
 } from "../http/rateLimit.js";
 import {
-  entryCreateSchema,
-  entryPatchSchema,
   inviteCreateSchema,
-  parseBody,
+  memberCreateSchema,
+  memberPatchSchema,
+  nameSchema,
+  orgPatchSchema,
 } from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 
@@ -133,7 +134,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     }));
   });
 
-  app.post("/org", async (request, reply) => {
+  app.post("/org", { schema: { body: nameSchema } }, async (request, reply) => {
     const user = getUser(request);
     const body = request.body as { name?: string };
     const name = body.name?.trim();
@@ -183,7 +184,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     };
   });
 
-  app.patch("/org/:orgId", async (request, reply) => {
+  app.patch("/org/:orgId", { schema: { body: orgPatchSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
     await requireOrgMember(user, orgId, "admin");
@@ -301,7 +302,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     return store().query(teamsCollection(orgId));
   });
 
-  app.post("/org/:orgId/teams", async (request, reply) => {
+  app.post("/org/:orgId/teams", { schema: { body: nameSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
     await requireOrgMember(user, orgId, "admin");
@@ -331,7 +332,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     return { id: teamId, ...withoutId(snap) };
   });
 
-  app.patch("/org/:orgId/teams/:teamId", async (request, reply) => {
+  app.patch("/org/:orgId/teams/:teamId", { schema: { body: nameSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, teamId } = request.params as { orgId: string; teamId: string };
     await requireOrgMember(user, orgId, "admin");
@@ -446,7 +447,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     return rows.length;
   }
 
-  app.post("/org/:orgId/members", async (request, reply) => {
+  app.post("/org/:orgId/members", { schema: { body: memberCreateSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId } = request.params as { orgId: string };
     const callerRole = await requireOrgMember(user, orgId, "admin");
@@ -469,7 +470,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     return member;
   });
 
-  app.patch("/org/:orgId/members/:uid", async (request, reply) => {
+  app.patch("/org/:orgId/members/:uid", { schema: { body: memberPatchSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, uid } = request.params as { orgId: string; uid: string };
     const body = request.body as {
@@ -573,14 +574,18 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
     return { ok: true };
   });
 
-  app.post("/org/:orgId/invites", async (request, reply) => {
+  app.post("/org/:orgId/invites", { schema: { body: inviteCreateSchema }, preValidation: async (request) => {
+    const body = request.body;
+    if (body && typeof body === "object" && "expiresInDays" in body && typeof body.expiresInDays === "string" && body.expiresInDays.trim()) {
+      body.expiresInDays = Number(body.expiresInDays);
+    }
+  } }, async (request, reply) => {
     const user = getUser(request);
     const limited = limitInviteSend(user.uid);
     if (!limited.ok) return rateLimitReply(reply, limited);
     const { orgId } = request.params as { orgId: string };
     const callerRole = await requireOrgMember(user, orgId, "admin");
-    const body = parseBody(inviteCreateSchema, request.body, reply);
-    if (!body) return;
+    const body = request.body as { email?: string; role?: OrgRole; expiresInDays?: number };
     const role: OrgRole = body.role === "owner" || body.role === "admin" ? body.role : "member";
     if (role === "owner" && callerRole !== "owner" && !isServiceAdmin(user)) {
       return reply.code(403).send({ error: "only owners can create owner invites" });
@@ -607,7 +612,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       const site = (process.env.PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
       try {
         if ((await getEmailPreferences(invite.email)).orgInvites) {
-          const unsubscribeUrl = `${site}/unsubscribe?token=${encodeURIComponent(createUnsubscribeToken(invite.email, "orgInvites"))}`;
+          const unsubscribeUrl = `${site}/unsubscribe#token=${await createUnsubscribeToken(invite.email, "orgInvites")}`;
           await notifications.send({
             to: invite.email,
             template: "org_invite",

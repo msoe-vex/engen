@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import {
   Button,
@@ -13,13 +13,14 @@ import { cloudApi } from "@/lib/api/api";
 import { authClient } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 import { showNotification } from "@/components/overlays/Notification";
+import { takeSecondaryEmailToken } from "@/lib/auth/secondaryEmailVerification";
 
 type Secondary = { email: string; verified: boolean; verifiedAt?: string; addedAt?: string };
 
 export default function AccountProfilePage() {
   const router = useRouter();
   const { data: session } = useAppSession();
-  const searchParams = useSearchParams();
+  const lastVerificationToken = useRef<string | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [initialDisplayName, setInitialDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -97,8 +98,11 @@ export default function AccountProfilePage() {
   }, [session?.user, refreshProfile]);
 
   useEffect(() => {
-    const token = searchParams.get("verifyEmail");
-    if (!token) return;
+    const url = new URL(window.location.href);
+    const token = takeSecondaryEmailToken(url);
+    if (!token || lastVerificationToken.current === token) return;
+    lastVerificationToken.current = token;
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     void cloudApi
       .verifySecondaryEmail(token)
       .then(() => {
@@ -106,7 +110,7 @@ export default function AccountProfilePage() {
         return refreshProfile();
       })
       .catch((err) => showNotification((err as Error).message, "error"));
-  }, [searchParams, refreshProfile]);
+  }, [refreshProfile]);
 
   const isDirty = displayName.trim() !== initialDisplayName.trim();
 
@@ -323,6 +327,12 @@ export default function AccountProfilePage() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
+                {!s.verified && <Button size="sm" variant="secondary" disabled={saving} onClick={async () => {
+                  setSaving(true);
+                  try { await cloudApi.resendSecondaryEmail(s.email); showNotification(`Verification email sent to ${s.email}.`, "success"); }
+                  catch (err) { showNotification((err as Error).message, "error"); }
+                  finally { setSaving(false); }
+                }}>Send new link</Button>}
                 {s.verified && s.email !== email && (
                   <Button
                     size="sm"

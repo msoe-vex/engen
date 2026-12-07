@@ -1,81 +1,201 @@
-import { z } from "zod";
-import type { FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 
-export function parseBody<T>(
-  schema: z.ZodType<T>,
-  body: unknown,
-  reply: FastifyReply
-): T | null {
-  const parsed = schema.safeParse(body ?? {});
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const message = issue
-      ? `${issue.path.join(".") || "body"}: ${issue.message}`
-      : "invalid body";
-    reply.code(400).send({ error: message, code: "validation_error" });
-    return null;
-  }
-  return parsed.data;
+const stringOrNull = (maxLength: number) => ({ anyOf: [{ type: "string", maxLength }, { type: "null" }] });
+const stringArray = (maxItems: number, maxLength: number) => ({ type: "array", maxItems, items: { type: "string", maxLength } });
+
+const entryProperties = {
+  title: { type: "string", maxLength: 500 },
+  authors: stringArray(64, 200),
+  phase: stringOrNull(120), date: { type: "string", maxLength: 32 },
+  folderId: stringOrNull(128), order: { type: "number" }, explorerOrder: { type: "number" },
+  isTemplate: { type: "boolean" }, tipTapJson: {},
+};
+
+export const entryCreateSchema = { type: "object", properties: { ...entryProperties, id: { type: "string", minLength: 1, maxLength: 128, pattern: "^(?!\\.{1,2}$)[^/]+$" } }, additionalProperties: false };
+export const entryPatchSchema = { type: "object", properties: {
+  ...entryProperties, hidden: { type: "boolean" }, deletedAt: { anyOf: [{ type: "string" }, { type: "null" }] },
+  assetIds: { type: "array", maxItems: 500, items: { type: "string", minLength: 1, maxLength: 128 } },
+  resources: { type: "object", additionalProperties: true }, references: stringArray(500, 500),
+  openCommentCount: { type: "integer", minimum: 0 }, commentCount: { type: "integer", minimum: 0 },
+}, additionalProperties: false };
+export const inviteCreateSchema = { type: "object", properties: {
+  email: { anyOf: [{ type: "string", format: "email" }, { const: "" }] },
+  role: { enum: ["owner", "admin", "member"] }, expiresInDays: { type: "integer", minimum: 1, maximum: 90 },
+}, additionalProperties: false };
+export const secondaryEmailSchema = { type: "object", required: ["email"], properties: { email: { type: "string", format: "email" } }, additionalProperties: false };
+export const secondaryEmailVerifySchema = { type: "object", required: ["token"], properties: { token: { type: "string", minLength: 8, maxLength: 200 } }, additionalProperties: false };
+
+export const assetCreateSchema = { type: "object", properties: {
+  contentType: { type: "string", minLength: 1, maxLength: 255 },
+  byteSize: { type: "integer", minimum: 0 },
+  usedByEntryId: { type: "string", minLength: 1, maxLength: 128 },
+}, additionalProperties: false };
+export const memberCreateSchema = { type: "object", required: ["uid"], properties: {
+  uid: { type: "string", minLength: 1, maxLength: 128 }, email: { type: "string", maxLength: 320 },
+  role: { enum: ["owner", "admin", "member"] },
+}, additionalProperties: false };
+export const memberPatchSchema = { type: "object", properties: {
+  role: { enum: ["owner", "admin", "member"] }, status: { enum: ["active", "alumni"] },
+  imageAssetId: stringOrNull(128), displayName: { type: "string", maxLength: 200 },
+  title: stringOrNull(200), public: { type: ["boolean", "null"] },
+}, additionalProperties: false };
+export const entryReorderSchema = { type: "object", required: ["mode", "orderedIds"], properties: {
+  mode: { enum: ["explorer", "day"] },
+  orderedIds: { type: "array", minItems: 1, maxItems: 10000, items: { type: "string", minLength: 1, maxLength: 128 } },
+  folderId: stringOrNull(128), date: { type: "string", maxLength: 32 },
+}, additionalProperties: false };
+
+const notebookAccess = { type: "object", required: ["mode"], properties: {
+  mode: { enum: ["org", "restricted"] }, teamIds: stringArray(200, 128), userIds: stringArray(200, 128),
+}, additionalProperties: false };
+const phase = { type: "object", properties: {
+  name: { type: "string", maxLength: 500 }, description: { type: "string", maxLength: 5000 },
+  iconName: { type: "string", maxLength: 128 }, color: { type: "string", maxLength: 64 },
+  order: { type: "number" }, deletedAt: stringOrNull(64),
+}, additionalProperties: true };
+const folder = { type: "object", properties: {
+  name: { type: "string", maxLength: 500 }, parentId: stringOrNull(128), order: { type: "number" },
+}, additionalProperties: true };
+export const notebookCreateSchema = { type: "object", properties: {
+  name: { type: "string", maxLength: 500 }, title: { type: "string", maxLength: 500 },
+  subtitle: { type: "string", maxLength: 1000 }, logoAssetId: { type: "string", maxLength: 128 },
+  access: notebookAccess,
+}, additionalProperties: false };
+export const notebookPatchSchema = { type: "object", properties: {
+  ...notebookCreateSchema.properties,
+  folders: { type: "object", additionalProperties: folder }, phases: { type: "object", additionalProperties: phase },
+  contributorUids: stringArray(500, 128), latestExportId: stringOrNull(128), publicExportId: stringOrNull(128),
+  publicKey: stringOrNull(128), archivedAt: stringOrNull(64), publicAccess: { enum: ["off", "unlisted", "public"] },
+  revokePublic: { type: "boolean" },
+}, additionalProperties: false };
+export const folderSchema = { type: "object", properties: folder.properties, additionalProperties: false };
+export const commentCreateSchema = { type: "object", required: ["body"], properties: {
+  body: { type: "string", minLength: 1, maxLength: 20000 }, anchorQuote: { type: "string", maxLength: 5000 },
+  id: { type: "string", minLength: 1, maxLength: 128, pattern: "^(?!\\.{1,2}$)[^/]+$" },
+  mentionedUids: stringArray(200, 128),
+}, additionalProperties: false };
+export const commentPatchSchema = { type: "object", properties: {
+  body: { type: "string", minLength: 1, maxLength: 20000 }, resolved: { type: "boolean" },
+}, additionalProperties: false };
+export const shareLinkSchema = { type: "object", properties: {
+  name: { type: "string", maxLength: 500 }, exportId: { type: "string", maxLength: 128 },
+  visibility: { enum: ["unlisted", "public"] },
+}, additionalProperties: false };
+export const profilePatchSchema = { type: "object", properties: {
+  displayName: { type: "string", maxLength: 500 }, imageAssetId: stringOrNull(128),
+  preferences: { type: "object" },
+}, additionalProperties: false };
+const shortText = { type: "string", maxLength: 500 };
+export const nameSchema = { type: "object", properties: { name: shortText }, additionalProperties: false };
+export const orgPatchSchema = { type: "object", properties: {
+  name: shortText, slug: { type: "string", maxLength: 128 }, publicPage: { type: "object", properties: {
+    visibility: { enum: ["public", "hidden"] }, about: { type: "string", maxLength: 20000 },
+    mission: { type: "string", maxLength: 20000 }, logoAssetId: { type: "string", maxLength: 128 },
+    announcement: { type: "object", properties: { text: shortText, href: shortText }, additionalProperties: false },
+    cta: { type: "object", properties: { title: shortText, body: shortText, joinUrl: shortText, donateUrl: shortText }, additionalProperties: false },
+    sections: { type: "object", properties: Object.fromEntries(["about", "donors", "projects", "events", "members", "social", "publications"].map((key) => [key, { type: "boolean" }])), additionalProperties: false },
+  }, additionalProperties: false },
+}, additionalProperties: false };
+export const profileBootstrapSchema = { type: "object", properties: { displayName: shortText }, additionalProperties: false };
+export const emailPreferencesSchema = { type: "object", minProperties: 1, properties: {
+  orgInvites: { type: "boolean" }, commentMentions: { type: "boolean" },
+}, additionalProperties: true };
+const rubricLevel = { type: "object", properties: {
+  id: shortText, label: shortText, description: { type: "string", maxLength: 4000 }, points: { type: "number" },
+}, additionalProperties: false };
+const rubricCategory = { type: "object", properties: {
+  id: shortText, name: shortText, section: shortText, description: { type: "string", maxLength: 4000 },
+  maxPoints: { type: "number" }, levels: { type: "array", maxItems: 100, items: rubricLevel },
+}, additionalProperties: false };
+export const rubricEditSchema = { type: "object", properties: {
+  name: shortText, matrix: { type: "object", properties: {
+    title: shortText, sourceName: shortText, totalMaxPoints: { type: "number" },
+    categories: { type: "array", maxItems: 500, items: rubricCategory },
+  }, additionalProperties: false },
+}, additionalProperties: false };
+const inferenceProperties = {
+  inference: { enum: ["vertex", "byok"] },
+  byok: { type: "object", properties: {
+    provider: { enum: ["openai", "anthropic", "gemini"] },
+    apiKey: { type: "string", maxLength: 4096 }, model: { type: "string", maxLength: 200 },
+  }, additionalProperties: false },
+};
+export const inferenceSchema = { type: "object", properties: inferenceProperties, additionalProperties: false };
+export const judgeSchema = { type: "object", properties: { ...inferenceProperties, rubricId: { type: "string", maxLength: 128 } }, additionalProperties: false };
+export const catalogItemSchema = { type: "object", properties: {
+  id: shortText, name: shortText, title: shortText, label: shortText, url: shortText, tier: shortText,
+  season: shortText, summary: { type: "string", maxLength: 20000 }, highlights: stringArray(200, 1000),
+  externalUrl: shortText, kind: shortText, location: shortText, date: shortText, day: shortText, time: shortText,
+  imageAssetId: stringOrNull(128), order: { type: "number" }, public: { type: "boolean" }, updatedAt: shortText,
+}, additionalProperties: false };
+export const paginationQuerySchema = { type: "object", properties: {
+  limit: { type: "string", pattern: "^[0-9]{1,3}$" }, cursor: { type: "string", maxLength: 1000 },
+}, additionalProperties: false };
+export const adminLogQuerySchema = { type: "object", properties: Object.fromEntries(
+  ["service", "severity", "search", "since", "until", "limit", "pageToken"].map((key) => [key, { type: "string", maxLength: 1000 }])
+), additionalProperties: false };
+export const adminUserPatchSchema = { type: "object", properties: {
+  platformRole: { enum: ["service_admin", null] }, displayName: shortText,
+  grants: { type: "object", properties: { platformAi: { type: "boolean" } }, additionalProperties: false },
+}, additionalProperties: false };
+export const takedownSchema = { type: "object", required: ["reason"], properties: {
+  orgId: shortText, notebookId: shortText, assetId: shortText, uid: shortText,
+  reason: { type: "string", minLength: 1, maxLength: 500 },
+}, additionalProperties: false };
+export const exportLabelSchema = { type: "object", properties: { label: stringOrNull(500) }, additionalProperties: false };
+export const jobCreateSchema = { type: "object", properties: {
+  type: { type: "string", minLength: 1, maxLength: 128 }, resourceKey: { type: "string", maxLength: 500 }, payload: { type: "object" },
+}, additionalProperties: false };
+export const trashedQuerySchema = { type: "object", properties: { trashed: { type: "string", maxLength: 16 } }, additionalProperties: false };
+export const shareLinkQuerySchema = { type: "object", properties: { includeRevoked: { type: "string", maxLength: 16 } }, additionalProperties: false };
+export const rubricUploadQuerySchema = { type: "object", properties: { name: { type: "string", maxLength: 500 } }, additionalProperties: false };
+export const publicPdfQuerySchema = { type: "object", properties: { json: { type: "string", maxLength: 16 } }, additionalProperties: false };
+export const notebookMemberSchema = { type: "object", properties: {
+  id: { type: "string", minLength: 1, maxLength: 128, pattern: "^(?!\\.{1,2}$)[^/]+$" },
+  name: shortText, role: shortText, order: { type: "number" }, imageAssetId: stringOrNull(128), orgMemberUid: stringOrNull(128),
+}, additionalProperties: false };
+export const aiRequestSchema = { type: "object", properties: {
+  provider: { enum: ["vertex", "openai", "anthropic", "gemini"] }, prompt: { type: "string", maxLength: 2_000_000 },
+  system: { type: "string", maxLength: 1_000_000 }, model: shortText, temperature: { type: "number" },
+  apiKey: { type: "string", maxLength: 4096 }, baseUrl: { type: "string", maxLength: 2048 },
+  messages: { type: "array", maxItems: 1000, items: { type: "object", properties: { role: shortText, content: { type: "string", maxLength: 2_000_000 } }, additionalProperties: false } },
+}, additionalProperties: false };
+export const entryContentSchema = { type: "object", properties: {
+  type: { type: "string", maxLength: 128 }, content: { type: "array", items: { type: "object" } },
+}, additionalProperties: true };
+
+const internalId = { type: "string", minLength: 1, maxLength: 512, pattern: "^(?!\\.{1,2}$)[^/]+$" };
+const workerProperties = {
+  orgId: internalId, notebookId: internalId, entryId: internalId, jobId: internalId, rubricId: internalId, judgmentId: internalId,
+  assetId: internalId, exportId: internalId, key: { type: "string", minLength: 1, maxLength: 2048 },
+  status: { type: "string", maxLength: 4000 }, stage: { type: "string", maxLength: 500 },
+  detail: { type: "string", maxLength: 20000 }, error: { type: "string", maxLength: 20000 },
+  progress: { type: "number" }, result: { type: "object" },
+};
+export function workerSchema(required: string[], allowed: Array<keyof typeof workerProperties>) {
+  return { type: "object", required, properties: Object.fromEntries(allowed.map((key) => [key, workerProperties[key]])), additionalProperties: false };
 }
-
-export const inviteCreateSchema = z.object({
-  email: z
-    .union([z.string().email(), z.literal(""), z.undefined()])
-    .optional()
-    .transform((v) => (v ? v : undefined)),
-  role: z.enum(["owner", "admin", "member"]).optional(),
-  expiresInDays: z.coerce.number().int().min(1).max(90).optional(),
-});
-
-export const secondaryEmailSchema = z.object({
-  email: z.string().trim().email(),
-});
-
-export const secondaryEmailVerifySchema = z.object({
-  token: z.string().trim().min(8).max(200),
-});
-
-export const notebookAccessSchema = z.object({
-  mode: z.enum(["org", "restricted"]).optional(),
-  teamIds: z.array(z.string().min(1).max(128)).max(200).optional(),
-  userIds: z.array(z.string().min(1).max(128)).max(500).optional(),
-});
-
-export const entryCreateSchema = z.object({
-  title: z.string().max(500).optional(),
-  authors: z.array(z.string().max(200)).max(64).optional(),
-  phase: z.string().max(120).nullable().optional(),
-  date: z.string().max(32).optional(),
-  folderId: z.string().max(128).nullable().optional(),
-  order: z.number().optional(),
-  explorerOrder: z.number().optional(),
-  isTemplate: z.boolean().optional(),
-  tipTapJson: z.unknown().optional(),
-});
-
-export const entryPatchSchema = entryCreateSchema
-  .partial()
-  .extend({
-    hidden: z.boolean().optional(),
-    deletedAt: z.string().nullable().optional(),
-    assetIds: z.array(z.string().min(1).max(128)).max(500).optional(),
-    resources: z.record(z.string(), z.unknown()).optional(),
-    references: z.array(z.string()).max(500).optional(),
-    openCommentCount: z.number().int().optional(),
-    commentCount: z.number().int().optional(),
+const nullableText = stringOrNull(500);
+export const judgeResultSchema = { type: "object", properties: {
+  rubricId: internalId, rubricName: { type: "string", maxLength: 500 }, jobId: internalId,
+  matrix: rubricEditSchema.properties.matrix,
+  categories: { type: "array", maxItems: 500, items: { type: "object", properties: {
+    categoryId: nullableText, categoryName: nullableText, awardedPoints: { type: "number" }, maxPoints: { type: "number" },
+    levelId: nullableText, levelLabel: nullableText, rationale: { type: "string", maxLength: 20000 }, entryIds: stringArray(1000, 512),
+  }, additionalProperties: false } },
+  totalPoints: { type: "number" }, totalMaxPoints: { type: "number" }, summary: { type: "string", maxLength: 200000 },
+  status: { enum: ["running", "completed", "failed"] }, error: { type: "string", maxLength: 20000 },
+  updatedAt: { type: "string", maxLength: 64 }, deletedAt: stringOrNull(64),
+}, additionalProperties: false };
+/** Apply basic bounds to every declared route parameter; route schemas may be stricter. */
+export function registerRouteParameterValidation(app: FastifyInstance) {
+  app.addHook("onRoute", (route) => {
+    const names = [...route.url.matchAll(/:([A-Za-z][A-Za-z0-9_]*)/g)].map((match) => match[1]);
+    if (route.url.includes("*")) names.push("*");
+    if (!names.length || route.schema?.params) return;
+    const properties = Object.fromEntries(names.map((name) => [name, name === "*" || (name === "collection" && route.url.startsWith("/internal/metadata/"))
+      ? { type: "string", minLength: 1, maxLength: 2048 }
+      : { type: "string", minLength: 1, maxLength: 512, pattern: "^(?!\\.{1,2}$)[^/]+$" }]));
+    route.schema = { ...route.schema, params: { type: "object", required: names, properties } };
   });
-
-export const judgeScoreSchema = z.object({
-  rubricId: z.string().trim().min(1).max(128),
-  byok: z
-    .object({
-      provider: z.enum(["openai", "anthropic", "gemini"]),
-      apiKey: z.string().min(1).max(4096),
-      model: z.string().min(1).max(200),
-    })
-    .optional(),
-});
-
-export const adminGrantSchema = z.object({
-  platformAi: z.boolean().optional(),
-});
+}

@@ -21,7 +21,32 @@ import { getFirestore } from "./firestore.js";
 
 const FIRESTORE_BATCH_LIMIT = 450;
 
-export class FirestoreDocumentStore implements DocumentStore {
+export interface DocumentTransaction {
+  get(path: string): Promise<DocumentData | null>;
+  set(path: string, data: DocumentData, opts?: { merge?: boolean }): void;
+  delete(path: string): void;
+}
+
+export interface CoreDocumentStore extends DocumentStore {
+  /** Atomic read/write operation. The callback can run more than once. */
+  runTransaction<T>(callback: (transaction: DocumentTransaction) => Promise<T>): Promise<T>;
+}
+
+export class FirestoreDocumentStore implements CoreDocumentStore {
+  async runTransaction<T>(callback: (transaction: DocumentTransaction) => Promise<T>): Promise<T> {
+    const db = getFirestore();
+    return db.runTransaction((tx) => callback({
+      async get(path) {
+        const snapshot = await tx.get(db.doc(path));
+        return snapshot.exists ? { id: snapshot.id, ...(snapshot.data() as DocumentData) } : null;
+      },
+      set(path, data, opts) {
+        const { id: _id, ...rest } = data;
+        tx.set(db.doc(path), rest, { merge: opts?.merge ?? false });
+      },
+      delete(path) { tx.delete(db.doc(path)); },
+    }));
+  }
   async count(collectionPath: string, opts?: { where?: DocumentWhere[] }): Promise<number> {
     let ref: Query = getFirestore().collection(collectionPath);
     for (const clause of opts?.where ?? []) {
@@ -94,13 +119,13 @@ export class FirestoreDocumentStore implements DocumentStore {
   }
 }
 
-let store: DocumentStore | null = null;
+let store: CoreDocumentStore | null = null;
 
-export function getDocumentStore(): DocumentStore {
+export function getDocumentStore(): CoreDocumentStore {
   if (!store) store = new FirestoreDocumentStore();
   return store;
 }
 
-export function setDocumentStore(customStore: DocumentStore | null): void {
+export function setDocumentStore(customStore: CoreDocumentStore | null): void {
   store = customStore;
 }

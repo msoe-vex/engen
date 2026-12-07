@@ -17,6 +17,8 @@ Browser (website)
 
 Core path style: **no `/v1/` prefix** (`/orgs/...`, `/ai/...`, `/health`, `/internal/...`).
 
+Core validates structured request bodies and query strings with Fastify JSON Schema and bounds route parameters. Invalid requests return 400; JSON values are not implicitly coerced except where explicitly documented, such as numeric invite expiration. Fastify removes unknown properties from schemas that disallow them. Binary routes validate their stream separately: `BODY_LIMIT_BYTES` applies to both declared and chunked bodies, and a rubric upload also has a 20 MiB limit. Compiled PDF uploads must contain a PDF header in the first 1024 bytes.
+
 ## Website Next.js routes (`website/src/app/api`)
 
 | Route today | Role | Disposition |
@@ -60,6 +62,7 @@ Auth: `Authorization: Bearer <Firebase ID token | local uid>`
 - `PUT /user/me/avatar` — binary image upload for account default photo; `GET /user/me/avatar/url`; `DELETE /user/me/avatar`
 - `POST /user/me/secondary-emails` `{ email }` — rejects **409 `email_taken`** if the address is another account’s primary or verified secondary (or already claimed); sends verify via `NotificationPort`
 - `POST /user/me/secondary-emails/verify` `{ token }`
+- `POST /user/me/secondary-emails/resend` `{ email }` — replaces the unverified address's token and sends a link valid for 24 hours
 - `DELETE /user/me/secondary-emails/:email` — releases the email uniqueness claim
 
 ### Organizations
@@ -264,7 +267,9 @@ Former `services/agents` deleted. Vertex proxy lives on Core; notebook Judge liv
 
 ### Email preferences
 
-`GET|PATCH /user/me/email-preferences` reads or updates optional email categories for the verified account email. `GET /email/unsubscribe?token=…` validates a signed category-specific link without changing the preference; `POST` to the same URL applies the opt-out. Security and verification emails do not use these preferences.
+`GET|PATCH /user/me/email-preferences` reads or updates optional email categories for the verified account email. `POST /email/unsubscribe/inspect` checks an opaque token without changing the preference; `POST /email/unsubscribe` applies the opt-out. Both take `{ token }` in the request body. Tokens do not expire, repeated opt-outs succeed, and old tokens become invalid when the category is re-enabled. Security and verification emails do not use these preferences.
+
+`POST /email/unsubscribe/resend` accepts `{ email, category }` to send a new link, subject to per-IP and per-address rate limits. The website's `POST /api/email/unsubscribe?token=...` accepts the RFC 8058 form field `List-Unsubscribe=One-Click` and forwards the token to Core. The URL is a credential and requires HTTPS.
 
 ### `POST /admin/asset-takedowns`
 

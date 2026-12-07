@@ -298,6 +298,7 @@ export const cloudApi = {
       "/user/me/secondary-emails/verify",
       { method: "POST", body: JSON.stringify({ token }) }
     ),
+  resendSecondaryEmail: (email: string) => coreFetch<{ ok: boolean }>("/user/me/secondary-emails/resend", { method: "POST", body: JSON.stringify({ email }) }),
   removeSecondaryEmail: (email: string) =>
     coreFetch<{ secondaryEmails: Array<{ email: string; verified: boolean }> }>(
       `/user/me/secondary-emails/${encodeURIComponent(email)}`,

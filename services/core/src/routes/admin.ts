@@ -5,6 +5,7 @@ import { getDocumentStore } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
 import { requireServiceAdmin } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
+import { adminLogQuerySchema, adminUserPatchSchema, paginationQuerySchema, takedownSchema } from "../http/validate.js";
 import { getMetrics } from "../metrics/store.js";
 import { cascadeDeleteUser } from "./cascades.js";
 import { createLoggingPort, type LoggingPort } from "../logging/loggingPort.js";
@@ -13,7 +14,7 @@ import type { StoragePort } from "../storage/storagePort.js";
 export async function registerAdminRoutes(app: FastifyInstance, logging?: LoggingPort, storage?: StoragePort) {
   const logs = logging ?? createLoggingPort();
 
-  app.post("/admin/asset-takedowns", async (request, reply) => {
+  app.post("/admin/asset-takedowns", { schema: { body: takedownSchema } }, async (request, reply) => {
     const user = getUser(request);
     requireServiceAdmin(user);
     if (!storage) return reply.code(503).send({ error: "storage unavailable" });
@@ -52,7 +53,7 @@ export async function registerAdminRoutes(app: FastifyInstance, logging?: Loggin
     }
   });
 
-  app.get("/admin/logs", async (request) => {
+  app.get("/admin/logs", { schema: { querystring: adminLogQuerySchema } }, async (request) => {
     requireServiceAdmin(getUser(request));
     const q = request.query as {
       service?: string;
@@ -85,7 +86,7 @@ export async function registerAdminRoutes(app: FastifyInstance, logging?: Loggin
     };
   });
 
-  app.get("/admin/users", async (request) => {
+  app.get("/admin/users", { schema: { querystring: paginationQuerySchema } }, async (request) => {
     requireServiceAdmin(getUser(request));
     const q = request.query as { limit?: string; cursor?: string };
     const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
@@ -152,7 +153,7 @@ export async function registerAdminRoutes(app: FastifyInstance, logging?: Loggin
     };
   });
 
-  app.patch("/admin/users/:uid", async (request, reply) => {
+  app.patch("/admin/users/:uid", { schema: { body: adminUserPatchSchema } }, async (request, reply) => {
     const caller = getUser(request);
     requireServiceAdmin(caller);
     const { uid } = request.params as { uid: string };
@@ -231,7 +232,7 @@ export async function registerAdminRoutes(app: FastifyInstance, logging?: Loggin
     return { status: "deleted", uid };
   });
 
-  app.get("/admin/orgs", async (request) => {
+  app.get("/admin/orgs", { schema: { querystring: paginationQuerySchema } }, async (request) => {
     requireServiceAdmin(getUser(request));
     const q = request.query as { limit?: string; cursor?: string };
     const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);

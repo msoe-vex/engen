@@ -95,8 +95,10 @@ import {
 import {
   entryCreateSchema,
   entryPatchSchema,
-  inviteCreateSchema,
-  parseBody,
+  entryReorderSchema,
+  entryContentSchema,
+  commentCreateSchema,
+  commentPatchSchema,
 } from "../http/validate.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 
@@ -124,7 +126,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
    * - explorer: `explorerOrder` (+ optional `folderId`) within a folder
    * - day: `order` (+ optional `date`) within a calendar day
    */
-  app.post("/org/:orgId/notebook/:notebookId/entry/reorder", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/entry/reorder", { schema: { body: entryReorderSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookWritable(user, orgId, notebookId);
@@ -175,13 +177,11 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
     return { ok: true, mode, orderedIds };
   });
 
-  app.post("/org/:orgId/notebook/:notebookId/entries", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/entries", { schema: { body: entryCreateSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookWritable(user, orgId, notebookId);
-    const parsed = parseBody(entryCreateSchema, request.body, reply);
-    if (!parsed) return;
-    const body = parsed as Partial<EntryMetadata> & { id?: string };
+    const body = request.body as Partial<EntryMetadata> & { id?: string };
     const id = (request.body as { id?: string } | undefined)?.id || randomUUID();
     const ts = nowIso();
     const tipTapGcsPath = gcsKeys.tipTap(orgId, notebookId, id);
@@ -232,7 +232,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
     return snap;
   });
 
-  app.patch("/org/:orgId/notebook/:notebookId/entry/:entryId", async (request, reply) => {
+  app.patch("/org/:orgId/notebook/:notebookId/entry/:entryId", { schema: { body: entryPatchSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, entryId } = request.params as {
       orgId: string;
@@ -240,9 +240,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
       entryId: string;
     };
     await assertNotebookWritable(user, orgId, notebookId);
-    const parsedBody = parseBody(entryPatchSchema, request.body, reply);
-    if (!parsedBody) return;
-    const body = parsedBody as Partial<EntryMetadata>;
+    const body = request.body as Partial<EntryMetadata>;
     const refPath = entryPath(orgId, notebookId, entryId);
     const snap = await store().get(refPath);
     if (!snap) return reply.code(404).send({ error: "not found" });
@@ -483,6 +481,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
 
   app.post(
     "/org/:orgId/notebook/:notebookId/entry/:entryId/comments",
+    { schema: { body: commentCreateSchema } },
     async (request, reply) => {
       const user = getUser(request);
       const { orgId, notebookId, entryId } = request.params as {
@@ -545,7 +544,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
           if (!to) continue;
           try {
             if (!(await getEmailPreferences(to)).commentMentions) continue;
-            const unsubscribeUrl = `${site}/unsubscribe?token=${encodeURIComponent(createUnsubscribeToken(to, "commentMentions"))}`;
+            const unsubscribeUrl = `${site}/unsubscribe#token=${await createUnsubscribeToken(to, "commentMentions")}`;
             await notifications.send({
               to,
               template: "comment_mention",
@@ -572,6 +571,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
 
   app.patch(
     "/org/:orgId/notebook/:notebookId/entry/:entryId/comments/:commentId",
+    { schema: { body: commentPatchSchema } },
     async (request, reply) => {
       const user = getUser(request);
       const { orgId, notebookId, entryId, commentId } = request.params as {
@@ -660,7 +660,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
     return JSON.parse(buf.toString("utf8"));
   });
 
-  app.put("/org/:orgId/notebook/:notebookId/entry/:entryId/content", async (request, reply) => {
+  app.put("/org/:orgId/notebook/:notebookId/entry/:entryId/content", { schema: { body: entryContentSchema } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, entryId } = request.params as {
       orgId: string;

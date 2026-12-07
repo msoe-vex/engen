@@ -21,7 +21,7 @@ Core sends **application** notifications (email first) through a **`Notification
 - Org **invite** email (optional branded) when an invite is created with an email address  
 - **Secondary email** verification messages (see [FR-auth](./FR-auth.md))  
 - **Comment @mention** (`comment_mention`) when a member is mentioned on an entry comment  
-- Account Preferences controls organization invitation and comment mention email. Invite and mention messages include a signed unsubscribe link that works without an account. Viewing the link does not change preferences; the recipient confirms the unsubscribe. Verification and security emails remain mandatory.
+- Account Preferences controls organization invitation and comment mention email. Invite and mention messages include an opaque unsubscribe link that works without an account. Inspecting the link does not change preferences; confirmation applies the opt-out atomically. Links do not expire, repeated opt-outs succeed, and older links for a category become invalid when that category is re-enabled. Verification and security emails remain mandatory and have no unsubscribe links or headers.
 - Optional: compile/judge **job completed** email when the user opts in (Account preferences — later)  
 - Password reset / primary email verification may stay on the IdP in v1; if product owns them, they use this port with one template source
 
@@ -43,7 +43,10 @@ Core sends **application** notifications (email first) through a **`Notification
 
 ## Data and APIs
 
-- `GET|PATCH /user/me/email-preferences` manages the verified account email's preferences. `GET|POST /email/unsubscribe?token=…` validates and applies a signed category-specific opt-out. A hashed normalized email key stores choices, including for recipients who do not have accounts.
+- `GET|PATCH /user/me/email-preferences` manages the verified account email's preferences. A browser-only URL fragment carries the opaque token; `POST /email/unsubscribe/inspect` checks it without mutation and `POST /email/unsubscribe` applies the opt-out, each with `{ token }` in the body. A hash of the token identifies its record; a hashed normalized email key stores choices, including for recipients who do not have accounts. The page offers a rate-limited new-link request using an email address and category.
+- Signed unsubscribe links from the previous implementation no longer work after this change. Recipients can use a new email link or account preferences. Do not enable email click tracking that rewrites links and exposes their fragments to a tracking service.
+- Secondary-email verification links use `#token=...` and expire after 24 hours. Account settings can resend a link to an unverified address, replacing its previous token. Older links need to be replaced.
+- Optional emails sent through Resend include RFC 8058 one-click headers. The website accepts the mail client's form POST and forwards the token to Core; the ordinary email footer still opens a confirmation page. Production delivery requires a public HTTPS app URL and DKIM signing that covers both headers; verify the delivered message with the email provider.
 - Optional later: admin “resend invite email”
 
 ## Non-goals
