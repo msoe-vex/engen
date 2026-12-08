@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
-import { loadAppSecretsFromEnv } from "@engineering-notebook/shared";
+import { emailClaimPath, loadAppSecretsFromEnv } from "@engineering-notebook/shared";
 import { documentStoreAdapter } from "./documentStoreAdapter";
 import { getWebsiteDocumentStore } from "../api/httpDocumentStore";
 import { buildPasskeyPluginOptions, normalizeAuthBaseUrl } from "./passkeyConfig";
@@ -50,7 +50,7 @@ export const auth = betterAuth({
           const email = typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
           if (!email) return;
           const existing = await getWebsiteDocumentStore()
-            .get(`emailIndex/${email}`)
+            .get(emailClaimPath(email))
             .catch(() => null);
           if (existing) {
             throw new APIError("BAD_REQUEST", {
