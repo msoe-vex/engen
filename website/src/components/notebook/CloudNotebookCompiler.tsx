@@ -727,7 +727,7 @@ export function CloudNotebookCompiler() {
                         ) : (
                           <button
                             type="button"
-                            className={`relative flex h-[28px] min-w-0 flex-1 items-center gap-1.5 rounded-nb px-2 text-left text-xs transition-colors select-none ${
+                            className={`relative flex min-h-11 min-w-0 flex-1 items-center gap-1.5 py-1 md:h-[28px] md:min-h-0 rounded-nb px-2 text-left text-xs transition-colors select-none ${
                               active
                                 ? "bg-nb-primary/15 font-medium text-nb-primary"
                                 : "text-nb-on-surface hover:bg-nb-surface/80"
@@ -737,7 +737,7 @@ export function CloudNotebookCompiler() {
                               void loadPdf(exp.id);
                             }}
                           >
-                            <span className="min-w-0 flex-1 truncate text-xs leading-none">
+                            <span className="min-w-0 flex-1 break-words text-xs leading-4 md:truncate md:leading-none">
                               {formatExportLabel(exp)}
                             </span>
                             {isLatest && (
@@ -791,11 +791,11 @@ export function CloudNotebookCompiler() {
                                   isPublic ? "bg-emerald-500" : "bg-sky-500"
                                 }`}
                               />
-                              <p className="truncate text-sm font-semibold text-nb-on-surface">
+                              <p className="break-words md:truncate text-sm font-semibold text-nb-on-surface">
                                 {link.name}
                               </p>
                             </div>
-                            <p className="mt-1 truncate text-xs text-nb-on-surface-variant">
+                            <p className="mt-1 break-words md:truncate text-xs text-nb-on-surface-variant">
                               Serving:{" "}
                               <span className="font-medium text-nb-on-surface">
                                 {exportLabelById[link.exportId] || link.exportId.slice(0, 8)}

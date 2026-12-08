@@ -138,7 +138,7 @@ export default function OrgTeamsPage() {
                   <Users size={22} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-nb-body font-semibold text-nb-on-surface">
+                  <h3 className="break-words md:truncate text-nb-body font-semibold text-nb-on-surface">
                     {team.name}
                   </h3>
                   <p className="mt-0.5 text-nb-caption text-nb-on-surface-variant">

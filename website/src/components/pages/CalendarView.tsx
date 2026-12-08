@@ -194,7 +194,7 @@ function SortableCard({
       data-cal-entry={id}
     >
       {PhaseIcon ? <PhaseIcon size={12} className="nb-cal-card-icon shrink-0" style={{ color }} /> : null}
-      <span className="truncate">{title || "Untitled"}</span>
+      <span className="min-w-0 break-words md:truncate">{title || "Untitled"}</span>
     </button>
     <DropdownMenu ariaLabel={`Actions for ${title || "entry"}`} items={items} />
     </div>

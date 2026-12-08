@@ -30,7 +30,7 @@ export function PhaseChip({
       title={phase.name}
     >
       <Icon size={iconSize} className="shrink-0" />
-      {showLabel && <span className="truncate">{phase.name}</span>}
+      {showLabel && <span className="min-w-0 break-words md:truncate">{phase.name}</span>}
     </span>
   );
 }

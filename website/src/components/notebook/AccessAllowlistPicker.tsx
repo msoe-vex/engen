@@ -79,7 +79,7 @@ export function AccessAllowlistPicker({
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <Users size={14} className="text-nb-tertiary shrink-0" />
-                        <span className="font-semibold text-nb-on-surface truncate">{t.name}</span>
+                        <span className="font-semibold text-nb-on-surface break-words md:truncate">{t.name}</span>
                       </div>
                       <span className="text-nb-caption text-nb-on-surface-variant shrink-0">Team</span>
                     </button>
@@ -97,7 +97,7 @@ export function AccessAllowlistPicker({
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <User size={14} className="text-nb-on-surface-variant shrink-0" />
-                        <div className="truncate">
+                        <div className="break-words md:truncate">
                           {p.displayName ? (
                             <>
                               <span className="font-semibold text-nb-on-surface">{p.displayName}</span>
@@ -136,7 +136,7 @@ export function AccessAllowlistPicker({
                   <Users size={14} />
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-nb-on-surface text-nb-label">{t.name}</p>
+                  <p className="break-words md:truncate font-medium text-nb-on-surface text-nb-label">{t.name}</p>
                   <p className="text-nb-caption text-nb-on-surface-variant">Team</p>
                 </div>
               </div>
@@ -161,11 +161,11 @@ export function AccessAllowlistPicker({
                   <User size={14} />
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-nb-on-surface text-nb-label">
+                  <p className="break-words md:truncate font-medium text-nb-on-surface text-nb-label">
                     {p.displayName || p.email || p.uid}
                   </p>
                   {p.displayName && p.email && (
-                    <p className="truncate text-nb-caption text-nb-on-surface-variant">{p.email}</p>
+                    <p className="break-all md:truncate text-nb-caption text-nb-on-surface-variant">{p.email}</p>
                   )}
                 </div>
               </div>

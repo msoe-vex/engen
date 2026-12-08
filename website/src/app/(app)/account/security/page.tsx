@@ -7,6 +7,7 @@ import {
   Alert,
   Button,
   Dialog,
+  FormSection,
   DiscordIcon,
   GitHubIcon,
   GoogleIcon,
@@ -349,8 +350,7 @@ export default function AccountSecurityPage() {
       </div>
 
       {/* Linked providers */}
-      <section className="space-y-3 border-t border-nb-outline-variant/20 pt-6">
-        <h3 className="text-nb-body font-semibold text-nb-on-surface">Linked providers</h3>
+      <FormSection title="Linked providers" className="border-t border-nb-outline-variant/20 pt-6">
         {isDevToken && (
           <Alert variant="info">
             Local development session — link Google, GitHub, Discord, or LinkedIn after signing in with those providers.
@@ -443,65 +443,29 @@ export default function AccountSecurityPage() {
             </div>
           </>
         )}
-      </section>
+      </FormSection>
 
       {/* Password */}
-      <section className="flex flex-wrap items-center justify-between gap-4 border-t border-nb-outline-variant/20 pt-6">
-        <div>
-          <h3 className="text-nb-body font-semibold text-nb-on-surface">Password</h3>
-          <p className="mt-0.5 text-nb-caption text-nb-on-surface-variant">
-            {hasPassword
-              ? "A password is set on your account for email sign-in."
-              : "Set a password if you also want to sign in with your email."}
-          </p>
-        </div>
-        <Button size="sm" variant="secondary" onClick={() => setPasswordModalOpen(true)}>
+      <FormSection title="Password" description={hasPassword ? "A password is set on your account for email sign-in." : "Set a password if you also want to sign in with your email."} className="border-t border-nb-outline-variant/20 pt-6">
+        <div><Button size="sm" variant="secondary" onClick={() => setPasswordModalOpen(true)}>
           {hasPassword ? "Change password" : "Set password"}
-        </Button>
-      </section>
+        </Button></div>
+      </FormSection>
 
       {/* Two-Factor Authentication (MFA) */}
-      <section className="flex flex-wrap items-center justify-between gap-4 border-t border-nb-outline-variant/20 pt-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={18} className="text-nb-primary" />
-            <h3 className="text-nb-body font-semibold text-nb-on-surface">
-              Two-factor authentication (MFA)
-            </h3>
-          </div>
-          <p className="mt-0.5 text-nb-caption text-nb-on-surface-variant">
-            {twoFactorEnabled
-              ? "Enabled — your account is protected with a second verification step."
-              : "Add an extra layer of security with an authenticator app or 6-digit email code."}
-          </p>
-        </div>
-        <Button
-          size="sm"
-          variant={twoFactorEnabled ? "danger" : "secondary"}
-          disabled={!hasPassword}
-          title={!hasPassword ? "Set a password first to enable 2FA." : undefined}
-          onClick={() => setMfaModalOpen(true)}
-        >
+      <FormSection title={<span className="flex items-center gap-2"><ShieldCheck size={18} className="text-nb-primary" />Two-factor authentication (MFA)</span>} description={twoFactorEnabled ? "Enabled — your account is protected with a second verification step." : "Add an extra layer of security with an authenticator app or 6-digit email code."} className="border-t border-nb-outline-variant/20 pt-6">
+        <div><Button size="sm" variant={twoFactorEnabled ? "danger" : "secondary"} disabled={!hasPassword} title={!hasPassword ? "Set a password first to enable 2FA." : undefined} onClick={() => setMfaModalOpen(true)}>
           {twoFactorEnabled ? "Disable 2FA" : "Enable 2FA"}
-        </Button>
-      </section>
+        </Button></div>
+      </FormSection>
 
       {/* Passkeys */}
-      <section className="space-y-3 border-t border-nb-outline-variant/20 pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Fingerprint size={18} className="text-nb-primary" />
-              <h3 className="text-nb-body font-semibold text-nb-on-surface">Passkeys</h3>
-            </div>
-            <p className="mt-0.5 text-nb-caption text-nb-on-surface-variant">
-              Use Face ID, Touch ID, Windows Hello, or a hardware security key to sign in.
-            </p>
-          </div>
-          <Button size="sm" variant="secondary" disabled={passkeyBusy} onClick={() => void handleAddPasskey()}>
-            {passkeyBusy ? "Registering…" : "Add passkey"}
-          </Button>
-        </div>
+      <FormSection
+        title={<span className="flex items-center gap-2"><Fingerprint size={18} className="text-nb-primary" />Passkeys</span>}
+        description="Use Face ID, Touch ID, Windows Hello, or a hardware security key to sign in."
+        actions={<Button size="sm" variant="secondary" disabled={passkeyBusy} onClick={() => void handleAddPasskey()}>{passkeyBusy ? "Registering…" : "Add passkey"}</Button>}
+        className="border-t border-nb-outline-variant/20 pt-6"
+      >
         <ul className="divide-y divide-nb-outline-variant/20 overflow-hidden rounded-nb-xl border border-nb-outline-variant/30">
           {passkeys.length ? (
             passkeys.map((pk) => (
@@ -527,29 +491,14 @@ export default function AccountSecurityPage() {
             </li>
           )}
         </ul>
-      </section>
+      </FormSection>
 
       {/* Delete account */}
-      <section className="flex flex-wrap items-center justify-between gap-4 border-t border-nb-outline-variant/20 pt-6">
-        <div>
-          <h3 className="text-nb-body font-semibold text-nb-on-surface">Delete account</h3>
-          <p className="mt-0.5 text-nb-caption text-nb-on-surface-variant">
-            Permanently remove your profile, memberships, and sign-in credentials. Organizations you
-            solely own must be transferred or deleted first. Notebook content stays with its
-            organization until that org is deleted.
-          </p>
-        </div>
-        <Button
-          size="sm"
-          variant="danger"
-          onClick={() => {
-            setDeleteConfirm("");
-            setDeleteModalOpen(true);
-          }}
-        >
+      <FormSection title="Delete account" description="Permanently remove your profile, memberships, and sign-in credentials. Organizations you solely own must be transferred or deleted first. Notebook content stays with its organization until that org is deleted." className="border-t border-nb-outline-variant/20 pt-6">
+        <div><Button size="sm" variant="danger" onClick={() => { setDeleteConfirm(""); setDeleteModalOpen(true); }}>
           Delete account
-        </Button>
-      </section>
+        </Button></div>
+      </FormSection>
 
       {/* Password Modal */}
       <Dialog
@@ -632,7 +581,7 @@ export default function AccountSecurityPage() {
                   <QRCodeSVG value={totpUri} size={160} />
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-nb-lg border border-nb-outline-variant/30 bg-nb-surface-low p-2.5">
-                  <code className="truncate text-xs">
+                  <code className="min-w-0 break-all text-xs">
                     {(() => {
                       try {
                         return new URL(totpUri).searchParams.get("secret") || totpUri;

@@ -117,7 +117,7 @@ export function JudgeHomeView({
           <DropdownMenu className="absolute right-2 top-2" items={getActions(latest)} />
           {latest.summary && (
             <div className="border-t border-nb-outline-variant/20 px-5 py-3">
-              <p className="line-clamp-4 text-nb-body text-nb-on-surface-variant">
+              <p className="break-words md:line-clamp-4 text-nb-body text-nb-on-surface-variant">
                 <LinkedFeedbackText text={latest.summary} basePath={basePath} />
               </p>
             </div>
@@ -142,7 +142,7 @@ export function JudgeHomeView({
                     size={72}
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-nb-label font-semibold text-nb-on-surface">
+                    <p className="break-words md:truncate text-nb-label font-semibold text-nb-on-surface">
                       {g.rubricName || "Grade"}
                     </p>
                     <p className="mt-0.5 text-[10px] text-nb-on-surface-variant">

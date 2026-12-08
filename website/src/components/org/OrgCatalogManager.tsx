@@ -254,12 +254,12 @@ export function OrgCatalogManager({
                   </div>
                 )}
                 <div className="min-w-0 space-y-0.5">
-                  <p className="truncate font-medium text-nb-on-surface">
+                  <p className="break-words md:truncate font-medium text-nb-on-surface">
                     {primaryLabel(item, cfg.fields)}
                   </p>
                   {cfg.fields.slice(1).map((f) =>
                     item[f] ? (
-                      <p key={f} className="truncate text-nb-caption text-nb-on-surface-variant">
+                      <p key={f} className="break-words md:truncate text-nb-caption text-nb-on-surface-variant">
                         {FIELD_LABELS[f] || f}: {String(item[f])}
                       </p>
                     ) : null

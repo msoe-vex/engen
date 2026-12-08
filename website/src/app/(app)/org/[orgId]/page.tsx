@@ -1,21 +1,19 @@
 "use client";
 
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getNotebookActions } from "@/lib/objectActions";
-import { ArrowRight, BookOpen, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
 import { useOrgWorkspace } from "@/components/org/OrgWorkspaceContext";
 import { CreateNotebookDialog } from "@/components/org/CreateNotebookDialog";
 import { ShareNotebookDialog } from "@/components/notebook/ShareNotebookDialog";
+import { ObjectListRow } from "@/components/shell/ObjectListRow";
 import {
   Button,
   ContextMenu,
-  DropdownMenu,
   EmptyState,
-  ListRow,
   Skeleton,
   type MenuItem,
 } from "@/components/ui";
@@ -93,40 +91,20 @@ export default function OrgNotebooksPage() {
           ))}
         {initialLoaded &&
           notebooks.map((nb) => (
-          <ListRow
+          <ObjectListRow
             key={nb.id}
-            interactive
-            onContextMenu={(e) => onNotebookContextMenu(e, nb)}
-          >
-            <Link
-              href={`/org/${orgId}/notebook/${nb.id}`}
-              className="flex min-w-0 flex-1 cursor-pointer items-center gap-4"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-nb-tertiary/10 text-nb-tertiary transition-transform group-hover:scale-105">
-                <BookOpen size={22} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="min-w-0 break-words text-sm font-bold text-nb-on-surface">
-                    {nb.title || nb.name}
-                  </h3>
-                  {nb.archivedAt && (
-                    <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                      Archived
-                    </span>
-                  )}
-                </div>
-                <p className="mt-0.5 text-nb-caption text-nb-on-surface-variant">
-                  {nb.subtitle || "Open notebook"}
-                </p>
-              </div>
-              <ArrowRight
-                size={16}
-                className="shrink-0 text-nb-on-surface-variant opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100"
-              />
-            </Link>
-            <DropdownMenu items={notebookMenuItems(nb)} />
-          </ListRow>
+            kind="notebook"
+            orgId={orgId}
+            notebookId={nb.id}
+            logoAssetId={nb.logoAssetId}
+            href={`/org/${orgId}/notebook/${nb.id}`}
+            title={nb.title || nb.name}
+            subtitle={nb.subtitle || "Open notebook"}
+            badge={nb.archivedAt ? <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">Archived</span> : undefined}
+            items={notebookMenuItems(nb)}
+            showArrow
+            onContextMenu={(event) => onNotebookContextMenu(event, nb)}
+          />
         ))}
         {initialLoaded && !notebooks.length && (
           <EmptyState

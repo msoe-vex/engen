@@ -495,13 +495,13 @@ export function CloudNotebookJudge() {
                         type="button"
                         onClick={() => navigate({ kind: "rubric", id: r.id })}
                         onContextMenu={(e) => onRubricContextMenu(e, r)}
-                        className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
+                        className={`flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 md:h-[26px] md:min-h-0 text-left text-nb-label transition-colors select-none outline-none ${
                           active
                             ? "bg-nb-primary/15 font-medium text-nb-primary"
                             : "text-nb-on-surface hover:bg-nb-surface/80"
                         }`}
                       >
-                        <span className="min-w-0 flex-1 truncate text-xs leading-none">
+                        <span className="min-w-0 flex-1 break-words text-xs leading-4 md:truncate md:leading-none">
                           {r.name || r.id}
                         </span>
                         {r.matrix ? (
@@ -579,13 +579,13 @@ export function CloudNotebookJudge() {
                         type="button"
                         onClick={() => navigate({ kind: "grade", id: g.id })}
                         onContextMenu={(e) => onGradeContextMenu(e, g)}
-                        className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
+                        className={`flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 md:h-[26px] md:min-h-0 text-left text-nb-label transition-colors select-none outline-none ${
                           active
                             ? "bg-nb-primary/15 font-medium text-nb-primary"
                             : "text-nb-on-surface hover:bg-nb-surface/80"
                         }`}
                       >
-                        <span className="min-w-0 flex-1 truncate text-xs leading-none">
+                        <span className="min-w-0 flex-1 break-words text-xs leading-4 md:truncate md:leading-none">
                           {g.rubricName || "Grade"}
                         </span>
                         <span

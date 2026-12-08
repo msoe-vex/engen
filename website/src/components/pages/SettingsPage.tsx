@@ -27,6 +27,7 @@ import {
 } from "@/lib/workspace/userPreferences";
 import { useCloudWorkspace } from "@/hooks/useCloudWorkspace";
 import AuthorsInput from "@/components/editor/ui/AuthorsInput";
+import { FormSection } from "@/components/ui";
 
 interface SettingsPageProps {
   onClose: () => void;
@@ -218,11 +219,8 @@ export default function SettingsPage({ onClose, isEmbedded = false }: SettingsPa
       )}
 
       <div className={`flex-1 overflow-y-auto custom-scrollbar ${isEmbedded ? "p-0" : "p-8"}`}>
-        <div className={`space-y-10 pb-12 ${isEmbedded ? "w-full max-w-4xl" : "mx-auto max-w-xl"}`}>
-          <section className="space-y-3">
-            <label className="text-[10px] font-black uppercase tracking-[0.2em] text-nb-on-surface-variant ml-1">
-              Default author
-            </label>
+        <div className={`space-y-6 ${isEmbedded ? "w-full max-w-4xl" : "mx-auto max-w-xl pb-12"}`}>
+          <FormSection title="Default author" className={isEmbedded ? "border-t border-nb-outline-variant/20 pt-6" : undefined}>
             <AuthorsInput
               authors={authors}
               options={authorOptions}
@@ -233,18 +231,15 @@ export default function SettingsPage({ onClose, isEmbedded = false }: SettingsPa
                 writeDefaultAuthors(next);
               }}
             />
-            <p className="text-xs text-nb-on-surface-variant/70 leading-relaxed ml-1 mb-6">
+            <p className="text-nb-caption text-nb-on-surface-variant leading-relaxed">
               Pre-fills the author list on new entries. Add one or more names; suggestions come from team members and authors already used in this notebook.
             </p>
-          </section>
+          </FormSection>
 
-          <section className="space-y-3">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-nb-on-surface-variant ml-1">
-              Generative AI
-            </p>
+          <FormSection title="Generative AI" className="border-t border-nb-outline-variant/20 pt-6">
             <div
               role="note"
-              className="rounded-2xl border-2 border-amber-500/70 bg-amber-500/10 px-4 py-4 text-nb-on-surface"
+              className="rounded-nb-lg border border-nb-warning/30 bg-nb-warning/5 px-4 py-3 text-nb-on-surface"
             >
               <p className="flex items-start gap-2.5 text-sm font-black tracking-tight">
                 <AlertTriangle size={18} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
@@ -305,11 +300,11 @@ export default function SettingsPage({ onClose, isEmbedded = false }: SettingsPa
                       setModelPickerFor(null);
                       setProviderPickerOpen((open) => !open);
                     }}
-                    className="w-full flex items-center justify-between gap-3 rounded-2xl border border-nb-outline-variant bg-nb-surface px-4 h-14 text-left transition-colors cursor-pointer hover:border-nb-primary/40"
+                    className="w-full flex items-center justify-between gap-3 rounded-2xl border border-nb-outline-variant bg-nb-surface px-4 min-h-14 py-2 md:h-14 text-left transition-colors cursor-pointer hover:border-nb-primary/40"
                   >
                     <span className="min-w-0">
-                      <span className="block text-sm font-black text-nb-on-surface truncate">{providerInfo.label}</span>
-                      <span className="block text-[11px] font-medium text-nb-on-surface-variant/70 truncate">{providerInfo.hint}</span>
+                      <span className="block text-sm font-black text-nb-on-surface break-words md:truncate">{providerInfo.label}</span>
+                      <span className="block text-[11px] font-medium text-nb-on-surface-variant/70 break-words md:truncate">{providerInfo.hint}</span>
                     </span>
                     <ChevronDown
                       size={16}
@@ -343,8 +338,8 @@ export default function SettingsPage({ onClose, isEmbedded = false }: SettingsPa
                                 : "text-nb-on-surface-variant hover:bg-nb-surface-low hover:text-nb-on-surface"
                             }`}
                           >
-                            <span className="block text-sm font-bold truncate">{info.label}</span>
-                            <span className="block text-[11px] font-medium opacity-70 truncate">{info.hint}</span>
+                            <span className="block text-sm font-bold break-words md:truncate">{info.label}</span>
+                            <span className="block text-[11px] font-medium opacity-70 break-words md:truncate">{info.hint}</span>
                           </button>
                         );
                       })}
@@ -464,9 +459,9 @@ export default function SettingsPage({ onClose, isEmbedded = false }: SettingsPa
                                     : "text-nb-on-surface-variant hover:bg-nb-surface-low hover:text-nb-on-surface"
                                 }`}
                               >
-                                <span className="block text-sm font-bold truncate">{model.label}</span>
+                                <span className="block text-sm font-bold break-words md:truncate">{model.label}</span>
                                 {model.label !== model.id && (
-                                  <span className="block text-[11px] font-mono opacity-70 truncate">{model.id}</span>
+                                  <span className="block text-[11px] font-mono opacity-70 break-all md:truncate">{model.id}</span>
                                 )}
                               </button>
                             );
@@ -503,12 +498,9 @@ export default function SettingsPage({ onClose, isEmbedded = false }: SettingsPa
                 </p>
               </div>
             )}
-          </section>
+          </FormSection>
 
-          <section className="space-y-3">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-nb-on-surface-variant ml-1">
-              Theme
-            </p>
+          <FormSection title="Theme" className="border-t border-nb-outline-variant/20 pt-6">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {THEME_OPTIONS.map(({ id, label, hint, icon: Icon }) => {
                 const active = selectedTheme === id;
@@ -530,7 +522,7 @@ export default function SettingsPage({ onClose, isEmbedded = false }: SettingsPa
                 );
               })}
             </div>
-          </section>
+          </FormSection>
         </div>
       </div>
     </div>

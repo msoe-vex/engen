@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ProjectPhase } from "@/lib/notebook/metadata";
 import { getPhaseConfig, getPhases } from "@/lib/notebook/phases";
+import { phaseMenuBounds } from "@/lib/notebook/mobileLayout";
 
 export function PhasePicker({
   phaseId,
@@ -21,7 +22,7 @@ export function PhasePicker({
   emptyLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ top: 0, left: 0, width: 0 });
+  const [pos, setPos] = useState({ top: 0, left: 0, width: 0, maxHeight: 0 });
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const phaseList = useMemo(() => (phases ? getPhases(phases) : []), [phases]);
@@ -47,7 +48,7 @@ export function PhasePicker({
     const el = buttonRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    setPos({ top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 180) });
+    setPos(phaseMenuBounds(rect, window.innerWidth, window.innerHeight));
     setOpen((v) => !v);
   }
 
@@ -58,12 +59,12 @@ export function PhasePicker({
         type="button"
         disabled={disabled}
         onClick={toggle}
-        className="flex h-9 w-full min-w-[10rem] items-center gap-2 rounded-nb-lg border border-nb-outline-variant/30 bg-nb-surface px-2.5 text-left text-nb-label text-nb-on-surface disabled:opacity-50"
+        className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-nb-lg border border-nb-outline-variant/30 bg-nb-surface px-2.5 py-1 text-left text-nb-label text-nb-on-surface disabled:opacity-50 md:min-w-[10rem]"
       >
         {ActiveIcon && activePhase ? (
           <ActiveIcon size={15} className="shrink-0" style={{ color: activePhase.color }} />
         ) : null}
-        <span className="min-w-0 flex-1 truncate">
+        <span className="min-w-0 flex-1 break-words md:truncate">
           {activePhase?.name || emptyLabel}
         </span>
         <ChevronDown size={14} className="shrink-0 text-nb-on-surface-variant/60" />
@@ -78,6 +79,7 @@ export function PhasePicker({
               top: pos.top,
               left: pos.left,
               width: pos.width,
+              maxHeight: Math.min(256, pos.maxHeight),
               zIndex: 9999,
             }}
           >
@@ -107,7 +109,7 @@ export function PhasePicker({
                   }}
                 >
                   {Icon ? <Icon size={14} className="shrink-0" style={{ color: p.color }} /> : null}
-                  <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                  <span className="min-w-0 flex-1 break-words md:truncate">{p.name}</span>
                   {selected && <Check size={12} className="shrink-0" style={{ color: p.color }} />}
                 </button>
               );

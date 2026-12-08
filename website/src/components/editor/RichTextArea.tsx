@@ -92,7 +92,7 @@ interface RichTextAreaProps {
   collaborationField?: string;
   /** Hocuspocus (or compatible) provider — required with CollaborationCaret. */
   collaborationProvider?: { awareness: unknown } | null;
-  collaborationUser?: { name: string; color: string };
+  collaborationUser?: { id?: string; name: string; color: string };
   editable?: boolean;
 }
 
@@ -119,9 +119,31 @@ const RichTextArea = ({
   const [showLinkPopup, setShowLinkPopup] = useState(false);
   const [isMentionMode, setIsMentionMode] = useState(false);
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
+  const [caretTooltip, setCaretTooltip] = useState<{ name: string; color: string; left: number; top: number } | null>(null);
+  const caretTooltipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const scrollFrameRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const hide = () => setCaretTooltip(null);
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
+    return () => {
+      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("resize", hide);
+      if (caretTooltipTimerRef.current) clearTimeout(caretTooltipTimerRef.current);
+    };
+  }, []);
+
+  const showCaretTooltip = (target: EventTarget | null, touch: boolean) => {
+    const caret = target instanceof Element ? target.closest<HTMLElement>(".collaboration-carets__caret") : null;
+    if (!caret?.dataset.name || !caret.dataset.color) return;
+    const rect = caret.getBoundingClientRect();
+    setCaretTooltip({ name: caret.dataset.name, color: caret.dataset.color, left: Math.max(8, Math.min(rect.left, window.innerWidth - 168)), top: rect.top - 5 });
+    if (caretTooltipTimerRef.current) clearTimeout(caretTooltipTimerRef.current);
+    if (touch) caretTooltipTimerRef.current = setTimeout(() => setCaretTooltip(null), 3000);
+  };
 
   const extensions = [
     TextStyle.configure(),
@@ -432,13 +454,8 @@ const RichTextArea = ({
                     const cursor = document.createElement("span");
                     cursor.classList.add("collaboration-carets__caret");
                     cursor.setAttribute("style", `border-color: ${user.color}`);
-                    cursor.setAttribute("title", String(user.name || "Editor"));
-
-                    const label = document.createElement("div");
-                    label.classList.add("collaboration-carets__label");
-                    label.setAttribute("style", `background-color: ${user.color}`);
-                    label.appendChild(document.createTextNode(String(user.name || "Editor")));
-                    cursor.appendChild(label);
+                    cursor.dataset.name = String(user.name || "Editor");
+                    cursor.dataset.color = String(user.color || "#2563eb");
                     return cursor;
                   },
                   selectionRender: (user) => ({
@@ -868,6 +885,9 @@ const RichTextArea = ({
           <div
             className={`max-w-5xl mx-auto h-full ${isCtrlPressed ? '[&_a]:cursor-pointer!' : ''}`}
             onMouseDown={() => setShowLinkPopup(false)}
+            onPointerOver={(event) => { if (event.pointerType !== "touch") showCaretTooltip(event.target, false); }}
+            onPointerOut={(event) => { if (event.pointerType !== "touch" && (event.target as Element).closest?.(".collaboration-carets__caret")) setCaretTooltip(null); }}
+            onPointerDown={(event) => { if (event.pointerType === "touch") showCaretTooltip(event.target, true); }}
           >
             <EditorContent editor={editor} className="h-full" />
           </div>
@@ -880,6 +900,12 @@ const RichTextArea = ({
               showLinkPopup={showLinkPopup}
               isMention={isMentionMode}
             />,
+            document.body
+          )}
+          {caretTooltip && createPortal(
+            <div role="tooltip" className="pointer-events-none fixed z-[1001] max-w-40 -translate-y-full rounded px-1.5 py-1 text-xs font-semibold text-white shadow-nb-lg" style={{ left: caretTooltip.left, top: caretTooltip.top, backgroundColor: caretTooltip.color }}>
+              {caretTooltip.name}
+            </div>,
             document.body
           )}
         </div>

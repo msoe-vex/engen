@@ -15,6 +15,7 @@ import {
   PanelGroup,
   PanelResizeHandle,
   type ImperativePanelGroupHandle,
+  type ImperativePanelHandle,
 } from "react-resizable-panels";
 import { saveAs } from "file-saver";
 import {
@@ -51,7 +52,7 @@ import type { NotebookMetadata } from "@/lib/notebook/metadata";
 import { useNarrowViewport } from "@/hooks/useDevice";
 import { useNotebookJobToasts } from "@/hooks/useNotebookJobToasts";
 import { NotebookEntryList } from "@/components/notebook/NotebookEntryList";
-import { usePersistedCollapsed } from "@/components/shell/NotebookSideRail";
+import { NotebookSideRailCollapsedStrip, usePersistedCollapsed } from "@/components/shell/NotebookSideRail";
 import {
   NotebookSectionBottomTabs,
   NotebookSectionStrip,
@@ -202,6 +203,8 @@ export function NotebookShell({ children }: { children: ReactNode }) {
   const [shareOpen, setShareOpen] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
   const explorerPanelGroupRef = useRef<ImperativePanelGroupHandle>(null);
+  const explorerPanelRef = useRef<ImperativePanelHandle>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrowViewport();
 
   const EXPLORER_DEFAULT_LAYOUT = [22, 78] as const;
@@ -723,12 +726,25 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     [basePath]
   );
 
-  // Close drawer when opening an entry (legacy mobile behavior).
+  const closeMobileExplorer = useCallback(() => {
+    if (mobileDrawerRef.current?.contains(document.activeElement)) {
+      document.querySelector<HTMLButtonElement>('button[aria-label="Open entry list"]')?.focus();
+    }
+    setMobileExplorerOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (narrow || !showEntryList || notebookUnavailable) return;
+    if (listCollapsed) explorerPanelRef.current?.collapse();
+    else explorerPanelRef.current?.expand();
+  }, [listCollapsed, narrow, showEntryList, notebookUnavailable]);
+
+  // Close drawer when opening another entry.
   useEffect(() => {
     if (narrow && activeEntryId) {
-      queueMicrotask(() => setMobileExplorerOpen(false));
+      queueMicrotask(closeMobileExplorer);
     }
-  }, [narrow, activeEntryId]);
+  }, [narrow, activeEntryId, closeMobileExplorer]);
 
   useEffect(() => {
     setWorkspaceHeader({
@@ -860,7 +876,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
             aria-label="Opening entry"
           >
             <header className="shrink-0 border-b border-nb-outline-variant/20 px-4 py-2 md:px-6">
-              <h1 className="truncate text-xl font-bold tracking-tight text-nb-on-surface md:text-2xl">
+              <h1 className="break-words md:truncate text-xl font-bold tracking-tight text-nb-on-surface md:text-2xl">
                 {pendingMeta?.title || "Untitled"}
               </h1>
               <Skeleton className="mt-2 h-4 w-40 max-w-full" />
@@ -967,24 +983,26 @@ export function NotebookShell({ children }: { children: ReactNode }) {
           {!notebookUnavailable && showEntryList && narrow ? (
             activeEntryId ? (
               <>
-                {mobileExplorerOpen && (
-                  <div className={MOBILE_ENTRY_LIST_DRAWER}>
-                    <button
-                      type="button"
-                      className="absolute inset-0 bg-black/40"
-                      aria-label="Close entry list"
-                      onClick={() => setMobileExplorerOpen(false)}
+                <div
+                  ref={mobileDrawerRef}
+                  className={`${MOBILE_ENTRY_LIST_DRAWER} ${mobileExplorerOpen ? "visible" : "invisible delay-200 motion-reduce:delay-0"} transition-[visibility]`}
+                  inert={!mobileExplorerOpen}
+                >
+                  <button
+                    type="button"
+                    className={`absolute inset-0 bg-black/40 transition-opacity duration-200 motion-reduce:transition-none ${mobileExplorerOpen ? "opacity-100" : "opacity-0"}`}
+                    aria-label="Close entry list"
+                    onClick={closeMobileExplorer}
+                  />
+                  <div className={`${MOBILE_ENTRY_LIST_PANEL} transition-transform duration-200 ease-out motion-reduce:transition-none ${mobileExplorerOpen ? "translate-x-0" : "-translate-x-full"}`}>
+                    <NotebookEntryList
+                      activeEntryId={activeEntryId}
+                      collapsed={false}
+                      onToggleCollapsed={closeMobileExplorer}
+                      basePath={basePath}
                     />
-                    <div className={MOBILE_ENTRY_LIST_PANEL}>
-                      <NotebookEntryList
-                        activeEntryId={activeEntryId}
-                        collapsed={false}
-                        onToggleCollapsed={() => setMobileExplorerOpen(false)}
-                        basePath={basePath}
-                      />
-                    </div>
                   </div>
-                )}
+                </div>
                 {entryMain}
               </>
             ) : (
@@ -998,17 +1016,9 @@ export function NotebookShell({ children }: { children: ReactNode }) {
                 />
               </div>
             )
-          ) : !notebookUnavailable && showEntryList && listCollapsed ? (
-            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              <NotebookEntryList
-                activeEntryId={activeEntryId}
-                collapsed
-                onToggleCollapsed={() => setListCollapsed(false)}
-                basePath={basePath}
-              />
-              {entryMain}
-            </div>
           ) : !notebookUnavailable && showEntryList ? (
+            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            {listCollapsed && <NotebookSideRailCollapsedStrip label="Expand entry list" onExpand={() => setListCollapsed(false)} />}
             <PanelGroup
               ref={explorerPanelGroupRef}
               direction="horizontal"
@@ -1016,22 +1026,29 @@ export function NotebookShell({ children }: { children: ReactNode }) {
               className="min-h-0 min-w-0 flex-1"
             >
               <Panel
+                ref={explorerPanelRef}
                 id="notebook-explorer"
                 order={1}
                 defaultSize={22}
                 minSize={14}
                 maxSize={42}
-                className="min-h-0"
+                collapsible
+                collapsedSize={0}
+                onCollapse={() => setListCollapsed(true)}
+                onExpand={() => setListCollapsed(false)}
+                className="min-h-0 transition-[flex-grow] duration-200 ease-out motion-reduce:transition-none"
               >
+                <div className="h-full" inert={listCollapsed}>
                 <NotebookEntryList
                   activeEntryId={activeEntryId}
                   collapsed={false}
                   onToggleCollapsed={() => setListCollapsed(true)}
                   basePath={basePath}
                 />
+                </div>
               </Panel>
               <PanelResizeHandle
-                className="w-1.5 shrink-0 bg-nb-outline-variant/20 transition-colors hover:bg-nb-primary/40 data-[resize-handle-active]:bg-nb-primary/50"
+                className={`shrink-0 bg-nb-outline-variant/20 transition-colors hover:bg-nb-primary/40 data-[resize-handle-active]:bg-nb-primary/50 ${listCollapsed ? "w-0" : "w-1.5"}`}
                 title="Drag to resize · double-click to reset"
                 onDoubleClick={() => {
                   explorerPanelGroupRef.current?.setLayout([...EXPLORER_DEFAULT_LAYOUT]);
@@ -1047,6 +1064,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
                 {entryMain}
               </Panel>
             </PanelGroup>
+            </div>
           ) : !notebookUnavailable ? (
             <section
               className={

@@ -238,29 +238,6 @@ button:disabled {
   z-index: 1;
 }
 
-.ProseMirror .collaboration-carets__label {
-  border-radius: 0.25rem 0.25rem 0.25rem 0;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  left: -1px;
-  line-height: 1.2;
-  opacity: 0;
-  padding: 0.25rem 0.4rem;
-  position: absolute;
-  top: -1.6em;
-  user-select: none;
-  white-space: nowrap;
-  pointer-events: none;
-  transition: opacity 120ms ease;
-  z-index: 2;
-}
-
-.ProseMirror .collaboration-carets__caret:hover .collaboration-carets__label,
-.ProseMirror .collaboration-carets__caret:focus-within .collaboration-carets__label {
-  opacity: 1;
-}
-
 .ProseMirror .collaboration-carets__selection {
   pointer-events: none;
 }
@@ -1692,16 +1669,14 @@ pre[class*="language-"],
   }
 
   .nb-cal-title {
-    min-width: 0;
-    flex: 1;
-    width: 100%;
+    min-width: max-content;
+    white-space: nowrap;
     font-size: 0.78rem;
     padding: 0 0.55rem;
   }
 
   .nb-cal-picker-wrap {
-    flex: 1;
-    min-width: 0;
+    flex: 0 0 auto;
   }
 
   .nb-cal-toggle-label {

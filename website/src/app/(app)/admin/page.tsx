@@ -601,7 +601,7 @@ export default function AdminPage() {
                           <p className="mt-1 font-mono text-xs text-nb-on-surface-variant">
                             slug: {org.slug || "—"}
                           </p>
-                          <p className="mt-0.5 font-mono text-[11px] text-nb-on-surface-variant/70 truncate">
+                          <p className="mt-0.5 font-mono text-[11px] text-nb-on-surface-variant/70 break-all md:truncate">
                             id: {org.id}
                           </p>
                         </div>

@@ -10,7 +10,7 @@ import { SettingsPageSkeleton } from "@/components/shell/notebookPageSkeletons";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import { showNotification } from "@/components/overlays/Notification";
 import { trashItems } from "@/lib/notebook/trashItems";
-import { Button, FormSection, ImageField, TabNav, TextField } from "@/components/ui";
+import { Alert, Button, FormSection, ImageField, TabNav, TextField } from "@/components/ui";
 import {
   cloudApi,
   type MemberSummary,
@@ -22,7 +22,7 @@ import {
   type ProjectPhase,
 } from "@engineering-notebook/shared";
 
-type SetupTab = "general" | "access" | "danger";
+type SetupTab = "general" | "access";
 
 export default function NotebookSetupPage() {
   const {
@@ -307,7 +307,7 @@ export default function NotebookSetupPage() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6" inert={phaseBusy || undefined}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-nb-display font-bold tracking-tight">Settings</h1>
+        <h1 className="text-nb-title font-bold tracking-tight text-nb-on-surface">Settings</h1>
         <div className="flex flex-wrap items-center gap-3">
           {isDirty && (
             <span className="rounded-full bg-amber-500/10 border border-amber-500/30 px-3 py-1 text-nb-caption font-semibold text-amber-700 dark:text-amber-400">
@@ -330,25 +330,25 @@ export default function NotebookSetupPage() {
       </div>
 
       {isArchived && (
-        <div className="rounded-nb-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-medium text-amber-900 dark:text-amber-200">
+        <Alert variant="warning">
           This notebook is archived and read-only.
-        </div>
+        </Alert>
       )}
 
       <TabNav
+        className="mb-0"
         activeId={tab}
         onSelect={(id) => setTab(id as SetupTab)}
         items={[
           { id: "general", label: "General" },
           { id: "access", label: "Access" },
-          ...(canManage ? [{ id: "danger", label: "Archive / Delete" }] : []),
         ]}
       />
 
-      <div className="min-h-[28rem]">
+      <div>
 
       {tab === "general" && (
-        <>
+        <div className="space-y-6">
           <FormSection title="Branding">
             <ImageField
               size="lg"
@@ -391,10 +391,22 @@ export default function NotebookSetupPage() {
             />
           </FormSection>
 
-          <section className={isArchived ? "pointer-events-none opacity-60" : ""}>
+          <section className={`border-t border-nb-outline-variant/20 pt-6 ${isArchived ? "pointer-events-none opacity-60" : ""}`}>
             <NotebookPhasesEditor value={phases} onChange={setPhases} onTrash={trashPhase} />
           </section>
-        </>
+          {canManage && <>
+            <FormSection title={isArchived ? "Unarchive notebook" : "Archive notebook"} description={isArchived ? "Restore write access for members." : "Make this notebook read-only. Admins can unarchive later."} className="border-t border-nb-outline-variant/20 pt-6">
+              <div><Button variant="secondary" disabled={busy} onClick={() => isArchived ? setShowUnarchiveConfirm(true) : setShowArchiveConfirm(true)}>
+                {isArchived ? "Unarchive" : "Archive"}
+              </Button></div>
+            </FormSection>
+            <FormSection title="Delete notebook" description="Permanently delete this notebook and all of its contents." className="border-t border-nb-outline-variant/20 pt-6">
+              <div><Button variant="danger" disabled={busy} onClick={() => setShowDeleteConfirm(true)}>
+                <Trash2 size={16} /> Delete notebook
+              </Button></div>
+            </FormSection>
+          </>}
+        </div>
       )}
 
       {tab === "access" && (
@@ -430,62 +442,6 @@ export default function NotebookSetupPage() {
         </FormSection>
       )}
 
-      {tab === "danger" && canManage && (
-        <>
-          <section className="flex flex-col gap-4 rounded-nb-xl border border-amber-500/30 bg-amber-500/5 p-5">
-            <div>
-              <h2 className="text-nb-title font-semibold text-amber-800 dark:text-amber-400">
-                {isArchived ? "Unarchive" : "Archive"}
-              </h2>
-              <p className="mt-1 text-nb-body text-nb-on-surface-variant">
-                {isArchived
-                  ? "Restore write access for members."
-                  : "Make this notebook read-only. Admins can unarchive later."}
-              </p>
-            </div>
-            <div>
-              {isArchived ? (
-                <Button
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => setShowUnarchiveConfirm(true)}
-                >
-                  Unarchive
-                </Button>
-              ) : (
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => setShowArchiveConfirm(true)}
-                  className="border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"
-                >
-                  Archive
-                </Button>
-              )}
-            </div>
-          </section>
-
-          <section className="flex flex-col gap-4 rounded-nb-xl border border-nb-danger/30 bg-nb-danger/5 p-5">
-            <div>
-              <h2 className="text-nb-title font-semibold text-nb-danger">Delete</h2>
-              <p className="mt-1 text-nb-body text-nb-on-surface-variant">
-                Permanently delete this notebook and all of its contents.
-              </p>
-            </div>
-            <div>
-              <Button
-                variant="danger"
-                disabled={busy}
-                onClick={() => setShowDeleteConfirm(true)}
-                className="border-0 bg-nb-danger text-white hover:bg-nb-danger-dim"
-              >
-                <Trash2 size={16} className="mr-1.5" />
-                Delete notebook
-              </Button>
-            </div>
-          </section>
-        </>
-      )}
 
       </div>
 

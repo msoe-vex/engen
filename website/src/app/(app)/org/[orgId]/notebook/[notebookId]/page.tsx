@@ -105,7 +105,7 @@ export default function NotebookOverviewPage() {
                       />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold text-nb-on-surface">
+                      <div className="break-words md:truncate font-semibold text-nb-on-surface">
                         {e.title || "Untitled"}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-nb-caption text-nb-on-surface-variant">

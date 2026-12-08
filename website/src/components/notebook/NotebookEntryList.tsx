@@ -263,7 +263,7 @@ function EntryRowShell({
         ...rowStyle,
         paddingLeft: `${Math.max(6, indent * 18 + 8)}px`,
       }}
-      className={`group relative flex h-[26px] items-center gap-1.5 rounded pr-1.5 text-nb-label transition-colors select-none outline-none focus:outline-none pointer-coarse:h-11 ${
+      className={`group relative flex min-h-11 items-center gap-1.5 rounded pr-1.5 md:h-[26px] md:min-h-0 text-nb-label transition-colors select-none outline-none focus:outline-none pointer-coarse:min-h-11 pointer-coarse:h-auto ${
         renaming ? "cursor-default" : "cursor-pointer"
       } ${
         isOver
@@ -371,7 +371,7 @@ function EntryRowShell({
             onCancel={onRenameCancel}
           />
         ) : (
-          <span className="truncate text-xs leading-none">{entry.title || "Untitled"}</span>
+          <span className="min-w-0 break-words text-xs leading-4 md:truncate md:leading-none">{entry.title || "Untitled"}</span>
         )}
 
         {!renaming && entry.isValid === false && (
@@ -541,7 +541,7 @@ function FolderRowShell({
         ...rowStyle,
         paddingLeft: `${Math.max(6, depth * 18 + 6)}px`,
       }}
-      className={`group relative flex h-[26px] items-center gap-1 rounded pr-1 text-nb-label text-nb-on-surface hover:bg-nb-surface/80 select-none transition-colors pointer-coarse:h-11 ${
+      className={`group relative flex min-h-11 items-center gap-1 rounded pr-1 md:h-[26px] md:min-h-0 text-nb-label text-nb-on-surface hover:bg-nb-surface/80 select-none transition-colors pointer-coarse:min-h-11 pointer-coarse:h-auto ${
         renaming ? "cursor-default" : "cursor-pointer"
       } ${isOver ? "bg-nb-primary/20 ring-1 ring-nb-primary/60 font-medium" : ""}`}
       onClick={
@@ -586,7 +586,7 @@ function FolderRowShell({
             onCancel={onRenameCancel}
           />
         ) : (
-          <span className="truncate text-xs font-medium text-nb-on-surface">{name}</span>
+          <span className="min-w-0 break-words text-xs font-medium text-nb-on-surface md:truncate">{name}</span>
         )}
 
         {!renaming && (
@@ -817,7 +817,7 @@ function MoveToFolderDialog({
           style={{ paddingLeft: `${8 + depth * 16}px` }}
         >
           <Folder size={14} className="shrink-0 opacity-70" />
-          <span className="truncate">{folder.name}</span>
+          <span className="min-w-0 break-words md:truncate">{folder.name}</span>
           {disabled ? (
             <span className="ml-auto shrink-0 text-[10px] text-nb-on-surface-variant/50">
               Current

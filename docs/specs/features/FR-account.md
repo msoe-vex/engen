@@ -17,6 +17,7 @@ Signed-in user (own profile only). Org member name/photo overrides: self + org a
 - **Profile** — default display name + default photo (`PUT /user/me/avatar`); email / secondary emails. Changing defaults does **not** overwrite existing org member `displayName` / `imageAssetId`.
 - **Preferences** (`/account/preferences`) — theme light/dark/system; default authors; GenAI enable, provider, model, base URL; API key **localStorage-only** (never synced). Hydrate/sync via `userPreferences.ts` ([ADR-003](../../architecture/decisions/ADR-003-byok-keys-local.md)).
 - **Security** (`/account/security`) — password, 2FA, passkeys (WebAuthn), and **Delete account**. Passkey registration works with platform authenticators and third-party Credential Managers (e.g. Bitwarden on Android Chrome); see [ADR-010](../../architecture/decisions/ADR-010-better-auth.md). Account delete calls Core `DELETE /user/me` then website `DELETE /api/account`; sole org owners must transfer or delete those orgs first ([#48](https://github.com/msoe-vex/engen/issues/48)).
+- Profile, preferences, and security use consistent section headings and spacing. Destructive account actions remain clearly labeled and require confirmation.
 - New org memberships **persist** profile name (and copy profile avatar into an org asset when present). Thereafter profile and member identity are independent ([#42](https://github.com/msoe-vex/engen/issues/42)).
 
 ## Acceptance criteria

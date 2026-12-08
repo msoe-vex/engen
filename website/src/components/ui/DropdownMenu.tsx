@@ -15,6 +15,8 @@ export function DropdownMenu({
   align = "right",
   className,
   trigger,
+  triggerClassName,
+  triggerCurrent,
   ariaLabel = "More actions",
 }: {
   items: MenuItem[];
@@ -22,6 +24,8 @@ export function DropdownMenu({
   className?: string;
   /** Custom trigger; defaults to ⋮ icon button. */
   trigger?: ReactNode;
+  triggerClassName?: string;
+  triggerCurrent?: "page";
   ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -80,7 +84,8 @@ export function DropdownMenu({
           aria-label={ariaLabel}
           aria-expanded={open}
           aria-haspopup="menu"
-          className="inline-flex items-center"
+          aria-current={triggerCurrent}
+          className={cn("inline-flex items-center", triggerClassName)}
           onClick={() => setOpen((v) => !v)}
         >
           {trigger}

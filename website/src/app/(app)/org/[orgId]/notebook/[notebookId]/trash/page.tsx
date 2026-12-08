@@ -332,7 +332,7 @@ export default function NotebookTrashPage() {
               }}
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-nb-on-surface">
+                <div className="break-words md:truncate font-medium text-nb-on-surface">
                   {e.title || "Untitled"}
                   {e.isTemplate ? (
                     <span className="ml-2 text-nb-caption font-normal text-nb-on-surface-variant">
@@ -371,7 +371,7 @@ export default function NotebookTrashPage() {
               }}
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-nb-on-surface">
+                <div className="break-words md:truncate font-medium text-nb-on-surface">
                   {r.name || "Untitled rubric"}
                   <span className="ml-2 text-nb-caption font-normal text-nb-on-surface-variant">
                     Rubric
@@ -402,7 +402,7 @@ export default function NotebookTrashPage() {
               className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-nb-body"
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-nb-on-surface">
+                <div className="break-words md:truncate font-medium text-nb-on-surface">
                   {m.name || "Contributor"}
                   <span className="ml-2 text-nb-caption font-normal text-nb-on-surface-variant">
                     Contributor
@@ -442,7 +442,7 @@ export default function NotebookTrashPage() {
               className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-nb-body"
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-nb-on-surface">
+                <div className="break-words md:truncate font-medium text-nb-on-surface">
                   {p.name || "Phase"}
                   <span className="ml-2 text-nb-caption font-normal text-nb-on-surface-variant">
                     Phase

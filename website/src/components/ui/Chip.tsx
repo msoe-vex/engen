@@ -26,7 +26,7 @@ export function Chip({
         className
       )}
     >
-      <span className="truncate">{children}</span>
+      <span className="min-w-0 break-words md:truncate">{children}</span>
       {onRemove && (
         <button
           type="button"

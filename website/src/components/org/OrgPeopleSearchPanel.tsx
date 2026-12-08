@@ -77,7 +77,7 @@ export function OrgPeopleSearchPanel({
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <User size={14} className="shrink-0 text-nb-on-surface-variant" />
-                          <div className="truncate">
+                          <div className="break-words md:truncate">
                             {m.displayName ? (
                               <>
                                 <span className="font-semibold text-nb-on-surface">
@@ -127,7 +127,7 @@ export function OrgPeopleSearchPanel({
                     <User size={14} />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-nb-label font-medium text-nb-on-surface">
+                    <p className="break-words md:truncate text-nb-label font-medium text-nb-on-surface">
                       {m.displayName || m.email || "Member"}
                       {m.status === "alumni" ? (
                         <span className="ml-1.5 font-normal text-nb-caption text-nb-on-surface-variant">
@@ -136,7 +136,7 @@ export function OrgPeopleSearchPanel({
                       ) : null}
                     </p>
                     {m.displayName && m.email && (
-                      <p className="truncate text-nb-caption text-nb-on-surface-variant">
+                      <p className="break-all md:truncate text-nb-caption text-nb-on-surface-variant">
                         {m.email}
                       </p>
                     )}
