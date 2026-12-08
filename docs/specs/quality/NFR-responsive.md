@@ -35,4 +35,4 @@ Related: [NFR-accessibility](./NFR-accessibility.md), FR-notebooks, FR-explorer,
 
 - Soft-keyboard vs bottom tabs: `scroll-margin` + ContextMenu `visualViewport` clamp shipped; **manual device smoke** still required
 - Coarse-pointer DnD feel (drag handles / long-press) not specially tuned
-- Full signed-in device smoke and coarse-pointer drag behavior remain to be checked; [#38](https://github.com/msoe-vex/engen/issues/38) stays open until that verification is complete.
+- Full signed-in device smoke and coarse-pointer drag behavior remain to be checked. The user accepted the current mobile layout; this validation gap remains documented after #38.

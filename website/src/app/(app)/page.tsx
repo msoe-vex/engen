@@ -4,7 +4,7 @@ import { useEffect, useState, type MouseEvent as ReactMouseEvent, Suspense } fro
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Building2, Mail, Plus } from "lucide-react";
+import { BookOpen, Building2, Mail, Plus } from "lucide-react";
 import Logo from "@/components/icons/Logo";
 import { ObjectListRow } from "@/components/shell/ObjectListRow";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
@@ -197,17 +197,7 @@ function HomeInner() {
       )}
 
       <section className="mb-10 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-nb-title font-semibold">Recent notebooks</h2>
-          <div className="flex gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setInviteOpen(true)}>
-              <Mail size={14} /> Accept invite
-            </Button>
-            <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
-              <Plus size={14} /> Create organization
-            </Button>
-          </div>
-        </div>
+        <h2 className="flex items-center gap-2 text-nb-title font-semibold"><BookOpen size={20} aria-hidden /> Recent notebooks</h2>
         {!listReady ? (
           <div className="grid min-w-0 grid-cols-1 gap-2">
             {Array.from({ length: 3 }, (_, i) => (
@@ -250,7 +240,17 @@ function HomeInner() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-nb-title font-semibold">Organizations</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-nb-title font-semibold"><Building2 size={20} aria-hidden /> Organizations</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setInviteOpen(true)}>
+              <Mail size={14} /> Accept invite
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
+              <Plus size={14} /> Create organization
+            </Button>
+          </div>
+        </div>
         <div className="grid min-w-0 grid-cols-1 gap-2">
           {orgs.map((org) => (
             <ObjectListRow
@@ -269,11 +269,6 @@ function HomeInner() {
             <EmptyState
               title="No organizations yet"
               description="Create one or accept an invite to get started."
-              action={
-                <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
-                  Create organization
-                </Button>
-              }
             />
           )}
         </div>

@@ -63,6 +63,16 @@ describe("narrow-screen object names", () => {
     expect(html).toContain("AReallyLongUnbrokenOrganizationName");
   });
 
+  it("distinguishes home sections and groups organization actions with their heading", () => {
+    const home = readFileSync(resolve(process.cwd(), "src/app/(app)/page.tsx"), "utf8");
+    const notebookHeading = home.indexOf("<BookOpen size={20} aria-hidden /> Recent notebooks");
+    const orgHeading = home.indexOf("<Building2 size={20} aria-hidden /> Organizations");
+    expect(notebookHeading).toBeGreaterThan(-1);
+    expect(orgHeading).toBeGreaterThan(notebookHeading);
+    expect(home.indexOf("Accept invite", orgHeading)).toBeGreaterThan(orgHeading);
+    expect(home.indexOf("Create organization", orgHeading)).toBeGreaterThan(orgHeading);
+  });
+
   it("keeps the mobile calendar date control on one line while allowing controls to wrap", () => {
     const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
     const mobileTitle = css.match(/\.nb-cal-title\s*\{[^}]*min-width:\s*max-content;[^}]*\}/)?.[0];
