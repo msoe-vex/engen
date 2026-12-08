@@ -82,10 +82,7 @@ export function ProductTour({ enabled }: { enabled: boolean }) {
   const isLast = step >= steps.length - 1;
 
   useEffect(() => {
-    if (!enabled || !open) {
-      setTargetRect(null);
-      return;
-    }
+    if (!enabled || !open) return;
     const measure = () => {
       if (!current.target) {
         setTargetRect(null);
@@ -107,7 +104,6 @@ export function ProductTour({ enabled }: { enabled: boolean }) {
       setTargetRect({ top: r.top, left: r.left, width: r.width, height: r.height });
     };
 
-    measure();
     const raf = window.requestAnimationFrame(measure);
     const observer = new MutationObserver(measure);
     observer.observe(document.body, { childList: true, subtree: true });
