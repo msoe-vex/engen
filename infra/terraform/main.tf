@@ -70,11 +70,11 @@ resource "google_artifact_registry_repository" "repo" {
   depends_on    = [google_project_service.apis]
 
   cleanup_policies {
-    id     = "delete-untagged"
+    id     = "delete-old"
     action = "DELETE"
     condition {
-      tag_state  = "UNTAGGED"
-      older_than = "604800s" # 7 days
+      tag_state  = "ANY"
+      older_than = "1s"
     }
   }
 
@@ -82,7 +82,7 @@ resource "google_artifact_registry_repository" "repo" {
     id     = "keep-recent-tagged"
     action = "KEEP"
     most_recent_versions {
-      keep_count = 5
+      keep_count = 1
     }
   }
 }
