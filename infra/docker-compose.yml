@@ -140,7 +140,15 @@ services:
       PUBSUB_TOPIC_JUDGE: notebook-jobs-judge
       # Local: Vertex /ai/complete stays fail-closed until ADC/token configured.
       VERTEX_STUB: "true"
+      NOTIFICATION_PROVIDER: smtp
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      CHOKIDAR_USEPOLLING: "true"
       # Persist blobs in fake-gcs (not in-process memory).
+    volumes:
+      - ../services/core/src:/app/src
+      - ../packages/shared:/app/node_modules/@engineering-notebook/shared
+    command: ["npm", "run", "dev"]
     depends_on:
       firebase:
         condition: service_started
@@ -165,6 +173,9 @@ services:
     build:
       context: ..
       dockerfile: services/collab/Dockerfile
+    volumes:
+      - ../services/collab/src:/app/src
+    command: ["npm", "run", "dev"]
     ports:
       - "1234:1234"
     environment:
@@ -246,6 +257,14 @@ services:
     build:
       context: ..
       dockerfile: services/judge/Dockerfile
+    volumes:
+      - ../services/judge/app:/app/app
+    command:
+      [
+        "sh",
+        "-c",
+        "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8091} --reload",
+      ]
     ports:
       - "8091:8091"
     environment:
@@ -270,6 +289,12 @@ services:
       timeout: 5s
       retries: 12
       start_period: 40s
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
 volumes:
   gcs_data:

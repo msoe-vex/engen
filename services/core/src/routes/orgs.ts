@@ -608,7 +608,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       expiresAt,
     };
     await store().set(invitePath(id), omitUndefined({ ...invite }) as Record<string, unknown>);
-    const acceptPath = `/invites/${id}/accept`;
+    const acceptPath = `/?invite=${id}`;
     if (invite.email) {
       const site = (process.env.PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
       try {
@@ -679,7 +679,17 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
       id: inviteId,
       orgId: invite.orgId,
       orgName: org?.name || invite.orgId,
-      orgLogoAssetId: org?.logoAssetId ?? null,
+      orgLogoAssetId: org?.logoAssetId || (org as { publicPage?: { logoAssetId?: string } } | null)?.publicPage?.logoAssetId || null,
+      orgLogoUrl: (org?.logoAssetId || (org as { publicPage?: { logoAssetId?: string } } | null)?.publicPage?.logoAssetId)
+        ? await storage.getSignedUrl(
+            gcsKeys.orgAsset(
+              invite.orgId,
+              (org?.logoAssetId || (org as { publicPage?: { logoAssetId?: string } } | null)?.publicPage?.logoAssetId)!,
+              "compressed"
+            ),
+            "read"
+          )
+        : null,
       role: invite.role,
       email: invite.email ?? null,
       expiresAt: invite.expiresAt ?? null,

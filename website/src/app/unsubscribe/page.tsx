@@ -65,6 +65,11 @@ function Unsubscribe() {
       </label>
       <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send new link"}</Button>
     </form> : <p>Checking your link…</p>}
+    <p className="pt-2 text-sm text-nb-on-surface-variant">
+      <a href="/account/preferences" className="font-medium text-nb-primary hover:underline">
+        Manage all email preferences
+      </a>
+    </p>
   </main>;
 }
 

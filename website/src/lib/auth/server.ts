@@ -21,7 +21,7 @@ if (
 
 async function sendCoreNotification(opts: {
   to: string;
-  template: "email_verification" | "two_factor_otp";
+  template: "email_verification" | "two_factor_otp" | "password_reset";
   data: Record<string, unknown>;
 }) {
   const coreUrl = (
@@ -89,6 +89,13 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
+    async sendResetPassword({ user, url }) {
+      await sendCoreNotification({
+        to: user.email,
+        template: "password_reset",
+        data: { resetUrl: url },
+      });
+    },
   },
   emailVerification: {
     sendOnSignUp: true,

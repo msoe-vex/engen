@@ -2,6 +2,7 @@ export type NotificationTemplateId =
   | "org_invite"
   | "secondary_email_verify"
   | "comment_mention"
+  | "password_reset"
   | "primary_email_verify"
   | "email_verification"
   | "two_factor_otp";
@@ -28,22 +29,41 @@ function wrapHtml(title: string, bodyHtml: string, siteUrl = "https://engen.msoe
 <body style="margin:0;padding:32px 16px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6;color:#111827">
   <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden">
     <div style="height:4px;background:#d9282f"></div>
-    <div style="padding:20px 24px;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:12px">
-      <img src="${esc(logoUrl)}" alt="ENGen" width="28" height="28" style="display:block;border-radius:6px" />
-      <div>
-        <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#d9282f">ENGen</div>
-        <h1 style="margin:2px 0 0;font-size:18px;font-weight:700;color:#111827">${esc(title)}</h1>
-      </div>
-    </div>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-bottom:1px solid #e5e7eb">
+      <tr>
+        <td style="padding:20px 0 20px 24px;width:40px;vertical-align:middle">
+          <img src="${esc(logoUrl)}" alt="ENGen" width="28" height="28" style="display:block;border-radius:6px" />
+        </td>
+        <td style="padding:20px 24px 20px 12px;vertical-align:middle">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#d9282f">ENGen</div>
+          <h1 style="margin:2px 0 0;font-size:18px;font-weight:700;color:#111827">${esc(title)}</h1>
+        </td>
+      </tr>
+    </table>
     <div style="padding:24px;font-size:15px">
       ${bodyHtml}
     </div>
     <div style="padding:16px 24px;border-top:1px solid #f3f4f6;background:#f9fafb;color:#6b7280;font-size:12px">
-      Sent by <a href="${esc(siteUrl)}" style="color:#d9282f;text-decoration:none;font-weight:600">ENGen</a> · Engineering Notebook Generator
+      Sent by <a href="${esc(siteUrl)}" style="color:#d9282f;text-decoration:none;font-weight:600">ENGen</a> · Engineering Notebook Generator<!--EMAIL_FOOTER-->
     </div>
   </div>
 </body>
 </html>`;
+}
+
+function renderVerificationEmail(
+  title: string,
+  intro: string,
+  ctaLabel: string,
+  verifyUrl: string
+) {
+  return wrapHtml(
+    title,
+    `<p>${esc(intro)}</p>
+     <p style="margin:20px 0"><a href="${esc(verifyUrl)}" style="display:inline-block;padding:10px 18px;background:#d9282f;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">${esc(ctaLabel)}</a></p>
+     <p style="font-size:12px;color:#6b7280;word-break:break-all">Or paste this link into your browser: ${esc(verifyUrl)}</p>
+     <p style="font-size:12px;color:#6b7280">If you didn't request this email, you can safely ignore it.</p>`
+  );
 }
 
 export function resolveNotificationTemplate(
@@ -76,7 +96,7 @@ export function resolveNotificationTemplate(
         wrapHtml(
           "Organization invite",
           `<p>You were invited to join an organization as <strong>${esc(role)}</strong>.</p>
-           <p><a href="${esc(acceptUrl)}">Accept invite</a></p>`
+           <p style="margin:20px 0"><a href="${esc(acceptUrl)}" style="display:inline-block;padding:10px 18px;background:#d9282f;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">Accept invite</a></p>`
         );
       break;
     }
@@ -88,10 +108,11 @@ export function resolveNotificationTemplate(
         `Confirm this email for your ENGen account:\n${verifyUrl}\n`;
       html =
         html ||
-        wrapHtml(
+        renderVerificationEmail(
           "Verify secondary email",
-          `<p>Confirm this email for your ENGen account.</p>
-           <p><a href="${esc(verifyUrl)}">Verify email</a></p>`
+          "Confirm this email for your ENGen account.",
+          "Verify email",
+          verifyUrl
         );
       break;
     }
@@ -101,12 +122,11 @@ export function resolveNotificationTemplate(
       text = text || `Verify your email address for ENGen:\n\n${verifyUrl}\n`;
       html =
         html ||
-        wrapHtml(
+        renderVerificationEmail(
           "Verify your email",
-          `<p style="margin:0 0 20px">Confirm your email address to finish setting up your ENGen account.</p>
-           <a href="${esc(verifyUrl)}" style="display:inline-block;padding:10px 20px;background:#d9282f;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px">Verify email address</a>
-           <p style="margin:20px 0 0;font-size:12px;color:#6b7280;word-break:break-all">Or paste this link into your browser: ${esc(verifyUrl)}</p>`,
-          site
+          "Confirm your email address to finish setting up your ENGen account.",
+          "Verify email address",
+          verifyUrl
         );
       break;
     }
@@ -140,8 +160,22 @@ export function resolveNotificationTemplate(
         wrapHtml(
           "Comment mention",
           `<p><strong>${esc(authorName)}</strong> mentioned you on an entry.</p>
-           <p><a href="${esc(entryPathUrl)}">Open entry</a></p>
-           ${snippet ? `<blockquote>${esc(snippet)}</blockquote>` : ""}`
+           ${snippet ? `<blockquote style="margin:12px 0;padding:10px 14px;border-left:3px solid #d9282f;background:#f9fafb;color:#374151">${esc(snippet)}</blockquote>` : ""}
+           <p style="margin:20px 0"><a href="${esc(entryPathUrl)}" style="display:inline-block;padding:10px 18px;background:#d9282f;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">Open entry</a></p>`
+        );
+      break;
+    }
+    case "password_reset": {
+      const resetUrl = String(d.resetUrl || d.verifyUrl || "");
+      subject = subject || "Reset your ENGen password";
+      text = text || `Reset your ENGen password:\n${resetUrl}\n`;
+      html =
+        html ||
+        renderVerificationEmail(
+          "Reset your password",
+          "Click below to choose a new password for your ENGen account.",
+          "Reset password",
+          resetUrl
         );
       break;
     }
@@ -171,8 +205,12 @@ export function resolveNotificationTemplate(
   if ((template === "org_invite" || template === "comment_mention") && typeof d.unsubscribeUrl === "string" && d.unsubscribeUrl) {
     const url = d.unsubscribeUrl;
     text += `\nEmail preferences / unsubscribe: ${url}\n`;
-    const footer = `<p style="font-size:12px;color:#6b7280"><a href="${esc(url)}">Email preferences / unsubscribe</a></p>`;
-    html = html.includes("</body>") ? html.replace("</body>", `${footer}</body>`) : html + footer;
+    const footer = `<div style="margin-top:8px"><a href="${esc(url)}" style="color:#6b7280;text-decoration:underline">Email preferences / unsubscribe</a></div>`;
+    html = html.includes("<!--EMAIL_FOOTER-->")
+      ? html.replace("<!--EMAIL_FOOTER-->", footer)
+      : html;
+  } else {
+    html = html.replace("<!--EMAIL_FOOTER-->", "");
   }
   return { subject, text, html };
 }

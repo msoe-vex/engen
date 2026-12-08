@@ -107,6 +107,28 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) return;
+    const raf = window.requestAnimationFrame(() => {
+      setName("");
+      setEmail("");
+      setPassword("");
+      setTwoFactorCode("");
+      const params = new URLSearchParams(window.location.search);
+      const urlErr = params.get("error");
+      if (urlErr === "account_not_linked") {
+        setError(
+          "An account with this email already exists. Sign in with your password first, then link Google in Account → Sign-in & security."
+        );
+      } else if (urlErr) {
+        setError(urlErr.replace(/_/g, " "));
+      } else {
+        setError(null);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [user, isSignUp, forgotPassword]);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<{
     platformRole?: string;
@@ -257,10 +279,10 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
     setResetSent(false);
     try {
       if (!email.trim()) throw new Error("Enter your email address");
-      // Better auth reset password
-      await authClient.resetPassword({
-        newPassword: "",
-      }).catch(() => null);
+      await authClient.requestPasswordReset({
+        email: email.trim(),
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
       setResetSent(true);
     } catch (err) {
       setError((err as Error).message);
@@ -648,7 +670,14 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
     );
   }
 
-  if (user && !user.emailVerified && !getDevToken() && !devBypassed && !isPublicPage) {
+  if (
+    user &&
+    !user.emailVerified &&
+    !getDevToken() &&
+    !devBypassed &&
+    !isPublicPage &&
+    !pathname?.startsWith("/account")
+  ) {
     return (
       <EmailVerificationScreen
         user={user}

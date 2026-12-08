@@ -12,7 +12,17 @@ export default function AccountPreferencesPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    cloudApi.getEmailPreferences().then(setPreferences).catch((err: Error) => setError(err.message));
+    cloudApi
+      .getEmailPreferences()
+      .then(setPreferences)
+      .catch((err: Error) => {
+        const msg = err.message || "";
+        setError(
+          msg.includes("403") || msg.includes("verified email")
+            ? "Verify your email address to manage email preferences."
+            : msg
+        );
+      });
   }, []);
   async function update(category: "orgInvites" | "commentMentions", enabled: boolean) {
     setSaving(true);

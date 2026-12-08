@@ -327,7 +327,14 @@ function HomeInner() {
                     refresh();
                     if (res.orgId) router.push(`/org/${res.orgId}`);
                   })
-                  .catch((err) => setError((err as Error).message))
+                  .catch((err) => {
+                    const msg = (err as Error).message || "";
+                    setError(
+                      msg.includes("does not match signed-in user")
+                        ? "This invite was sent to a different email address. Sign in with that email (or add it as a verified secondary email) to accept."
+                        : msg
+                    );
+                  })
                   .finally(() => setBusy(false));
               }}
             >
@@ -338,9 +345,9 @@ function HomeInner() {
       >
         {invitePreview && (
           <div className="flex items-center gap-4 py-2">
-            {invitePreview.orgLogoAssetId ? (
+            {(invitePreview as { orgLogoUrl?: string | null }).orgLogoUrl ? (
               <Image unoptimized width={64} height={64}
-                src={`${assetsBaseUrl()}/public/assets/${invitePreview.orgLogoAssetId}`}
+                src={(invitePreview as { orgLogoUrl?: string | null }).orgLogoUrl!}
                 alt={invitePreview.orgName}
                 className="h-12 w-12 rounded-xl object-cover border border-nb-outline-variant shrink-0"
               />
