@@ -80,6 +80,7 @@ export function OrgCatalogManager({
     id?: string;
     values: Record<string, string>;
     isPublic: boolean;
+    imageAssetId?: string | null;
   } | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
@@ -119,8 +120,10 @@ export function OrgCatalogManager({
       ...editor.values,
       public: editor.isPublic,
     };
-    if (editor.mode === "add") body.order = items.length;
-    else if (editor.id) {
+    if (editor.mode === "add") {
+      body.order = items.length;
+      if (editor.imageAssetId) body.imageAssetId = editor.imageAssetId;
+    } else if (editor.id) {
       const existing = items.find((i) => i.id === editor.id);
       if (existing?.imageAssetId) body.imageAssetId = existing.imageAssetId;
     }
@@ -158,16 +161,22 @@ export function OrgCatalogManager({
     }
   }
 
-  async function uploadPhoto(itemId: string, file: File) {
+  async function uploadPhoto(itemId: string | undefined, file: File) {
     setBusy(true);
     try {
       const asset = await cloudApi.uploadOrgAsset(orgId, file, file.type || "image/jpeg");
-      const item = items.find((i) => i.id === itemId);
-      await cloudApi.upsertOrgCatalogItem(orgId, section, itemId, {
-        ...(item || {}),
-        imageAssetId: asset.id,
-      });
-      load();
+      if (itemId) {
+        const item = items.find((i) => i.id === itemId);
+        await cloudApi.upsertOrgCatalogItem(orgId, section, itemId, {
+          ...(item || {}),
+          imageAssetId: asset.id,
+        });
+        load();
+      } else {
+        const { url } = await cloudApi.getOrgAssetUrl(orgId, asset.id);
+        setThumbs((prev) => ({ ...prev, [asset.id]: url }));
+        setEditor((prev) => (prev ? { ...prev, imageAssetId: asset.id } : prev));
+      }
       showNotification("Image attached", "success");
     } catch (err) {
       setError((err as Error).message);
@@ -176,7 +185,14 @@ export function OrgCatalogManager({
     }
   }
 
-  async function clearPhoto(itemId: string) {
+  async function clearPhoto(itemId: string | undefined) {
+    if (!itemId) {
+      if (editor?.imageAssetId) {
+        await cloudApi.deleteOrgAsset(orgId, editor.imageAssetId).catch(() => undefined);
+      }
+      setEditor((prev) => (prev ? { ...prev, imageAssetId: null } : prev));
+      return;
+    }
     setBusy(true);
     try {
       const item = items.find((i) => i.id === itemId);
@@ -315,7 +331,13 @@ export function OrgCatalogManager({
 
       <Dialog
         isOpen={Boolean(editor)}
-        onClose={() => !busy && setEditor(null)}
+        onClose={() => {
+          if (busy) return;
+          if (editor?.mode === "add" && editor.imageAssetId) {
+            void cloudApi.deleteOrgAsset(orgId, editor.imageAssetId).catch(() => undefined);
+          }
+          setEditor(null);
+        }}
         title={
           editor
             ? editor.mode === "add"
@@ -358,24 +380,28 @@ export function OrgCatalogManager({
                 setEditor((prev) => (prev ? { ...prev, isPublic: e.target.checked } : prev))
               }
             />
-            {editor.mode === "edit" && editor.id ? (
-              <ImageField
-                size="sm"
-                previewUrl={
-                  items.find((i) => i.id === editor.id)?.imageAssetId
+            <ImageField
+              size="lg"
+              previewUrl={
+                editor.mode === "edit" && editor.id
+                  ? items.find((i) => i.id === editor.id)?.imageAssetId
                     ? thumbs[items.find((i) => i.id === editor.id)!.imageAssetId!]
                     : null
-                }
-                busy={busy}
-                onUpload={(file) => void uploadPhoto(editor.id!, file)}
-                onRemove={
-                  items.find((i) => i.id === editor.id)?.imageAssetId
-                    ? () => void clearPhoto(editor.id!)
-                    : undefined
-                }
-                emptyLabel="Image"
-              />
-            ) : null}
+                  : editor.imageAssetId
+                    ? thumbs[editor.imageAssetId]
+                    : null
+              }
+              busy={busy}
+              onUpload={(file) => void uploadPhoto(editor.id, file)}
+              onRemove={
+                (editor.mode === "edit" && editor.id
+                  ? items.find((i) => i.id === editor.id)?.imageAssetId
+                  : editor.imageAssetId)
+                  ? () => void clearPhoto(editor.id)
+                  : undefined
+              }
+              emptyLabel="Image"
+            />
           </form>
         ) : null}
       </Dialog>
