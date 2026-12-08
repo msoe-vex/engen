@@ -40,7 +40,8 @@ function usePersistedWidthPx(
   storageKey: string,
   defaultWidth: number,
   minWidth: number,
-  maxWidth: number
+  maxWidth: number,
+  railRef: React.RefObject<HTMLElement | null>
 ) {
   const [width, setWidth] = useState(defaultWidth);
   const [hydrated, setHydrated] = useState(false);
@@ -48,7 +49,7 @@ function usePersistedWidthPx(
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
-      const n = raw ? Number(raw) : NaN;
+      const n = raw ? Number(raw) : (railRef.current?.parentElement?.clientWidth || 0) * 0.22 || NaN;
       if (Number.isFinite(n)) {
         const val = Math.min(maxWidth, Math.max(minWidth, n));
         queueMicrotask(() => setWidth(val));
@@ -57,7 +58,7 @@ function usePersistedWidthPx(
       /* ignore */
     }
     queueMicrotask(() => setHydrated(true));
-  }, [storageKey, minWidth, maxWidth]);
+  }, [storageKey, minWidth, maxWidth, railRef]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -103,7 +104,6 @@ export function NotebookSideRailCollapsedStrip({
 export function NotebookSideRail({
   storageKey,
   title,
-  headerActions,
   footer,
   children,
   widthClassName = "md:w-64",
@@ -118,7 +118,6 @@ export function NotebookSideRail({
 }: {
   storageKey: string;
   title?: ReactNode;
-  headerActions?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
   /** Used when `resizable` is false. */
@@ -133,11 +132,13 @@ export function NotebookSideRail({
   collapseLabel?: string;
 }) {
   const [collapsed, setCollapsed] = usePersistedCollapsed(storageKey, false);
+  const railRef = useRef<HTMLElement>(null);
   const [widthPx, setWidthPx] = usePersistedWidthPx(
     `${storageKey}:w`,
     defaultWidthPx,
     minWidthPx,
-    maxWidthPx
+    maxWidthPx,
+    railRef
   );
   const dragRef = useRef<{ startX: number; startW: number } | null>(null);
 
@@ -178,6 +179,7 @@ export function NotebookSideRail({
 
   return (
     <aside
+      ref={railRef}
       className={cn(
         // Mobile: full width stacked. Desktop: fixed rail width so the sibling main pane keeps flex-1 space.
         "relative flex w-full shrink-0 flex-col border-b border-nb-outline-variant/30 bg-nb-surface-low md:max-h-none md:border-b-0 md:border-r",
@@ -200,7 +202,6 @@ export function NotebookSideRail({
           ) : (
             <div className="min-w-0 flex-1" />
           )}
-          {headerActions}
           <IconButton
             className="inline-flex"
             aria-label={collapseLabel}

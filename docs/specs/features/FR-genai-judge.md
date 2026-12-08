@@ -20,6 +20,7 @@ Optional GenAI for **titles/captions** remains website-orchestrated (BYOK / Vert
 
 - Entry title GenerateButton; ImageNodeView GenAI when src resolved
 - **Judge** notebook tab: rubric library (upload/extract PDF or custom matrix) separate from Run judge; past grades list with score matrix highlighting + feedback
+- Sidebar tabs switch between Rubrics and Grades; the New rubric action sits below the tabs. Rubrics and grades can be renamed inline; a grade's display name does not change the rubric recorded with the result.
 
 ## Acceptance criteria
 

@@ -17,6 +17,7 @@ Related: [ADR-003](../../architecture/decisions/ADR-003-byok-keys-local.md), [FR
 
 - Inspect `PATCH /user/me` payloads and Firestore user docs after settings save — no `apiKey` fields
 - Schema “must NOT go in Firestore” table — [schema](../../reference/schema.md)
+- Fonts are bundled locally; a browser network check confirming no Google Fonts requests remains to be recorded.
 
 ## Canonical user agreements
 

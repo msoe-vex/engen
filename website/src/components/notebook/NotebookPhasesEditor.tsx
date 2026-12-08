@@ -315,10 +315,10 @@ function PhaseRowView({
           </>
         ) : (
           <>
-            <div className="truncate text-nb-label font-bold tracking-tight text-nb-on-surface">
+            <div className="break-words md:truncate text-nb-label font-bold tracking-tight text-nb-on-surface">
               {phase.name || "Phase name"}
             </div>
-            <div className="truncate text-[11px] font-medium text-nb-on-surface-variant">
+            <div className="break-words md:truncate text-[11px] font-medium text-nb-on-surface-variant">
               {phase.description || " "}
             </div>
           </>
@@ -434,8 +434,8 @@ export function NotebookPhasesEditor({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-nb-title font-semibold">Design phases</h2>
-          <p className="text-nb-caption text-nb-on-surface-variant">
+          <h3 className="text-nb-body font-semibold text-nb-on-surface">Design phases</h3>
+          <p className="mt-1 text-nb-caption text-nb-on-surface-variant">
             Used on entries and in the calendar. Click the icon to set glyph and color; drag to
             reorder.
           </p>

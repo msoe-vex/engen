@@ -53,7 +53,7 @@ export function RubricsGridView({ rubrics, onOpenRubric, onNewRubric, getActions
               onClick={() => onOpenRubric(r.id)}
               className="flex h-full w-full flex-col items-start gap-2 rounded-nb-lg border border-nb-outline-variant/25 px-4 py-4 text-left transition-colors hover:border-nb-primary/40 hover:bg-nb-surface-low"
             >
-              <span className="line-clamp-2 text-nb-label font-semibold text-nb-on-surface">
+              <span className="break-words md:line-clamp-2 text-nb-label font-semibold text-nb-on-surface">
                 {r.name || "Rubric"}
               </span>
               <span className="mt-auto text-nb-caption text-nb-on-surface-variant">

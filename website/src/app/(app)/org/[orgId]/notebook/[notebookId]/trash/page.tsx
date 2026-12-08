@@ -96,7 +96,7 @@ export default function NotebookTrashPage() {
 
   const visibleEntries = trashed.filter(([, e]) => matchesTrashFilter("entry", e.title || "Untitled", e.deletedAt, filter));
   const visibleRubrics = trashedRubrics.filter((r) => matchesTrashFilter("rubric", r.name || "Untitled rubric", r.deletedAt, filter));
-  const visibleGrades = trashedGrades.filter((g) => matchesTrashFilter("grade", g.rubricName || "Grade", g.deletedAt, filter));
+  const visibleGrades = trashedGrades.filter((g) => matchesTrashFilter("grade", g.name || g.rubricName || "Grade", g.deletedAt, filter));
   const visiblePublications = trashedPublications.filter((p) => matchesTrashFilter("publication", p.label || "Publication", p.deletedAt, filter));
   const visibleMembers = trashedMembers.filter((m) => matchesTrashFilter("contributor", m.name || "Contributor", m.deletedAt, filter));
   const visiblePhases = trashedPhases.filter(([, p]) => matchesTrashFilter("phase", p.name || "Phase", p.deletedAt, filter));
@@ -332,7 +332,7 @@ export default function NotebookTrashPage() {
               }}
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-nb-on-surface">
+                <div className="break-words md:truncate font-medium text-nb-on-surface">
                   {e.title || "Untitled"}
                   {e.isTemplate ? (
                     <span className="ml-2 text-nb-caption font-normal text-nb-on-surface-variant">
@@ -371,7 +371,7 @@ export default function NotebookTrashPage() {
               }}
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-nb-on-surface">
+                <div className="break-words md:truncate font-medium text-nb-on-surface">
                   {r.name || "Untitled rubric"}
                   <span className="ml-2 text-nb-caption font-normal text-nb-on-surface-variant">
                     Rubric
@@ -389,7 +389,7 @@ export default function NotebookTrashPage() {
               {items.length > 0 && <DropdownMenu items={items} />}
             </li>
           ); })}
-          {[...visibleGrades.map((g) => ({ type: "grade" as const, id: g.id, name: g.rubricName || "Grade", deletedAt: g.deletedAt })), ...visiblePublications.map((p) => ({ type: "publication" as const, id: p.id, name: p.label || "Publication", deletedAt: p.deletedAt }))].map((item) => {
+          {[...visibleGrades.map((g) => ({ type: "grade" as const, id: g.id, name: g.name || g.rubricName || "Grade", deletedAt: g.deletedAt })), ...visiblePublications.map((p) => ({ type: "publication" as const, id: p.id, name: p.label || "Publication", deletedAt: p.deletedAt }))].map((item) => {
             const items = getTrashItemActions(item, { canManage: !busy && !isArchived, onRestore: () => changeObject(item.type, item.id, "restore"), onDeleteForever: () => setPurgeObject({ type: item.type, id: item.id }) });
             return <li key={`${item.type}-${item.id}`} className="flex items-center gap-2 px-3 py-2.5" onContextMenu={(event) => { if (!items.length) return; event.preventDefault(); setCtx({ x: event.clientX, y: event.clientY, items }); }}>
               <div className="min-w-0 flex-1"><div className="break-words font-medium">{item.name} <span className="text-nb-caption font-normal text-nb-on-surface-variant">{item.type === "grade" ? "Grade" : "Publication"}</span></div><div className="text-nb-caption text-nb-on-surface-variant">{item.deletedAt ? `Deleted ${formatEntryListDate(item.deletedAt.slice(0, 10))}` : null}</div></div>
@@ -402,7 +402,7 @@ export default function NotebookTrashPage() {
               className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-nb-body"
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-nb-on-surface">
+                <div className="break-words md:truncate font-medium text-nb-on-surface">
                   {m.name || "Contributor"}
                   <span className="ml-2 text-nb-caption font-normal text-nb-on-surface-variant">
                     Contributor
@@ -442,7 +442,7 @@ export default function NotebookTrashPage() {
               className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-nb-body"
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-nb-on-surface">
+                <div className="break-words md:truncate font-medium text-nb-on-surface">
                   {p.name || "Phase"}
                   <span className="ml-2 text-nb-caption font-normal text-nb-on-surface-variant">
                     Phase

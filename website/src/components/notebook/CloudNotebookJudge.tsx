@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronRight, Gavel, LayoutGrid, Loader2, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import { NotebookSideRail } from "@/components/shell/NotebookSideRail";
+import { SidebarTabs } from "@/components/shell/SidebarTabs";
+import { InlineRenameInput } from "@/components/ui/InlineRenameInput";
 import { JudgeHomeView } from "@/components/judge/JudgeHomeView";
 import {
   pathForJudgeSelection,
@@ -48,6 +50,7 @@ export function CloudNotebookJudge() {
     [basePath, pathname, router]
   );
   const [rubrics, setRubrics] = useState<RubricRecord[]>([]);
+  const [renaming, setRenaming] = useState<{ kind: "rubric" | "grade"; id: string } | null>(null);
   const [grades, setGrades] = useState<JudgmentRecord[]>([]);
   const [listsReady, setListsReady] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -327,7 +330,7 @@ export function CloudNotebookJudge() {
     const eligible = targets.filter((grade) => grade.status !== "running");
     if (!eligible.length) return;
     setBusy(true);
-    void trashItems(eligible.map((grade) => ({ id: grade.id, title: grade.rubricName || "Grade" })),
+    void trashItems(eligible.map((grade) => ({ id: grade.id, title: grade.name || grade.rubricName || "Grade" })),
       (id) => cloudApi.deleteJudgment(orgId, notebookId, id),
       (id) => cloudApi.restoreJudgment(orgId, notebookId, id),
       refreshAfterTrash, setError, { singular: "Grade", plural: "grades" },
@@ -356,6 +359,7 @@ export function CloudNotebookJudge() {
             }
           : undefined,
       onEdit: () => openEditRubric(r),
+      onRename: () => setRenaming({ kind: "rubric", id: r.id }),
       onDelete: () => trashRubric(r),
     });
   }
@@ -364,8 +368,22 @@ export function CloudNotebookJudge() {
     return getGradeActions(g, {
       canManage: !isArchived,
       onView: () => navigate({ kind: "grade", id: g.id }),
+      onRename: g.status !== "running" ? () => setRenaming({ kind: "grade", id: g.id }) : undefined,
       onDelete: !isArchived && g.status !== "running" ? () => trashGrades([g]) : undefined,
     });
+  }
+
+  async function renameItem(kind: "rubric" | "grade", id: string, value: string) {
+    setRenaming(null);
+    const current = kind === "rubric" ? rubrics.find((r) => r.id === id)?.name : (grades.find((g) => g.id === id)?.name || grades.find((g) => g.id === id)?.rubricName || "Grade");
+    if (!value || value === current) return;
+    try {
+      if (kind === "rubric") await cloudApi.updateRubric(orgId, notebookId, id, { name: value });
+      else await cloudApi.renameJudgment(orgId, notebookId, id, value);
+      await refreshLists();
+    } catch (error) {
+      setError((error as Error).message);
+    }
   }
 
   function onRubricContextMenu(e: ReactMouseEvent, r: RubricRecord) {
@@ -402,21 +420,7 @@ export function CloudNotebookJudge() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-nb-surface">
-      <header className="shrink-0 border-b border-nb-outline-variant/25 px-3 py-2.5 md:px-4">
-        <div className="flex items-center gap-2">
-          <h1 className="text-nb-title font-bold tracking-tight text-nb-on-surface">Judge</h1>
-          {isArchived && (
-            <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-              (Read-only)
-            </span>
-          )}
-        </div>
-        {isArchived ? (
-          <p className="mt-0.5 text-nb-caption text-nb-on-surface-variant">
-            Read-only while archived.
-          </p>
-        ) : null}
-      </header>
+      <h1 className="sr-only">Judge</h1>
 
       {busy && (
         <div className="shrink-0 border-b border-nb-outline-variant/20 bg-nb-surface-low px-4 py-2">
@@ -436,51 +440,27 @@ export function CloudNotebookJudge() {
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <NotebookSideRail
           storageKey={`ene:rail:${notebookId}:judge`}
-          defaultWidthPx={288}
-          minWidthPx={220}
-          maxWidthPx={480}
+          maxWidthPx={520}
           mobileMaxHeightClassName="max-h-[40vh]"
           expandLabel="Expand judge sidebar"
           collapseLabel="Collapse judge sidebar"
           title={
-            <button
-              type="button"
-              title="View all rubrics"
-              aria-pressed={selection.kind === "home-rubrics"}
-              onClick={() => navigate({ kind: "home-rubrics" })}
-              className={`-mx-1 flex h-[26px] w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 rounded px-1.5 text-left transition-colors ${
-                selection.kind === "home-rubrics"
-                  ? "bg-nb-primary/15 font-medium text-nb-primary"
-                  : "text-nb-on-surface hover:bg-nb-surface/80"
-              }`}
-            >
-              <LayoutGrid size={14} className="shrink-0 opacity-80" />
-              <span className="min-w-0 flex-1 truncate text-nb-label font-semibold">
-                Rubrics
-              </span>
-              <ChevronRight
-                size={14}
-                className={`shrink-0 opacity-50 ${
-                  selection.kind === "home-rubrics" ? "opacity-80" : ""
-                }`}
-              />
-            </button>
-          }
-          headerActions={
-            !isArchived ? (
-              <IconButton
-                aria-label="New rubric"
-                title="New rubric"
-                disabled={busy}
-                onClick={openNewRubric}
-              >
-                <Plus size={16} />
-              </IconButton>
-            ) : undefined
+            <SidebarTabs
+              tabs={[{ id: "rubrics", label: "Rubrics", count: rubrics.length }, { id: "grades", label: "Grades", count: grades.length }]}
+              value={selection.kind === "grade" || selection.kind === "home-grades" ? "grades" : "rubrics"}
+              onChange={(tab) => navigate({ kind: tab === "grades" ? "home-grades" : "home-rubrics" })}
+            />
           }
         >
           <div className="px-1.5 py-1.5">
-            {rubrics.length === 0 ? (
+            {!isArchived && selection.kind !== "grade" && selection.kind !== "home-grades" && (
+              <div className="flex justify-end pb-1">
+                <IconButton aria-label="New rubric" title="New rubric" disabled={busy} onClick={openNewRubric}>
+                  <Plus size={16} />
+                </IconButton>
+              </div>
+            )}
+            {selection.kind !== "grade" && selection.kind !== "home-grades" && (rubrics.length === 0 ? (
               <p className="px-1.5 py-2 text-nb-caption text-nb-on-surface-variant">
                 No rubrics yet.
               </p>
@@ -491,17 +471,21 @@ export function CloudNotebookJudge() {
                   const active = selection.kind === "rubric" && selection.id === r.id;
                   return (
                     <li key={r.id} className="flex items-center">
+                      {renaming?.kind === "rubric" && renaming.id === r.id ? (
+                        <InlineRenameInput initialValue={r.name || r.id} ariaLabel="Rename rubric" onCommit={(value) => void renameItem("rubric", r.id, value)} onCancel={() => setRenaming(null)} />
+                      ) : (<>
                       <button
                         type="button"
                         onClick={() => navigate({ kind: "rubric", id: r.id })}
+                        onDoubleClick={() => { if (!isArchived) setRenaming({ kind: "rubric", id: r.id }); }}
                         onContextMenu={(e) => onRubricContextMenu(e, r)}
-                        className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
+                        className={`flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 md:h-[26px] md:min-h-0 text-left text-nb-label transition-colors select-none outline-none ${
                           active
                             ? "bg-nb-primary/15 font-medium text-nb-primary"
                             : "text-nb-on-surface hover:bg-nb-surface/80"
                         }`}
                       >
-                        <span className="min-w-0 flex-1 truncate text-xs leading-none">
+                        <span className="min-w-0 flex-1 break-words text-xs leading-4 md:truncate md:leading-none">
                           {r.name || r.id}
                         </span>
                         {r.matrix ? (
@@ -517,38 +501,18 @@ export function CloudNotebookJudge() {
                         ) : null}
                       </button>
                       <DropdownMenu items={rubricMenuItems(r)} />
+                      </>)}
                     </li>
                   );
                 })}
               </ul>
-            )}
+            ))}
 
+            {(selection.kind === "grade" || selection.kind === "home-grades") && (<>
             <div
               className="mt-1 flex items-center gap-0.5 border-t border-nb-outline-variant/20 px-0.5 pt-2 pb-1"
               onContextMenu={onGradesHeaderContextMenu}
             >
-              <button
-                type="button"
-                title="View recent scores"
-                aria-pressed={selection.kind === "home-grades"}
-                onClick={() => navigate({ kind: "home-grades" })}
-                className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 text-left transition-colors ${
-                  selection.kind === "home-grades"
-                    ? "bg-nb-primary/15 font-medium text-nb-primary"
-                    : "text-nb-on-surface hover:bg-nb-surface/80"
-                }`}
-              >
-                <Gavel size={14} className="shrink-0 opacity-80" />
-                <span className="min-w-0 flex-1 truncate text-nb-label font-semibold">
-                  Past grades
-                </span>
-                <ChevronRight
-                  size={14}
-                  className={`shrink-0 opacity-50 ${
-                    selection.kind === "home-grades" ? "opacity-80" : ""
-                  }`}
-                />
-              </button>
               {grades.length > 0 && !isArchived && (
                 <button
                   type="button"
@@ -575,18 +539,22 @@ export function CloudNotebookJudge() {
                       : g.status || "…";
                   return (
                     <li key={g.id} className="flex items-center">
+                      {renaming?.kind === "grade" && renaming.id === g.id ? (
+                        <InlineRenameInput initialValue={g.name || g.rubricName || "Grade"} ariaLabel="Rename grade" onCommit={(value) => void renameItem("grade", g.id, value)} onCancel={() => setRenaming(null)} />
+                      ) : (<>
                       <button
                         type="button"
                         onClick={() => navigate({ kind: "grade", id: g.id })}
+                        onDoubleClick={() => { if (!isArchived && g.status !== "running") setRenaming({ kind: "grade", id: g.id }); }}
                         onContextMenu={(e) => onGradeContextMenu(e, g)}
-                        className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-nb-label transition-colors select-none outline-none ${
+                        className={`flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 md:h-[26px] md:min-h-0 text-left text-nb-label transition-colors select-none outline-none ${
                           active
                             ? "bg-nb-primary/15 font-medium text-nb-primary"
                             : "text-nb-on-surface hover:bg-nb-surface/80"
                         }`}
                       >
-                        <span className="min-w-0 flex-1 truncate text-xs leading-none">
-                          {g.rubricName || "Grade"}
+                        <span className="min-w-0 flex-1 break-words text-xs leading-4 md:truncate md:leading-none">
+                          {g.name || g.rubricName || "Grade"}
                         </span>
                         <span
                           className={`shrink-0 text-[10px] tabular-nums leading-none ${
@@ -598,11 +566,13 @@ export function CloudNotebookJudge() {
                         </span>
                       </button>
                       <DropdownMenu items={gradeMenuItems(g)} />
+                      </>)}
                     </li>
                   );
                 })}
               </ul>
             )}
+            </>)}
           </div>
         </NotebookSideRail>
 

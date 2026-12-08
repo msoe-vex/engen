@@ -56,14 +56,14 @@ export default function NotebookOverviewPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-nb-display font-bold tracking-tight text-nb-on-surface">
+    <div className="mx-auto flex min-w-0 max-w-3xl flex-col gap-8">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="break-words [overflow-wrap:anywhere] text-nb-display font-bold tracking-tight text-nb-on-surface">
             {notebookSummary?.title || notebookName}
           </h1>
           {notebookSummary?.subtitle && (
-            <p className="mt-1 text-nb-body text-nb-on-surface-variant">
+            <p className="mt-1 break-words [overflow-wrap:anywhere] text-nb-body text-nb-on-surface-variant">
               {notebookSummary.subtitle}
             </p>
           )}
@@ -105,7 +105,7 @@ export default function NotebookOverviewPage() {
                       />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold text-nb-on-surface">
+                      <div className="break-words md:truncate font-semibold text-nb-on-surface">
                         {e.title || "Untitled"}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-nb-caption text-nb-on-surface-variant">

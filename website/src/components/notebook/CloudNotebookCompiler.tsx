@@ -11,13 +11,14 @@ import {
   Play,
   Plus,
   RefreshCcw,
-  Trash2,
 } from "lucide-react";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import { NotebookSideRail } from "@/components/shell/NotebookSideRail";
+import { SidebarTabs } from "@/components/shell/SidebarTabs";
+import { InlineRenameInput } from "@/components/ui/InlineRenameInput";
 import { CompilePageSkeleton } from "@/components/shell/notebookPageSkeletons";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
-import { Alert, Button, ContextMenu, DropdownMenu, IconButton, Skeleton, TextField, type MenuItem } from "@/components/ui";
+import { Alert, Button, ContextMenu, DropdownMenu, Skeleton, TextField, type MenuItem } from "@/components/ui";
 import { showNotification } from "@/components/overlays/Notification";
 import { trashItems } from "@/lib/notebook/trashItems";
 import { changedPublicationLabel, getPublicationActions } from "@/lib/objectActions";
@@ -76,6 +77,7 @@ export function CloudNotebookCompiler() {
   const [publishBusy, setPublishBusy] = useState(false);
   const [revokeLinkId, setRevokeLinkId] = useState<string | null>(null);
   const [renamingExportId, setRenamingExportId] = useState<string | null>(null);
+  const [renamingLinkId, setRenamingLinkId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [ctx, setCtx] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const savingLabelsRef = useRef(new Set<string>());
@@ -377,14 +379,14 @@ export function CloudNotebookCompiler() {
 
   async function rebindLink(
     linkId: string,
-    patch: { exportId?: string; visibility?: "unlisted" | "public" }
+    patch: { name?: string; exportId?: string; visibility?: "unlisted" | "public" }
   ) {
     if (!canManage || publishBusy || isArchived) return;
     setPublishBusy(true);
     try {
       await cloudApi.patchShareLink(orgId, notebookId, linkId, patch);
       await loadShareLinks();
-      showNotification("Link updated", "success");
+      if (!patch.name) showNotification("Link updated", "success");
     } catch (err) {
       showNotification((err as Error).message, "error");
     } finally {
@@ -460,84 +462,7 @@ export function CloudNotebookCompiler() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-nb-surface">
-      <header className="flex shrink-0 flex-col gap-2 border-b border-nb-outline-variant/25 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 md:px-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <h1 className="text-nb-title font-bold tracking-tight text-nb-on-surface">Compile</h1>
-            {isArchived && (
-              <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                (Read-only)
-              </span>
-            )}
-            {latestCreatedAt && (
-              <p className="text-nb-caption text-nb-on-surface-variant">
-                Latest {new Date(latestCreatedAt).toLocaleString()}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            className="min-h-9 flex-1 sm:flex-none"
-            disabled={busy || isArchived}
-            title={isArchived ? "Archived notebooks cannot be compiled" : undefined}
-            onClick={() => void runCompile()}
-          >
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-            {busy ? "Compiling…" : "Compile"}
-          </Button>
-          {pdfUrl && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="min-h-9"
-              disabled={savingVersion || isArchived || atVersionLimit}
-              title={
-                atVersionLimit
-                  ? `Version limit reached (${MAX_COMPILE_EXPORTS}). Delete an older version to save.`
-                  : "Save current compile as a permanent version"
-              }
-              onClick={() => void handleSaveVersion()}
-            >
-              {savingVersion ? <Loader2 size={14} className="animate-spin" /> : null}
-              Save version
-            </Button>
-          )}
-          {pdfUrl && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="min-h-9"
-              onClick={() => {
-                const a = document.createElement("a");
-                a.href = pdfUrl;
-                a.download = `${notebookSummary?.name || "notebook"}.pdf`;
-                a.target = "_blank";
-                a.click();
-              }}
-            >
-              <Download size={14} /> PDF
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="min-h-9 min-w-9"
-            disabled={busy}
-            aria-label="Refresh PDF"
-            onClick={() => {
-              void loadExports().then((id) => {
-                void loadPdf(id);
-                void loadShareLinks();
-              });
-            }}
-          >
-            <RefreshCcw size={14} />
-          </Button>
-        </div>
-      </header>
+      <h1 className="sr-only">Compile</h1>
 
       {busy && (
         <div className="shrink-0 border-b border-nb-outline-variant/20 bg-nb-surface-low px-4 py-2">
@@ -565,60 +490,23 @@ export function CloudNotebookCompiler() {
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <NotebookSideRail
           storageKey={`ene:rail:${notebookId}:compile`}
-          defaultWidthPx={320}
-          minWidthPx={240}
           maxWidthPx={520}
           title={
-            <div className="flex w-full items-center gap-0.5 rounded-nb-lg bg-nb-surface/60 p-0.5 ring-1 ring-nb-outline-variant/30">
-              {(
-                [
-                  { id: "preview", label: "Preview", count: undefined },
-                  { id: "saved", label: "Saved", count: exportsList.length },
-                  { id: "links", label: "Links", count: shareLinks.length },
-                ] as const
-              ).map((tab) => {
-                const active = railTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setRailTab(tab.id);
-                      if (tab.id === "preview") {
-                        setSelectedExportId("latest");
-                        void loadPdf("latest");
-                      } else if (
-                        tab.id === "saved" &&
-                        exportsList.length &&
-                        selectedExportId === "latest"
-                      ) {
-                        const target = latestExportId || exportsList[0].id;
-                        setSelectedExportId(target);
-                        void loadPdf(target);
-                      }
-                    }}
-                    className={`flex flex-1 items-center justify-center gap-1 rounded-md py-1 text-[11px] font-semibold transition-all select-none ${
-                      active
-                        ? "bg-nb-surface text-nb-primary shadow-xs ring-1 ring-nb-outline-variant/30"
-                        : "text-nb-on-surface-variant hover:text-nb-on-surface"
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    {typeof tab.count === "number" && tab.count > 0 && (
-                      <span
-                        className={`rounded-full px-1 text-[9px] font-bold leading-tight ${
-                          active
-                            ? "bg-nb-primary/10 text-nb-primary"
-                            : "bg-nb-outline-variant/30 text-nb-on-surface-variant"
-                        }`}
-                      >
-                        {tab.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <SidebarTabs
+              tabs={[{ id: "preview", label: "Preview" }, { id: "saved", label: "Saved", count: exportsList.length }, { id: "links", label: "Links", count: shareLinks.length }]}
+              value={railTab}
+              onChange={(tab) => {
+                setRailTab(tab);
+                if (tab === "preview") {
+                  setSelectedExportId("latest");
+                  void loadPdf("latest");
+                } else if (tab === "saved" && exportsList.length && selectedExportId === "latest") {
+                  const target = latestExportId || exportsList[0].id;
+                  setSelectedExportId(target);
+                  void loadPdf(target);
+                }
+              }}
+            />
           }
           expandLabel="Expand panel"
           collapseLabel="Collapse panel"
@@ -709,25 +597,16 @@ export function CloudNotebookCompiler() {
                         setCtx({ x: event.clientX, y: event.clientY, items: actions });
                       }}>
                         {renaming ? (
-                          <form
-                            className="flex min-w-0 flex-1 items-center gap-1 px-1"
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              void saveExportLabel(exp.id, renameValue);
-                            }}
-                          >
-                            <input
-                              autoFocus
-                              value={renameValue}
-                              onChange={(e) => setRenameValue(e.target.value)}
-                              onBlur={() => void saveExportLabel(exp.id, renameValue)}
-                              className="h-[26px] min-w-0 flex-1 rounded-nb bg-nb-surface px-1.5 text-xs text-nb-on-surface outline-none ring-1 ring-nb-primary/40"
-                            />
-                          </form>
+                          <InlineRenameInput
+                            initialValue={renameValue}
+                            ariaLabel="Rename publication"
+                            onCommit={(value) => void saveExportLabel(exp.id, value)}
+                            onCancel={() => setRenamingExportId(null)}
+                          />
                         ) : (
                           <button
                             type="button"
-                            className={`relative flex h-[28px] min-w-0 flex-1 items-center gap-1.5 rounded-nb px-2 text-left text-xs transition-colors select-none ${
+                            className={`relative flex min-h-11 min-w-0 flex-1 items-center gap-1.5 py-1 md:h-[28px] md:min-h-0 rounded-nb px-2 text-left text-xs transition-colors select-none ${
                               active
                                 ? "bg-nb-primary/15 font-medium text-nb-primary"
                                 : "text-nb-on-surface hover:bg-nb-surface/80"
@@ -736,8 +615,9 @@ export function CloudNotebookCompiler() {
                               setSelectedExportId(exp.id);
                               void loadPdf(exp.id);
                             }}
+                            onDoubleClick={() => { if (canManage && !isArchived && !publishBusy) { setRenamingExportId(exp.id); setRenameValue(exp.label || formatExportLabel(exp)); } }}
                           >
-                            <span className="min-w-0 flex-1 truncate text-xs leading-none">
+                            <span className="min-w-0 flex-1 break-words text-xs leading-4 md:truncate md:leading-none">
                               {formatExportLabel(exp)}
                             </span>
                             {isLatest && (
@@ -791,11 +671,11 @@ export function CloudNotebookCompiler() {
                                   isPublic ? "bg-emerald-500" : "bg-sky-500"
                                 }`}
                               />
-                              <p className="truncate text-sm font-semibold text-nb-on-surface">
-                                {link.name}
-                              </p>
+                              {renamingLinkId === link.id ? (
+                                <InlineRenameInput initialValue={link.name} ariaLabel="Rename share link" onCancel={() => setRenamingLinkId(null)} onCommit={(value) => { setRenamingLinkId(null); if (value !== link.name) void rebindLink(link.id, { name: value }); }} />
+                              ) : <p className="break-words md:truncate text-sm font-semibold text-nb-on-surface" onDoubleClick={() => { if (canManage && !isArchived && !publishBusy) setRenamingLinkId(link.id); }}>{link.name}</p>}
                             </div>
-                            <p className="mt-1 truncate text-xs text-nb-on-surface-variant">
+                            <p className="mt-1 break-words md:truncate text-xs text-nb-on-surface-variant">
                               Serving:{" "}
                               <span className="font-medium text-nb-on-surface">
                                 {exportLabelById[link.exportId] || link.exportId.slice(0, 8)}
@@ -803,16 +683,10 @@ export function CloudNotebookCompiler() {
                             </p>
                           </div>
                           {canManage && !isArchived && (
-                            <IconButton
-                              className="h-7 w-7 shrink-0 text-nb-on-surface-variant hover:text-red-500"
-                              variant="ghost"
-                              title="Revoke link"
-                              aria-label="Revoke link"
-                              disabled={publishBusy}
-                              onClick={() => setRevokeLinkId(link.id)}
-                            >
-                              <Trash2 size={14} />
-                            </IconButton>
+                            <DropdownMenu ariaLabel={`Actions for ${link.name}`} items={[
+                              { id: "rename", label: "Rename", disabled: publishBusy, onSelect: () => setRenamingLinkId(link.id) },
+                              { id: "revoke", label: "Revoke link", danger: true, disabled: publishBusy, onSelect: () => setRevokeLinkId(link.id) },
+                            ]} />
                           )}
                         </div>
                       </div>
@@ -979,7 +853,72 @@ export function CloudNotebookCompiler() {
           )}
         </NotebookSideRail>
 
-        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <header className="flex shrink-0 flex-col gap-2 border-b border-nb-outline-variant/25 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 md:px-4">
+        {latestCreatedAt && <p className="text-nb-caption text-nb-on-surface-variant">Latest {new Date(latestCreatedAt).toLocaleString()}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            className="min-h-9 flex-1 sm:flex-none"
+            disabled={busy || isArchived}
+            title={isArchived ? "Archived notebooks cannot be compiled" : undefined}
+            onClick={() => void runCompile()}
+          >
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+            {busy ? "Compiling…" : "Compile"}
+          </Button>
+          {pdfUrl && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-9"
+              disabled={savingVersion || isArchived || atVersionLimit}
+              title={
+                atVersionLimit
+                  ? `Version limit reached (${MAX_COMPILE_EXPORTS}). Delete an older version to save.`
+                  : "Save current compile as a permanent version"
+              }
+              onClick={() => void handleSaveVersion()}
+            >
+              {savingVersion ? <Loader2 size={14} className="animate-spin" /> : null}
+              Save version
+            </Button>
+          )}
+          {pdfUrl && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-9"
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = pdfUrl;
+                a.download = `${notebookSummary?.name || "notebook"}.pdf`;
+                a.target = "_blank";
+                a.click();
+              }}
+            >
+              <Download size={14} /> PDF
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-9 min-w-9"
+            disabled={busy}
+            aria-label="Refresh PDF"
+            onClick={() => {
+              void loadExports().then((id) => {
+                void loadPdf(id);
+                void loadShareLinks();
+              });
+            }}
+          >
+            <RefreshCcw size={14} />
+          </Button>
+        </div>
+      </header>
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           {pdfUrl ? (
             <LatexPreview latexContent="" pdfUrl={pdfUrl} />
           ) : (
@@ -997,6 +936,7 @@ export function CloudNotebookCompiler() {
             </div>
           )}
         </div>
+          </div>
       </div>
 
       <ContextMenu open={Boolean(ctx)} x={ctx?.x ?? 0} y={ctx?.y ?? 0} items={ctx?.items ?? []} onClose={() => setCtx(null)} />

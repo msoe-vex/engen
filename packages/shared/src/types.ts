@@ -531,6 +531,8 @@ export type Judgment = {
   id: string;
   orgId: string;
   notebookId: string;
+  /** Optional user-assigned name; rubricName retains the original rubric. */
+  name?: string;
   rubricId: string;
   /** Denormalized for history lists. */
   rubricName?: string;

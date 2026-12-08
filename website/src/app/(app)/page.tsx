@@ -4,8 +4,9 @@ import { useEffect, useState, type MouseEvent as ReactMouseEvent, Suspense } fro
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Building2, BookOpen, Mail, Plus, ArrowRight } from "lucide-react";
+import { BookOpen, Building2, Mail, Plus } from "lucide-react";
 import Logo from "@/components/icons/Logo";
+import { ObjectListRow } from "@/components/shell/ObjectListRow";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
 import TextPromptDialog from "@/components/dialogs/TextPromptDialog";
 import { ShareNotebookDialog } from "@/components/notebook/ShareNotebookDialog";
@@ -14,9 +15,7 @@ import {
   Button,
   ContextMenu,
   Dialog,
-  DropdownMenu,
   EmptyState,
-  ListRow,
   Skeleton,
   type MenuItem,
 } from "@/components/ui";
@@ -198,19 +197,9 @@ function HomeInner() {
       )}
 
       <section className="mb-10 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-nb-title font-semibold">Recent notebooks</h2>
-          <div className="flex gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setInviteOpen(true)}>
-              <Mail size={14} /> Accept invite
-            </Button>
-            <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
-              <Plus size={14} /> Create organization
-            </Button>
-          </div>
-        </div>
+        <h2 className="flex items-center gap-2 text-nb-title font-semibold"><BookOpen size={20} aria-hidden /> Recent notebooks</h2>
         {!listReady ? (
-          <div className="grid gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2">
             {Array.from({ length: 3 }, (_, i) => (
               <div key={i} className="flex items-center gap-4 rounded-nb-xl border border-nb-outline-variant/20 p-3">
                 <Skeleton className="h-10 w-10 shrink-0 rounded-nb-lg" />
@@ -222,29 +211,24 @@ function HomeInner() {
             ))}
           </div>
         ) : recent.length > 0 ? (
-          <div className="grid gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2">
             {recent.map((nb) => (
-              <ListRow key={`${nb.orgId}-${nb.id}`} interactive onContextMenu={(event) => {
-                event.preventDefault();
-                setCtx({ x: event.clientX, y: event.clientY, items: notebookMenuItems(nb) });
-              }}>
-                <Link
-                  href={`/org/${nb.orgId}/notebook/${nb.id}`}
-                  className="flex min-w-0 flex-1 items-center gap-4"
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-nb-lg bg-nb-tertiary/10 text-nb-tertiary">
-                    <BookOpen size={18} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="break-words font-semibold text-nb-on-surface">
-                      {nb.title || nb.name}
-                    </div>
-                    <div className="text-nb-caption text-nb-on-surface-variant">{nb.orgName}</div>
-                  </div>
-                  <ArrowRight size={16} className="text-nb-on-surface-variant opacity-50" />
-                </Link>
-                <DropdownMenu items={notebookMenuItems(nb)} />
-              </ListRow>
+              <ObjectListRow
+                key={`${nb.orgId}-${nb.id}`}
+                kind="notebook"
+                orgId={nb.orgId}
+                notebookId={nb.id}
+                logoAssetId={nb.logoAssetId}
+                href={`/org/${nb.orgId}/notebook/${nb.id}`}
+                title={nb.title || nb.name}
+                subtitle={nb.orgName}
+                items={notebookMenuItems(nb)}
+                showArrow
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setCtx({ x: event.clientX, y: event.clientY, items: notebookMenuItems(nb) });
+                }}
+              />
             ))}
           </div>
         ) : (
@@ -256,40 +240,35 @@ function HomeInner() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-nb-title font-semibold">Organizations</h2>
-        <div className="grid gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-nb-title font-semibold"><Building2 size={20} aria-hidden /> Organizations</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setInviteOpen(true)}>
+              <Mail size={14} /> Accept invite
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
+              <Plus size={14} /> Create organization
+            </Button>
+          </div>
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-2">
           {orgs.map((org) => (
-            <ListRow
+            <ObjectListRow
               key={org.id}
-              interactive
-              onContextMenu={(e) => onOrgContextMenu(e, org)}
-            >
-              <Link
-                href={`/org/${org.id}`}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-4"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-nb-lg bg-nb-primary/10 text-nb-primary">
-                  <Building2 size={18} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="break-words font-semibold text-nb-on-surface">{org.name}</h3>
-                  <p className="text-nb-caption text-nb-on-surface-variant">
-                    {org.role ? orgRoleLabel(org.role) : "Member"}
-                  </p>
-                </div>
-              </Link>
-              <DropdownMenu items={orgMenuItems(org)} />
-            </ListRow>
+              kind="organization"
+              orgId={org.id}
+              logoAssetId={org.publicPage?.logoAssetId}
+              href={`/org/${org.id}`}
+              title={org.name}
+              subtitle={org.role ? orgRoleLabel(org.role) : "Member"}
+              items={orgMenuItems(org)}
+              onContextMenu={(event) => onOrgContextMenu(event, org)}
+            />
           ))}
           {!orgs.length && (
             <EmptyState
               title="No organizations yet"
               description="Create one or accept an invite to get started."
-              action={
-                <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
-                  Create organization
-                </Button>
-              }
             />
           )}
         </div>
@@ -371,7 +350,7 @@ function HomeInner() {
               </div>
             )}
             <div className="min-w-0">
-              <div className="text-base font-bold text-nb-on-surface truncate">
+              <div className="text-base font-bold text-nb-on-surface break-words md:truncate">
                 {invitePreview.orgName}
               </div>
               <div className="text-xs text-nb-on-surface-variant mt-0.5">

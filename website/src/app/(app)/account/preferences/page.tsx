@@ -21,7 +21,7 @@ export default function AccountPreferencesPage() {
     catch (err) { setError((err as Error).message); }
     finally { setSaving(false); }
   }
-  return <div className="space-y-8">
+  return <div className="space-y-6">
     <FormSection title="Email preferences" description="Choose which optional emails to receive. Security and verification emails are always sent.">
       {error && <p role="alert" className="text-nb-danger text-nb-body">{error}</p>}
       {preferences ? <div className="flex flex-col gap-3">

@@ -66,6 +66,8 @@ import {
 } from "@/lib/notebook/entryFilters";
 import { getPhaseConfig, getPhases } from "@/lib/notebook/phases";
 import { formatEntryListDate, getLocalDateString } from "@/lib/utils";
+import { InlineRenameInput } from "@/components/ui/InlineRenameInput";
+import { SidebarTabs } from "@/components/shell/SidebarTabs";
 import { NotebookSideRailCollapsedStrip } from "@/components/shell/NotebookSideRail";
 import { PhaseChip } from "@/components/notebook/PhaseChip";
 import { PhasePicker } from "@/components/notebook/PhasePicker";
@@ -147,63 +149,6 @@ type ContextMenuState = {
 
 type RenameTarget = { kind: "entry" | "folder"; id: string };
 
-function InlineRenameInput({
-  initialValue,
-  ariaLabel,
-  onCommit,
-  onCancel,
-}: {
-  initialValue: string;
-  ariaLabel: string;
-  onCommit: (value: string) => void;
-  onCancel: () => void;
-}) {
-  const [value, setValue] = useState(initialValue);
-  const ref = useRef<HTMLInputElement>(null);
-  const doneRef = useRef(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.focus();
-    el.select();
-  }, []);
-
-  function finish(next: string | null) {
-    if (doneRef.current) return;
-    doneRef.current = true;
-    if (next === null) {
-      onCancel();
-      return;
-    }
-    const trimmed = next.trim();
-    onCommit(trimmed || initialValue);
-  }
-
-  return (
-    <input
-      ref={ref}
-      type="text"
-      aria-label={ariaLabel}
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
-      onClick={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter") {
-          e.preventDefault();
-          finish(value);
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          finish(null);
-        }
-      }}
-      onBlur={() => finish(value)}
-      className="min-w-0 flex-1 rounded border border-nb-primary/50 bg-nb-surface px-1 py-0 text-xs font-medium leading-none text-nb-on-surface outline-none ring-1 ring-nb-primary/30"
-    />
-  );
-}
 
 function EntryRowShell({
   id,
@@ -263,7 +208,7 @@ function EntryRowShell({
         ...rowStyle,
         paddingLeft: `${Math.max(6, indent * 18 + 8)}px`,
       }}
-      className={`group relative flex h-[26px] items-center gap-1.5 rounded pr-1.5 text-nb-label transition-colors select-none outline-none focus:outline-none pointer-coarse:h-11 ${
+      className={`group relative flex min-h-11 items-center gap-1.5 rounded pr-1.5 md:h-[26px] md:min-h-0 text-nb-label transition-colors select-none outline-none focus:outline-none pointer-coarse:min-h-11 pointer-coarse:h-auto ${
         renaming ? "cursor-default" : "cursor-pointer"
       } ${
         isOver
@@ -371,7 +316,7 @@ function EntryRowShell({
             onCancel={onRenameCancel}
           />
         ) : (
-          <span className="truncate text-xs leading-none">{entry.title || "Untitled"}</span>
+          <span className="min-w-0 break-words text-xs leading-4 md:truncate md:leading-none">{entry.title || "Untitled"}</span>
         )}
 
         {!renaming && entry.isValid === false && (
@@ -541,7 +486,7 @@ function FolderRowShell({
         ...rowStyle,
         paddingLeft: `${Math.max(6, depth * 18 + 6)}px`,
       }}
-      className={`group relative flex h-[26px] items-center gap-1 rounded pr-1 text-nb-label text-nb-on-surface hover:bg-nb-surface/80 select-none transition-colors pointer-coarse:h-11 ${
+      className={`group relative flex min-h-11 items-center gap-1 rounded pr-1 md:h-[26px] md:min-h-0 text-nb-label text-nb-on-surface hover:bg-nb-surface/80 select-none transition-colors pointer-coarse:min-h-11 pointer-coarse:h-auto ${
         renaming ? "cursor-default" : "cursor-pointer"
       } ${isOver ? "bg-nb-primary/20 ring-1 ring-nb-primary/60 font-medium" : ""}`}
       onClick={
@@ -586,7 +531,7 @@ function FolderRowShell({
             onCancel={onRenameCancel}
           />
         ) : (
-          <span className="truncate text-xs font-medium text-nb-on-surface">{name}</span>
+          <span className="min-w-0 break-words text-xs font-medium text-nb-on-surface md:truncate">{name}</span>
         )}
 
         {!renaming && (
@@ -817,7 +762,7 @@ function MoveToFolderDialog({
           style={{ paddingLeft: `${8 + depth * 16}px` }}
         >
           <Folder size={14} className="shrink-0 opacity-70" />
-          <span className="truncate">{folder.name}</span>
+          <span className="min-w-0 break-words md:truncate">{folder.name}</span>
           {disabled ? (
             <span className="ml-auto shrink-0 text-[10px] text-nb-on-surface-variant/50">
               Current
@@ -899,6 +844,7 @@ export function NotebookEntryList({
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  const [sidebarTab, setSidebarTab] = useState<"entries" | "templates">("entries");
   const [filtersOpen, setFiltersOpen] = useState(
     () => loadExplorerFilters(notebookId).filtersOpen
   );
@@ -960,10 +906,9 @@ export function NotebookEntryList({
       filters.author ||
       filters.dateFrom ||
       filters.dateTo ||
-      filters.kind !== "all" ||
       filters.hasOpenComments
   );
-  const filtering = Boolean(q) || filtersActive;
+  const filtering = Boolean(q) || filtersActive || sidebarTab === "templates";
 
   const phaseList = useMemo(() => {
     const raw = (notebookSummary?.phases || {}) as Record<
@@ -1014,7 +959,7 @@ export function NotebookEntryList({
       for (const [id, e] of Object.entries(entries)) {
         if (isEntryTrashed(e)) continue;
         if (e.isTemplate) templates.push([id, e]);
-        if (!entryMatchesFilters(e, q, filters, phaseNames)) continue;
+        if (!entryMatchesFilters(e, q, { ...filters, kind: sidebarTab }, phaseNames)) continue;
         flatMatches.push([id, e]);
         const fid = e.folderId;
         if (fid && folders[fid]) {
@@ -1029,9 +974,9 @@ export function NotebookEntryList({
       sortEntries(templates, mode, phaseNames);
       sortEntries(flatMatches, mode, phaseNames);
       return { folderList, byFolder, childrenByParent, unfiled, templates, flatMatches };
-    }, [entries, folders, q, filters, phaseNames, sortMode]);
+    }, [entries, folders, q, filters, phaseNames, sortMode, sidebarTab]);
 
-  const entryCount = Object.values(entries).filter((e) => !isEntryTrashed(e)).length;
+  const entryCount = Object.values(entries).filter((e) => !isEntryTrashed(e) && Boolean(e.isTemplate) === (sidebarTab === "templates")).length;
   const trashCount = Object.values(entries).filter((e) => isEntryTrashed(e)).length;
   const matchedEntryCount =
     unfiled.length + Object.values(byFolder).reduce((n, list) => n + list.length, 0);
@@ -1206,6 +1151,7 @@ export function NotebookEntryList({
           : 0;
         const title = opts.title;
         const isTemplate = opts.isTemplate ?? false;
+        setSidebarTab(isTemplate ? "templates" : "entries");
         const phase = meta?.phase ?? null;
         const entryAuthors = meta?.authors ?? (authors.length ? authors : undefined);
         const created = await cloudApi.createEntry(orgId, notebookId, {
@@ -1787,6 +1733,14 @@ export function NotebookEntryList({
   return (
     <aside className="flex h-full w-full min-w-0 flex-col border-r border-nb-outline-variant/30 bg-nb-surface-low">
       <div className="flex items-center gap-1 border-b border-nb-outline-variant/20 px-2 py-2">
+        <SidebarTabs tabs={[{ id: "entries", label: "Entries" }, { id: "templates", label: "Templates" }]} value={sidebarTab} onChange={setSidebarTab} />
+        {!hideCollapseControl && (
+          <IconButton aria-label="Collapse entry list" onClick={onToggleCollapsed}>
+            <PanelLeftClose size={16} />
+          </IconButton>
+        )}
+      </div>
+      <div className="flex items-center gap-1 border-b border-nb-outline-variant/20 px-2 py-2">
         <div className="relative min-w-0 flex-1">
           <Search
             size={14}
@@ -1809,11 +1763,6 @@ export function NotebookEntryList({
         >
           <SlidersHorizontal size={16} />
         </IconButton>
-        {!hideCollapseControl && (
-          <IconButton aria-label="Collapse entry list" onClick={onToggleCollapsed}>
-            <PanelLeftClose size={16} />
-          </IconButton>
-        )}
       </div>
 
       {filtersOpen && (
@@ -1829,21 +1778,6 @@ export function NotebookEntryList({
                 <option value="name">Name</option>
                 <option value="date">Date</option>
                 <option value="phase">Phase</option>
-              </Select>
-              <Select
-                label="Show"
-                value={filters.kind}
-                onChange={(e) =>
-                  setFilters((f) => ({
-                    ...f,
-                    kind: e.target.value as EntryFilters["kind"],
-                  }))
-                }
-                className="h-9 rounded-nb-lg bg-nb-surface px-2 py-0 text-nb-label"
-              >
-                <option value="all">All</option>
-                <option value="entries">Entries</option>
-                <option value="templates">Templates</option>
               </Select>
             </div>
 
@@ -1921,7 +1855,6 @@ export function NotebookEntryList({
                 <span className="text-[10px] font-semibold text-nb-on-surface-variant">
                   {[
                     q ? "search" : null,
-                    filters.kind !== "all" ? filters.kind : null,
                     filters.phaseId ? "phase" : null,
                     filters.author ? "author" : null,
                     filters.dateFrom || filters.dateTo ? "dates" : null,
@@ -1956,16 +1889,6 @@ export function NotebookEntryList({
               title="Clear search"
             >
               <span className="truncate">“{query.trim()}”</span>
-              <X size={10} />
-            </button>
-          )}
-          {filters.kind !== "all" && (
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-nb bg-nb-surface px-2 py-0.5 text-[10px] font-semibold text-nb-on-surface ring-1 ring-nb-outline-variant/30"
-              onClick={() => setFilters((f) => ({ ...f, kind: "all" }))}
-            >
-              {filters.kind === "templates" ? "Templates" : "Entries"}
               <X size={10} />
             </button>
           )}
@@ -2146,11 +2069,11 @@ export function NotebookEntryList({
           {filtering && matchedEntryCount === 0 && (
             <div className="flex flex-col items-center gap-2 px-2 py-8 text-center">
               <p className="text-nb-caption text-nb-on-surface-variant">
-                {filters.kind === "templates"
+                {sidebarTab === "templates" && !filtersActive && !q
                   ? "No templates yet — create one from New → Blank template"
                   : "No matches"}
               </p>
-              {filters.kind !== "templates" && (
+              {(sidebarTab !== "templates" || filtersActive || q) && (
                 <button
                   type="button"
                   className="text-nb-label font-semibold text-nb-primary hover:underline"

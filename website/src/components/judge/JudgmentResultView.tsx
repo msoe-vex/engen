@@ -36,9 +36,9 @@ export function JudgmentResultView({ judgment, basePath }: Props) {
           size={104}
         />
         <div className="min-w-0 flex-1 py-1">
-          {judgment.rubricName && (
+          {(judgment.name || judgment.rubricName) && (
             <p className="text-nb-label font-semibold text-nb-on-surface">
-              {judgment.rubricName}
+              {judgment.name || judgment.rubricName}
             </p>
           )}
           {judgment.summary && (

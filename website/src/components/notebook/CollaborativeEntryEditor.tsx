@@ -18,6 +18,7 @@ import { compressImageToJpeg, convertSvgToPng } from "@/lib/utils";
 import { workspaceState } from "@/lib/workspace/workspaceState";
 import {
   patchEditorChrome,
+  uniqueEditorPeers,
   type CollabConnectionStatus,
 } from "@/lib/workspace/editorChromeStore";
 import { EntryCommentsPanel } from "@/components/notebook/EntryCommentsPanel";
@@ -30,7 +31,7 @@ function mapCollabStatus(raw: string): CollabConnectionStatus {
   return "offline";
 }
 
-type PresenceUser = { clientId: number; name: string; color: string };
+type PresenceUser = { clientId: number; userId?: string; name: string; color: string };
 
 const PRESENCE_COLORS = [
   "#2563eb",
@@ -87,7 +88,7 @@ export function CollaborativeEntryEditor({
   }, [editor]);
   const lastTipTapMirrorRef = useRef("");
 
-  const [localUser, setLocalUser] = useState<{ name: string; color: string } | null>(null);
+  const [localUser, setLocalUser] = useState<{ id?: string; name: string; color: string } | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [textColorPos, setTextColorPos] = useState({ top: 0, left: 0 });
@@ -138,7 +139,7 @@ export function CollaborativeEntryEditor({
         onAwarenessChange: ({ states }) => {
           const next: PresenceUser[] = [];
           for (const state of states) {
-            const user = (state as { user?: { name?: string; color?: string }; clientId?: number })
+            const user = (state as { user?: { id?: string; name?: string; color?: string }; clientId?: number })
               .user;
             const clientId = Number(
               (state as { clientId?: number }).clientId ?? 0
@@ -150,11 +151,12 @@ export function CollaborativeEntryEditor({
             }
             next.push({
               clientId,
+              userId: typeof user.id === "string" && user.id ? user.id : undefined,
               name: user.name,
               color: user.color || colorForId(clientId),
             });
           }
-          patchEditorChrome({ peers: next });
+          patchEditorChrome({ peers: uniqueEditorPeers(next, authUser?.id) });
         },
       });
       patchEditorChrome({
@@ -170,8 +172,9 @@ export function CollaborativeEntryEditor({
         },
       });
 
-      p.setAwarenessField("user", { name: localName, color: localColor });
-      if (!cancelled) setLocalUser({ name: localName, color: localColor });
+      const presence = { id: authUser?.id, name: localName, color: localColor };
+      p.setAwarenessField("user", presence);
+      if (!cancelled) setLocalUser(presence);
 
       if (cancelled) {
         p.destroy();

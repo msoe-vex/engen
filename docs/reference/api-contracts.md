@@ -1,6 +1,6 @@
 # Service contracts
 
-Local testing: [local-development](../04-guides/local-development.md). Architecture: [overview](../02-architecture/overview.md). Schema: [schema.md](./schema.md). Requirements: [01-requirements](../01-requirements/). Titles GenAI: [ADR-004](../02-architecture/decisions/ADR-004-agents-genai-gateway.md), [ADR-005](../02-architecture/decisions/ADR-005-genai-in-core.md). Notebook Judge: [ADR-007](../02-architecture/decisions/ADR-007-python-langgraph-judge.md).
+Local testing: [local-development](../guides/local-development.md). Architecture: [overview](../architecture/overview.md). Schema: [schema.md](./schema.md). Requirements: [specs](../specs/). Titles GenAI: [ADR-004](../architecture/decisions/ADR-004-agents-genai-gateway.md), [ADR-005](../architecture/decisions/ADR-005-genai-in-core.md). Notebook Judge: [ADR-007](../architecture/decisions/ADR-007-python-langgraph-judge.md).
 
 ## Client topology (who calls what)
 
@@ -18,6 +18,8 @@ Browser (website)
 Core path style: **no `/v1/` prefix** (`/orgs/...`, `/ai/...`, `/health`, `/internal/...`).
 
 Core validates structured request bodies and query strings with Fastify JSON Schema and bounds route parameters. Invalid requests return 400; JSON values are not implicitly coerced except where explicitly documented, such as numeric invite expiration. Fastify removes unknown properties from schemas that disallow them. Mutating actions without options accept no body or an empty JSON object and reject nonempty bodies; blank entry, notebook, custom rubric, and invite creation, profile bootstrap, saved-export creation, and rubric normalization also accept omitted bodies because they have defaults. JSON operations that require fields reject missing inputs, and PATCH bodies must include at least one field. Binary routes validate their stream separately: `BODY_LIMIT_BYTES` applies to both declared and chunked bodies, and a rubric upload also has a 20 MiB limit. Compiled PDF uploads must contain a PDF header in the first 1024 bytes.
+
+See the [Core request-body inventory](./core-request-bodies.md) for the body rule for each mutating route.
 
 ## Website Next.js routes (`website/src/app/api`)
 
@@ -189,7 +191,7 @@ Over-limit bodies return **413**. Clients should preflight with `assertUploadSiz
 - `POST /internal/collab/connections`
 - `GET /internal/collab/yjs`
 
-### Notebook jobs (user + worker) — [ADR-006](../02-architecture/decisions/ADR-006-compile-job.md), [ADR-008](../02-architecture/decisions/ADR-008-job-dispatch-evolution.md)
+### Notebook jobs (user + worker) — [ADR-006](../architecture/decisions/ADR-006-compile-job.md), [ADR-008](../architecture/decisions/ADR-008-job-dispatch-evolution.md)
 
 Firestore: `organizations/{orgId}/notebooks/{notebookId}/jobs/{jobId}` (+ `jobLocks/` for single-flight).
 
@@ -217,7 +219,7 @@ SSE: `job.progress` | `job.done` | `job.failed` (fields include `jobType`; progr
 
 ### Judge / rubrics
 
-Extract and score are **separate** jobs (Python LangGraph worker — [ADR-007](../02-architecture/decisions/ADR-007-python-langgraph-judge.md); `payload.phase`: `normalize` | `score`).
+Extract and score are **separate** jobs (Python LangGraph worker — [ADR-007](../architecture/decisions/ADR-007-python-langgraph-judge.md); `payload.phase`: `normalize` | `score`).
 
 - `POST …/rubrics` — raw body + `Content-Type` (+ optional `X-Rubric-Name`) → `201` rubric (`status: uploaded`)
 - `POST …/rubrics/custom` `{ name?, matrix? }` → `201` blank/custom rubric (`status: ready`)
@@ -229,12 +231,13 @@ Extract and score are **separate** jobs (Python LangGraph worker — [ADR-007](.
   - Requires rubric `status: ready` with categories (not trashed)  
   - BYOK keys are **dispatch-only**; `vertex` needs `platformAi` / service admin
 - `GET …/judgments` | `GET …/judgments/:judgmentId`
+- `PATCH …/judgments/:judgmentId` with `{ "name": "…" }` sets a non-empty grade display name (up to 200 characters), leaving its original rubric name intact; archived notebooks, running grades, and trashed grades cannot be renamed.
 - `GET …/judgments?trashed=1` lists trashed grades. `DELETE …/judgments/:id` moves a completed or failed grade to Trash; running grades return 409. `POST …/judgments/:id/restore` restores it; `DELETE …/judgments/:id/permanent` purges only a trashed grade (409 otherwise).
 - `DELETE …/judgments` — move all completed and failed grades to Trash; running grades remain active.
 
 Internal: `GET/PATCH /internal/judge/rubric`, `POST /internal/judge/normalize-complete`, `POST /internal/judge/progress|complete|failed`, `POST /internal/ai/complete` (unified Vertex + BYOK; `/internal/ai/byok` alias)
 
-Normalized shape: `RubricMatrix` — criteria rows × level columns (label, points, description) + `totalMaxPoints`. Judgment includes awarded level per criterion, `entryIds`, and denormalized `rubricName`.
+Normalized shape: `RubricMatrix` — criteria rows × level columns (label, points, description) + `totalMaxPoints`. Judgment includes awarded level per criterion, `entryIds`, an optional display `name`, and denormalized `rubricName`.
 
 ## Collaboration (`services/collab`)
 
@@ -244,16 +247,16 @@ Normalized shape: `RubricMatrix` — criteria rows × level columns (label, poin
   - Debounced flush → Core `/internal/collab/flush` (Yjs body)
   - Website mirrors TipTap JSON with `PUT …/entries/:id/content` after the provider is synced (keeps compile / `GET …/content` current)
 
-## GenAI titles / captions ([ADR-004](../02-architecture/decisions/ADR-004-agents-genai-gateway.md), [ADR-005](../02-architecture/decisions/ADR-005-genai-in-core.md))
+## GenAI titles / captions ([ADR-004](../architecture/decisions/ADR-004-agents-genai-gateway.md), [ADR-005](../architecture/decisions/ADR-005-genai-in-core.md))
 
-Website orchestrates **titles and captions only**. Notebook **Judge** is a separate server job — see **Judge / rubrics** above ([ADR-007](../02-architecture/decisions/ADR-007-python-langgraph-judge.md)).
+Website orchestrates **titles and captions only**. Notebook **Judge** is a separate server job — see **Judge / rubrics** above ([ADR-007](../architecture/decisions/ADR-007-python-langgraph-judge.md)).
 
 ### Inference (titles/captions)
 
 | Provider | Hop |
 | --- | --- |
 | `local` | Browser → user base URL (`http://localhost:11434`) |
-| BYOK (`openai` / `gemini` / `anthropic` / …) | Browser → provider, or browser → `POST /api/ai/complete` (CORS BFF; alias `/api/genai`) → provider. Keys ephemeral ([ADR-003](../02-architecture/decisions/ADR-003-byok-keys-local.md)). **Not Core.** |
+| BYOK (`openai` / `gemini` / `anthropic` / …) | Browser → provider, or browser → `POST /api/ai/complete` (CORS BFF; alias `/api/genai`) → provider. Keys ephemeral ([ADR-003](../architecture/decisions/ADR-003-byok-keys-local.md)). **Not Core.** |
 | `vertex` | Browser → Core `POST /ai/complete` (Bearer + `grants.platformAi` or service_admin) |
 
 - `POST /ai/complete` — **Vertex only**; one model turn per request. Reject BYOK/local here.

@@ -41,7 +41,6 @@ import {
   getWorkspaceHeader,
   subscribeWorkspaceHeader,
 } from "@/lib/workspace/workspaceHeaderStore";
-import { useNarrowViewport } from "@/hooks/useDevice";
 import Logo from "@/components/icons/Logo";
 import {
   Alert,
@@ -71,7 +70,6 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const notebookWorkspace = /\/org\/[^/]+\/notebook\/[^/]+/.test(pathname || "") || /\/orgs\/[^/]+\/notebooks\/[^/]+/.test(pathname || "");
-  const narrow = useNarrowViewport();
   const onAdmin = pathname?.startsWith("/admin");
   const onAccount = pathname?.startsWith("/account");
   const onHelp = pathname?.startsWith("/help");
@@ -719,12 +717,9 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
             </Link>
             <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
               <Breadcrumbs
-                className="flex-nowrap"
-                items={
-                  narrow && ws && crumbs.length > 2
-                    ? [crumbs[0]!, crumbs[crumbs.length - 1]!]
-                    : crumbs
-                }
+                compactOnMobile
+                onNavigate={(href) => router.push(href)}
+                items={crumbs}
               />
               {ws?.isArchived && (
                 <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
@@ -742,37 +737,6 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-1 text-sm">
             {(editorChrome.connection || editorChrome.saveState) && (
               <div className="mr-0.5 flex items-center gap-1.5">
-                {editorChrome.connection && (
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-nb px-1.5 py-0.5 text-[11px] font-semibold ${
-                      editorChrome.connection === "connected"
-                        ? "bg-nb-success/10 text-nb-success"
-                        : "bg-nb-warning/10 text-nb-warning"
-                    }`}
-                    title={
-                      editorChrome.connection === "connected"
-                        ? "Connected"
-                        : editorChrome.connection === "connecting"
-                          ? "Connecting…"
-                          : "Offline"
-                    }
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        editorChrome.connection === "connected"
-                          ? "bg-nb-success"
-                          : "bg-nb-warning animate-pulse"
-                      }`}
-                    />
-                    <span className="hidden lg:inline">
-                      {editorChrome.connection === "connected"
-                        ? "Connected"
-                        : editorChrome.connection === "connecting"
-                          ? "Connecting…"
-                          : "Offline"}
-                    </span>
-                  </span>
-                )}
                 {editorChrome.saveState && editorChrome.saveState !== "idle" && (
                   <span
                     className={`text-[11px] font-semibold tabular-nums ${
@@ -791,43 +755,7 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
                         : "Save failed"}
                   </span>
                 )}
-                {editorChrome.peers.length > 0 && (
-                  <div className="hidden items-center -space-x-1.5 lg:flex" aria-label="Editors present">
-                    {editorChrome.peers.slice(0, 3).map((peer) => {
-                      const initials =
-                        peer.name
-                          .trim()
-                          .split(/\s+/)
-                          .filter(Boolean)
-                          .slice(0, 2)
-                          .map((part) => part.charAt(0))
-                          .join("")
-                          .toUpperCase() || "?";
-                      return (
-                        <span
-                          key={peer.clientId}
-                          title={peer.name}
-                          aria-label={peer.name}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-nb-surface text-[9px] font-bold text-white shadow-sm"
-                          style={{ backgroundColor: peer.color }}
-                        >
-                          {initials}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-                {editorChrome.connection &&
-                  editorChrome.connection !== "connected" &&
-                  editorChrome.onReconnect && (
-                    <button
-                      type="button"
-                      className="hidden text-[11px] font-semibold text-nb-primary hover:underline sm:inline"
-                      onClick={() => editorChrome.onReconnect?.()}
-                    >
-                      Reconnect
-                    </button>
-                  )}
+
               </div>
             )}
             {ws && (

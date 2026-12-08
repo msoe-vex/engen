@@ -62,7 +62,7 @@ export function MenuList({
             }}
           >
             {item.icon}
-            {item.label}
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{item.label}</span>
           </button>
         );
       })}

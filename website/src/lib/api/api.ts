@@ -1227,6 +1227,8 @@ export const cloudApi = {
       `/org/${orgId}/notebook/${notebookId}/judgments/${judgmentId}`
     ),
 
+  renameJudgment: (orgId: string, notebookId: string, judgmentId: string, name: string) =>
+    coreFetch<JudgmentRecord>(`/org/${orgId}/notebook/${notebookId}/judgments/${judgmentId}`, { method: "PATCH", body: JSON.stringify({ name }) }),
   deleteJudgment: (orgId: string, notebookId: string, judgmentId: string) =>
     coreFetch<{ ok: boolean; alreadyTrashed?: boolean }>(
       `/org/${orgId}/notebook/${notebookId}/judgments/${judgmentId}`,
@@ -1314,6 +1316,7 @@ export type RubricRecord = {
 
 export type JudgmentRecord = {
   id: string;
+  name?: string;
   rubricId?: string;
   rubricName?: string;
   jobId?: string;

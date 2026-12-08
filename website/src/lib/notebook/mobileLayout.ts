@@ -20,6 +20,13 @@ export const MOBILE_ENTRY_LIST_DRAWER =
 export const MOBILE_ENTRY_LIST_PANEL =
   "relative z-10 flex h-full w-[min(100%,20rem)] max-w-full flex-col bg-nb-surface-low shadow-nb-lg";
 
+/** Keep a phase menu within the viewport even when its trigger is near an edge. */
+export function phaseMenuBounds(rect: Pick<DOMRect, "left" | "bottom" | "width">, viewportWidth: number, viewportHeight: number) {
+  const width = Math.min(Math.max(rect.width, 180), Math.max(0, viewportWidth - 16));
+  const top = Math.max(8, Math.min(rect.bottom + 4, viewportHeight - 48));
+  return { top, left: Math.max(8, Math.min(rect.left, viewportWidth - width - 8)), width, maxHeight: Math.max(0, viewportHeight - top - 8) };
+}
+
 /**
  * Comments aside: docked rail on desktop; overlay drawer on narrow so the editor
  * keeps a usable width (~375px).

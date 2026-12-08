@@ -536,6 +536,23 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
     }
   );
 
+  app.patch("/org/:orgId/notebook/:notebookId/judgments/:judgmentId", {
+    schema: { body: { type: "object", additionalProperties: false, required: ["name"], properties: { name: { type: "string", minLength: 1, maxLength: 200, pattern: "\\S" } } } },
+  }, async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId, judgmentId } = request.params as { orgId: string; notebookId: string; judgmentId: string };
+    await assertNotebookWritable(user, orgId, notebookId);
+    const path = judgmentPath(orgId, notebookId, judgmentId);
+    const existing = await store().get(path);
+    if (!existing || existing.deletedAt) return reply.code(404).send({ error: "not found" });
+    if (existing.status === "running") return reply.code(409).send({ error: "cannot rename a running grade" });
+    const name = (request.body as { name: string }).name.trim();
+    if (name === existing.name) return existing;
+    const updated = { ...existing, name, updatedAt: nowIso() };
+    await store().update(path, { name, updatedAt: updated.updatedAt });
+    return updated;
+  });
+
   /** Delete one past grade (judgment). */
   app.delete(
     "/org/:orgId/notebook/:notebookId/judgments/:judgmentId",

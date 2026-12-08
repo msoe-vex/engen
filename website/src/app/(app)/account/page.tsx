@@ -8,6 +8,7 @@ import {
   Button,
   TextField,
   Alert,
+  FormSection,
 } from "@/components/ui";
 import { cloudApi } from "@/lib/api/api";
 import { authClient } from "@/lib/auth/client";
@@ -315,8 +316,7 @@ export default function AccountProfilePage() {
         {saving ? "Saving…" : "Save profile"}
       </Button>
 
-      <section className="space-y-3 border-t border-nb-outline-variant/20 pt-6">
-        <h3 className="text-nb-body font-semibold text-nb-on-surface">Secondary emails</h3>
+      <FormSection title="Secondary emails" className="border-t border-nb-outline-variant/20 pt-6">
         <ul className="divide-y divide-nb-outline-variant/20 rounded-nb-xl border border-nb-outline-variant/30">
           {secondaries.map((s) => (
             <li key={s.email} className="flex items-center justify-between gap-3 px-4 py-3 text-nb-body">
@@ -387,7 +387,7 @@ export default function AccountProfilePage() {
             Add & send verify
           </Button>
         </div>
-      </section>
+      </FormSection>
 
       <ConfirmationDialog
         isOpen={Boolean(leaveHref)}

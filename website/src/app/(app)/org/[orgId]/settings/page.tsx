@@ -19,7 +19,7 @@ import {
 import { cloudApi } from "@/lib/api/api";
 import { orgRoleLabel } from "@/lib/workspace/roles";
 
-type SettingsTab = "general" | "public" | "social" | "danger";
+type SettingsTab = "general" | "public" | "social";
 
 export default function OrgSettingsPage() {
   const router = useRouter();
@@ -28,7 +28,6 @@ export default function OrgSettingsPage() {
     org,
     canManage,
     canDeleteOrg,
-    refresh,
     setError,
     busy,
     setBusy,
@@ -266,18 +265,19 @@ export default function OrgSettingsPage() {
       </div>
 
       <TabNav
+        className="mb-0"
         activeId={tab}
         onSelect={(id) => setTab(id as SettingsTab)}
         items={[
           { id: "general", label: "General" },
           { id: "public", label: "Public site" },
           { id: "social", label: "Social" },
-          { id: "danger", label: "Danger" },
         ]}
       />
 
-      <div className="min-h-[28rem]">
+      <div>
       {tab === "general" && (
+        <div className="space-y-6">
         <FormSection
           title="Organization"
           actions={
@@ -297,6 +297,16 @@ export default function OrgSettingsPage() {
             placeholder="Organization name"
           />
         </FormSection>
+        <FormSection title="Delete organization" description="Permanently delete this organization and all of its data." className="border-t border-nb-outline-variant/20 pt-6">
+          {canDeleteOrg ? (
+            <div><Button variant="danger" disabled={busy} onClick={() => setDeleteConfirmOpen(true)}>
+              <Trash2 size={16} /> Delete organization
+            </Button></div>
+          ) : (
+            <p className="text-nb-caption text-nb-on-surface-variant">Only organization owners can delete this organization.</p>
+          )}
+        </FormSection>
+        </div>
       )}
 
       {tab === "public" && (
@@ -440,31 +450,7 @@ export default function OrgSettingsPage() {
         </FormSection>
       )}
 
-      {tab === "danger" && (
-        <section className="flex flex-col gap-4 rounded-nb-xl border border-nb-danger/30 bg-nb-danger/5 p-5">
-          <div>
-            <h3 className="text-nb-title font-semibold text-nb-danger">Danger zone</h3>
-            <p className="mt-1 text-nb-caption text-nb-on-surface-variant">
-              Permanently delete this organization and all of its data.
-            </p>
-          </div>
-          {canDeleteOrg ? (
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() => setDeleteConfirmOpen(true)}
-              className="border-0 bg-nb-danger text-white hover:bg-nb-danger-dim"
-            >
-              <Trash2 size={16} className="mr-1.5" />
-              Delete this organization
-            </Button>
-          ) : (
-            <p className="text-nb-caption text-nb-on-surface-variant">
-              Only organization owners can delete this organization.
-            </p>
-          )}
-        </section>
-      )}
+
       </div>
 
       <ConfirmationDialog

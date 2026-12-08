@@ -486,7 +486,7 @@ export function EntryCommentsPanel({
               >
                 <button type="button" className="w-full text-left" onClick={() => focusComment(c.id)}>
                   {c.anchorQuote ? (
-                    <p className="mb-1 truncate text-nb-caption italic text-nb-on-surface-variant">
+                    <p className="mb-1 break-words md:truncate text-nb-caption italic text-nb-on-surface-variant">
                       “{c.anchorQuote}”
                     </p>
                   ) : null}

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   Panel,
@@ -15,6 +15,7 @@ import {
   validateEntryMetadataFields,
 } from "@engineering-notebook/shared";
 import { CollaborativeEntryEditor } from "@/components/notebook/CollaborativeEntryEditor";
+import { EditorPresence } from "@/components/notebook/EditorPresence";
 import { PhasePicker } from "@/components/notebook/PhasePicker";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import AuthorsInput from "@/components/editor/ui/AuthorsInput";
@@ -31,7 +32,7 @@ import {
 import { showNotification } from "@/components/overlays/Notification";
 import { cloudApi } from "@/lib/api/api";
 import { useEntryActions } from "@/components/notebook/useEntryActions";
-import { patchEditorChrome } from "@/lib/workspace/editorChromeStore";
+import { getEditorChrome, getEditorChromeServerSnapshot, patchEditorChrome, subscribeEditorChrome } from "@/lib/workspace/editorChromeStore";
 import { formatCloudError } from "@/lib/api/errors";
 import { getIdToken } from "@/lib/auth/client";
 import { generateEntryTitle } from "@/lib/genai";
@@ -82,6 +83,7 @@ export default function EntryPage() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [viewMode, setViewMode] = useState<ViewMode>("editor");
   const [metaOpen, setMetaOpen] = useState(true);
+  const { connection, onReconnect, peers } = useSyncExternalStore(subscribeEditorChrome, getEditorChrome, getEditorChromeServerSnapshot);
   const [docJson, setDocJson] = useState<TipTapNode | null>(null);
   const narrow = Boolean(isNarrowViewport);
   const effectiveViewMode: ViewMode =
@@ -388,100 +390,119 @@ export default function EntryPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="shrink-0 border-b border-nb-outline-variant/20 bg-nb-surface/95 px-4 py-2 backdrop-blur-sm md:px-6">
+      <header className="relative z-30 shrink-0 border-b border-nb-outline-variant/20 bg-nb-surface/95 px-4 py-2 backdrop-blur-sm md:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          {narrow && openMobileExplorer && (
-            <button
-              type="button"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-nb-lg text-nb-on-surface-variant hover:bg-nb-surface-low hover:text-nb-on-surface md:hidden"
-              aria-label="Open entry list"
-              onClick={() => openMobileExplorer()}
-            >
-              <PanelLeft size={18} />
-            </button>
-          )}
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <input
-              ref={titleInputRef}
-              className={`min-w-0 flex-1 border-0 bg-transparent text-xl font-bold tracking-tight text-nb-on-surface outline-none placeholder:text-nb-on-surface-variant/40 md:text-2xl ${
-                isArchived ? "cursor-default select-text" : ""
-              }`}
-              value={titleDraft}
-              disabled={isArchived}
-              onChange={(e) => {
-                const next = e.target.value;
-                setTitleDraft(next);
-                if (titleTimerRef.current) clearTimeout(titleTimerRef.current);
-                titleTimerRef.current = setTimeout(() => {
-                  const trimmed = next.trim();
-                  if (trimmed && trimmed !== (meta?.title ?? "")) {
-                    patchMeta({ title: trimmed });
-                  }
-                }, 550);
-              }}
-              onBlur={() => {
-                if (titleTimerRef.current) clearTimeout(titleTimerRef.current);
-                const next = titleDraft.trim();
-                if (next && next !== title) patchMeta({ title: next });
-              }}
-              placeholder="Untitled entry"
-            />
-            {!isArchived && (
-              <GenerateButton
-                label="Generate entry title"
-                run={async () => {
-                  let body = "";
-                  try {
-                    const doc = (await cloudApi.getEntryContent(orgId, notebookId, entryId)) as {
-                      content?: Array<{ content?: Array<{ text?: string }> }>;
-                    };
-                    body = JSON.stringify(doc).slice(0, 4000);
-                  } catch {
-                    body = "";
-                  }
-                  const phaseName = phases.find(([id]) => id === meta?.phase)?.[1]?.name;
-                  return generateEntryTitle({
-                    title: titleDraft,
-                    body,
-                    date: meta?.date,
-                    authors: authorsDraft,
-                    phase: phaseName,
-                  });
+          <div className="flex min-w-0 w-full items-center gap-2 md:w-auto md:flex-1">
+            {narrow && openMobileExplorer && (
+              <button
+                type="button"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-nb-lg text-nb-on-surface-variant hover:bg-nb-surface-low hover:text-nb-on-surface md:hidden"
+                aria-label="Open entry list"
+                onClick={() => openMobileExplorer()}
+              >
+                <PanelLeft size={18} />
+              </button>
+            )}
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <input
+                ref={titleInputRef}
+                className={`min-w-0 flex-1 border-0 bg-transparent text-xl font-bold tracking-tight text-nb-on-surface outline-none placeholder:text-nb-on-surface-variant/40 md:text-2xl ${
+                  isArchived ? "cursor-default select-text" : ""
+                }`}
+                value={titleDraft}
+                disabled={isArchived}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setTitleDraft(next);
+                  if (titleTimerRef.current) clearTimeout(titleTimerRef.current);
+                  titleTimerRef.current = setTimeout(() => {
+                    const trimmed = next.trim();
+                    if (trimmed && trimmed !== (meta?.title ?? "")) {
+                      patchMeta({ title: trimmed });
+                    }
+                  }, 550);
                 }}
-                onResult={(next) => {
-                  const t = next.trim();
-                  if (!t) return;
-                  setTitleDraft(t);
-                  patchMeta({ title: t });
+                onBlur={() => {
+                  if (titleTimerRef.current) clearTimeout(titleTimerRef.current);
+                  const next = titleDraft.trim();
+                  if (next && next !== title) patchMeta({ title: next });
                 }}
+                placeholder="Untitled entry"
+              />
+              {!isArchived && (
+                <GenerateButton
+                  label="Generate entry title"
+                  run={async () => {
+                    let body = "";
+                    try {
+                      const doc = (await cloudApi.getEntryContent(orgId, notebookId, entryId)) as {
+                        content?: Array<{ content?: Array<{ text?: string }> }>;
+                      };
+                      body = JSON.stringify(doc).slice(0, 4000);
+                    } catch {
+                      body = "";
+                    }
+                    const phaseName = phases.find(([id]) => id === meta?.phase)?.[1]?.name;
+                    return generateEntryTitle({
+                      title: titleDraft,
+                      body,
+                      date: meta?.date,
+                      authors: authorsDraft,
+                      phase: phaseName,
+                    });
+                  }}
+                  onResult={(next) => {
+                    const t = next.trim();
+                    if (!t) return;
+                    setTitleDraft(t);
+                    patchMeta({ title: t });
+                  }}
+                />
+              )}
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {connection && (
+              <span
+                className="inline-flex items-center rounded p-2"
+                role="status"
+                tabIndex={0}
+                aria-label={connection === "connected" ? "Editor connected" : connection === "connecting" ? "Editor connecting" : "Editor offline"}
+                title={connection === "connected" ? "Editor connected" : connection === "connecting" ? "Editor connecting…" : "Editor offline"}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${connection === "connected" ? "bg-nb-success" : "bg-nb-warning"}`} />
+              </span>
+            )}
+            {connection && connection !== "connected" && onReconnect && (
+              <button type="button" className="text-[11px] font-semibold text-nb-primary hover:underline" onClick={onReconnect}>Reconnect</button>
+            )}
+            <EditorPresence orgId={orgId} peers={peers} />
+            {meta?.isTemplate && <Badge tone="tertiary">Template</Badge>}
+            {meta?.isValid === false && (meta.validationErrors?.length ?? 0) > 0 && (
+              <ValidationIssuesTooltip
+                errors={meta.validationErrors!}
+                onClick={() => setMetaOpen(true)}
               />
             )}
-          </div>
-          {meta?.isTemplate && <Badge tone="tertiary">Template</Badge>}
-          {meta?.isValid === false && (meta.validationErrors?.length ?? 0) > 0 && (
-            <ValidationIssuesTooltip
-              errors={meta.validationErrors!}
-              onClick={() => setMetaOpen(true)}
+            <ViewToggle
+              viewMode={effectiveViewMode}
+              onSetViewMode={setViewMode}
+              isMobile={narrow}
             />
-          )}
-          <ViewToggle
-            viewMode={effectiveViewMode}
-            onSetViewMode={setViewMode}
-            isMobile={narrow}
-          />
-          <button
-            type="button"
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-nb-lg text-nb-on-surface-variant transition-transform hover:bg-nb-surface-low hover:text-nb-on-surface ${
-              metaOpen ? "rotate-180" : ""
-            }`}
-            aria-expanded={metaOpen}
-            aria-label={metaOpen ? "Hide entry details" : "Show entry details"}
-            title={metaOpen ? "Hide details" : "Date, phase & authors"}
-            onClick={() => setMetaOpen((v) => !v)}
-          >
-            <ChevronDown size={16} />
-          </button>
-          {headerActions.length > 0 && <DropdownMenu items={headerActions} />}
+            <button
+              type="button"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-nb-lg text-nb-on-surface-variant transition-transform hover:bg-nb-surface-low hover:text-nb-on-surface ${
+                metaOpen ? "rotate-180" : ""
+              }`}
+              aria-expanded={metaOpen}
+              aria-label={metaOpen ? "Hide entry details" : "Show entry details"}
+              title={metaOpen ? "Hide details" : "Date, phase & authors"}
+              onClick={() => setMetaOpen((v) => !v)}
+            >
+              <ChevronDown size={16} />
+            </button>
+            {headerActions.length > 0 && <DropdownMenu items={headerActions} />}
+          </div>
         </div>
 
         <div

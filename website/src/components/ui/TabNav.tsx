@@ -24,7 +24,7 @@ export function TabNav({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-6 flex overflow-x-auto whitespace-nowrap gap-1 border-b border-nb-outline-variant/30", className)}>
+    <div className={cn("mb-6 flex overflow-x-auto overflow-y-hidden whitespace-nowrap gap-1 border-b border-nb-outline-variant/30", className)}>
       {items.map((item) => {
         const active = activeId === item.id;
         const classNameInner = cn(

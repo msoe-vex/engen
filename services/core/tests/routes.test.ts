@@ -368,6 +368,25 @@ describe("Core API routes", () => {
     expect(entry?.isValid).toBe(false);
   });
 
+  it("renames grades without changing the rubric and rejects invalid or trashed updates", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const path = "org/o1/notebook/n1/judgment/g1";
+    await store.set(path, { rubricName: "Original rubric", status: "completed" });
+    const url = "/org/o1/notebook/n1/judgments/g1";
+    const headers = { authorization: "Bearer user-tok" };
+    expect((await app.inject({ method: "PATCH", url, headers, payload: { name: "  Finals  " } })).statusCode).toBe(200);
+    expect(await store.get(path)).toMatchObject({ name: "Finals", rubricName: "Original rubric" });
+    expect((await app.inject({ method: "PATCH", url, headers, payload: { name: "  " } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PATCH", url, headers, payload: { name: "New", rubricName: "Changed" } })).statusCode).toBe(200);
+    expect((await store.get(path))?.rubricName).toBe("Original rubric");
+    await store.update(path, { status: "running" });
+    expect((await app.inject({ method: "PATCH", url, headers, payload: { name: "New" } })).statusCode).toBe(409);
+    await store.update(path, { deletedAt: "2026-01-01" });
+    expect((await app.inject({ method: "PATCH", url, headers, payload: { name: "New" } })).statusCode).toBe(404);
+  });
+
   it("requires Trash before permanently deleting supported objects and allows restore", async () => {
     await store.set("org/o1", { name: "Org" });
     await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });

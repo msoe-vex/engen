@@ -20,7 +20,7 @@ Anyone with notebook access may create/edit/delete entries (subject to future fi
 - Phone: date/phase/authors behind a disclosure; list drawer control in entry chrome
 - Entry meta (date/phase/authors) toggles via chevron; starts collapsed on phone, open on desktop
 - Saving indicator on metadata patches; optimistic sidebar updates; Core SSE keeps other sessions fresh
-- Presence via collab WebSocket: Live/Offline plus peer awareness avatars (initials); remote TipTap carets + selection highlights with hover name labels
+- Presence via collab WebSocket: the entry header shows connection status and one indicator per other user, with a selectable list of names and a reconnect action when needed. Organization member images are loaded through authenticated asset URLs when available; otherwise initials are shown. Presence without a user ID remains separate per connection. Each connection keeps its own TipTap caret and selection; caret names appear above the header on hover or a brief touch.
 - Entry **comments** — TipTap anchors + MetadataStore threads; see [FR-comments](./FR-comments.md)
 - Validation on content flush; metadata-field revalidation when notebook phases change (Core), gated by `shouldResyncValidationOnPhaseChange`:
   - **Entry meta changed** → resync that entry only (on PATCH)
