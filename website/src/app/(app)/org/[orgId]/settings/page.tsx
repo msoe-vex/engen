@@ -203,11 +203,7 @@ export default function OrgSettingsPage() {
   async function uploadLogo(file: File) {
     setBusy(true);
     try {
-      const { asset } = await cloudApi.createOrgAsset(orgId, {
-        contentType: file.type || "image/jpeg",
-        byteSize: file.size,
-      });
-      await cloudApi.uploadOrgAssetContent(orgId, asset.id, file, file.type || "image/jpeg");
+      const asset = await cloudApi.uploadOrgAsset(orgId, file, file.type || "image/jpeg");
       setLogoAssetId(asset.id);
       loadLogoPreview(asset.id);
       showNotification("Logo uploaded — save settings to apply", "success");

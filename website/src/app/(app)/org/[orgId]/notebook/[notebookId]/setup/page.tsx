@@ -222,14 +222,9 @@ export default function NotebookSetupPage() {
     setBusy(true);
     setError(null);
     try {
-      const { asset } = await cloudApi.createAsset(orgId, notebookId, {
-        contentType: file.type || "image/png",
-        byteSize: file.size,
-      });
-      await cloudApi.uploadAssetContent(
+      const asset = await cloudApi.uploadNotebookAsset(
         orgId,
         notebookId,
-        asset.id,
         file,
         file.type || "image/png"
       );

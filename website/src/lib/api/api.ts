@@ -714,9 +714,21 @@ export const cloudApi = {
     notebookId: string,
     body: { contentType?: string; byteSize?: number; usedByEntryId?: string }
   ) =>
-    coreFetch<{ asset: AssetSummary; uploadPath: string; uploadUrl: string }>(
+    coreFetch<{
+      asset: AssetSummary;
+      uploadPath?: string;
+      uploadUrl: string;
+      uploadMethod?: "PUT" | "POST";
+      requiredHeaders?: Record<string, string>;
+      expiresAt?: string;
+    }>(
       `/org/${orgId}/notebook/${notebookId}/assets`,
       { method: "POST", body: JSON.stringify(body) }
+    ),
+  completeAsset: (orgId: string, notebookId: string, assetId: string) =>
+    coreFetch<{ ok: boolean; asset: AssetSummary }>(
+      `/org/${orgId}/notebook/${notebookId}/assets/${assetId}/complete`,
+      { method: "POST" }
     ),
   getAssetUrl: (orgId: string, notebookId: string, assetId: string) =>
     coreFetch<{ url: string; asset: AssetSummary }>(
@@ -759,9 +771,21 @@ export const cloudApi = {
 
   listOrgAssets: (orgId: string) => coreFetch<AssetSummary[]>(`/org/${orgId}/assets`),
   createOrgAsset: (orgId: string, body: { contentType?: string; byteSize?: number }) =>
-    coreFetch<{ asset: AssetSummary; uploadPath: string; uploadUrl: string }>(
+    coreFetch<{
+      asset: AssetSummary;
+      uploadPath?: string;
+      uploadUrl: string;
+      uploadMethod?: "PUT" | "POST";
+      requiredHeaders?: Record<string, string>;
+      expiresAt?: string;
+    }>(
       `/org/${orgId}/assets`,
       { method: "POST", body: JSON.stringify(body) }
+    ),
+  completeOrgAsset: (orgId: string, assetId: string) =>
+    coreFetch<{ ok: boolean; asset: AssetSummary }>(
+      `/org/${orgId}/assets/${assetId}/complete`,
+      { method: "POST" }
     ),
   getOrgAssetUrl: (orgId: string, assetId: string) =>
     coreFetch<{ url: string; asset: AssetSummary }>(`/org/${orgId}/assets/${assetId}/url`),
@@ -799,7 +823,8 @@ export const cloudApi = {
   async uploadAssetBytes(
     uploadUrl: string,
     bytes: Blob | ArrayBuffer | Uint8Array,
-    contentType: string
+    contentType: string,
+    options?: { method?: "PUT" | "POST"; headers?: Record<string, string> }
   ) {
     if (uploadUrl.startsWith("/") || uploadUrl.startsWith(coreBase())) {
       const path = uploadUrl.startsWith("/")
@@ -817,11 +842,54 @@ export const cloudApi = {
           ? bytes
           : new Blob([new Uint8Array(bytes)]);
     const res = await fetch(uploadUrl, {
-      method: "PUT",
-      headers: { "content-type": contentType },
+      method: options?.method ?? "PUT",
+      headers: { "content-type": contentType, ...(options?.headers ?? {}) },
       body,
     });
     if (!res.ok) throw new Error(`asset upload ${res.status}`);
+  },
+  async uploadOrgAsset(
+    orgId: string,
+    bytes: Blob | ArrayBuffer | Uint8Array,
+    contentType: string
+  ) {
+    const { asset, uploadPath, uploadUrl, uploadMethod, requiredHeaders } =
+      await this.createOrgAsset(orgId, {
+        contentType,
+        byteSize: byteLengthOf(bytes),
+      });
+    await this.uploadAssetBytes(uploadUrl, bytes, contentType, {
+      method: uploadMethod,
+      headers: requiredHeaders,
+    });
+    if (!uploadPath) {
+      const completed = await this.completeOrgAsset(orgId, asset.id);
+      return completed.asset;
+    }
+    return asset;
+  },
+  async uploadNotebookAsset(
+    orgId: string,
+    notebookId: string,
+    bytes: Blob | ArrayBuffer | Uint8Array,
+    contentType: string,
+    usedByEntryId?: string
+  ) {
+    const { asset, uploadPath, uploadUrl, uploadMethod, requiredHeaders } =
+      await this.createAsset(orgId, notebookId, {
+        contentType,
+        byteSize: byteLengthOf(bytes),
+        usedByEntryId,
+      });
+    await this.uploadAssetBytes(uploadUrl, bytes, contentType, {
+      method: uploadMethod,
+      headers: requiredHeaders,
+    });
+    if (!uploadPath) {
+      const completed = await this.completeAsset(orgId, notebookId, asset.id);
+      return completed.asset;
+    }
+    return asset;
   },
 
   adminUsers: () =>

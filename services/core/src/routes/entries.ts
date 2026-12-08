@@ -202,6 +202,17 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
       yjsGcsPath,
       yjsRev: 0,
     }) as EntryMetadata;
+    const nbSnap = await store().get(notebookPath(orgId, notebookId));
+    const phases = nbSnap
+      ? (withoutId(nbSnap) as unknown as NotebookSummary).phases
+      : undefined;
+    const metaErrors = validateEntryMetadataFields(entry, (phases || {}) as Record<string, unknown>);
+    const { validationErrors, isValid } = mergeMetadataValidationErrors(
+      (body as { validationErrors?: string[] }).validationErrors,
+      metaErrors
+    );
+    entry.validationErrors = validationErrors;
+    entry.isValid = isValid;
     await store().set(entryPath(orgId, notebookId, id), entry as Record<string, unknown>);
     await storage.putObject(
       tipTapGcsPath,

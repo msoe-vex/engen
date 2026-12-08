@@ -117,6 +117,18 @@ export async function createStorage(): Promise<StoragePort> {
       const [exists] = await bucket.file(key).exists();
       return exists;
     },
+    async statObject(key) {
+      const file = bucket.file(key);
+      const [exists] = await file.exists();
+      if (!exists) return null;
+      const [metadata] = await file.getMetadata();
+      const rawSize = metadata.size;
+      const byteSize = typeof rawSize === "number" ? rawSize : Number(rawSize ?? 0);
+      return {
+        byteSize: Number.isFinite(byteSize) ? byteSize : 0,
+        contentType: typeof metadata.contentType === "string" ? metadata.contentType : undefined,
+      };
+    },
     async copyObject(srcKey, dstKey) {
       await bucket.file(srcKey).copy(bucket.file(dstKey));
     },
@@ -132,6 +144,11 @@ export async function createStorage(): Promise<StoragePort> {
     },
     async getSignedUrl(key, action, expiresMs = 3600_000, contentType) {
       if (apiEndpoint) {
+        if (action === "write") {
+          await ensureEmulatorBucket(apiEndpoint, bucketName, projectId);
+          const origin = publicBase ? new URL(publicBase).origin : apiEndpoint;
+          return `${origin}/upload/storage/v1/b/${encodeURIComponent(bucketName)}/o?uploadType=media&name=${encodeURIComponent(key)}`;
+        }
         // Prefer host-reachable base (localhost) over Docker DNS (gcs:4443).
         if (publicBase) {
           return `${publicBase}/${encodeURIComponent(key)}?alt=media`;

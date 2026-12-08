@@ -161,11 +161,7 @@ export function OrgCatalogManager({
   async function uploadPhoto(itemId: string, file: File) {
     setBusy(true);
     try {
-      const { asset } = await cloudApi.createOrgAsset(orgId, {
-        contentType: file.type || "image/jpeg",
-        byteSize: file.size,
-      });
-      await cloudApi.uploadOrgAssetContent(orgId, asset.id, file, file.type || "image/jpeg");
+      const asset = await cloudApi.uploadOrgAsset(orgId, file, file.type || "image/jpeg");
       const item = items.find((i) => i.id === itemId);
       await cloudApi.upsertOrgCatalogItem(orgId, section, itemId, {
         ...(item || {}),

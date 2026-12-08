@@ -1,5 +1,10 @@
 import type { Readable } from "node:stream";
 
+export interface StorageObjectStat {
+  byteSize: number;
+  contentType?: string;
+}
+
 export interface StoragePort {
   putObject(key: string, data: Buffer | string, contentType?: string): Promise<void>;
   /**
@@ -13,6 +18,7 @@ export interface StoragePort {
   ): Promise<{ byteSize: number }>;
   getObject(key: string): Promise<Buffer | null>;
   exists(key: string): Promise<boolean>;
+  statObject(key: string): Promise<StorageObjectStat | null>;
   copyObject(srcKey: string, dstKey: string): Promise<void>;
   deleteObject(key: string): Promise<void>;
   getSignedUrl(
@@ -58,6 +64,12 @@ export class MemoryStorage implements StoragePort {
 
   async exists(key: string) {
     return this.objects.has(key);
+  }
+
+  async statObject(key: string): Promise<StorageObjectStat | null> {
+    const entry = this.objects.get(key);
+    if (!entry) return null;
+    return { byteSize: entry.data.byteLength, contentType: entry.contentType };
   }
 
   async copyObject(srcKey: string, dstKey: string) {
