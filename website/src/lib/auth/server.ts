@@ -21,7 +21,7 @@ if (
 
 async function sendCoreNotification(opts: {
   to: string;
-  template: "email_verification" | "two_factor_otp";
+  template: "email_verification" | "two_factor_otp" | "password_reset";
   data: Record<string, unknown>;
 }) {
   const coreUrl = (

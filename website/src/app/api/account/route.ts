@@ -16,6 +16,14 @@ export async function DELETE() {
 
   try {
     const ctx = await auth.$context;
+    await ctx.adapter.deleteMany({
+      model: "account",
+      where: [{ field: "userId", value: uid }],
+    });
+    await ctx.adapter.deleteMany({
+      model: "session",
+      where: [{ field: "userId", value: uid }],
+    });
     await ctx.internalAdapter.deleteUser(uid);
     return NextResponse.json({ status: "deleted", uid });
   } catch (error) {

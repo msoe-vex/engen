@@ -62,7 +62,7 @@ export default function ResetPasswordPage() {
           </div>
         ) : done ? (
           <div className="space-y-4">
-            <Alert variant="success">Your password has been updated. You can now sign in.</Alert>
+            <Alert variant="info">Your password has been updated. You can now sign in.</Alert>
             <Button variant="primary" size="sm" onClick={() => router.replace("/")}>
               Go to sign in
             </Button>
