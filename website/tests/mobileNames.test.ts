@@ -23,7 +23,7 @@ describe("narrow-screen object names", () => {
     ["src/app/(app)/org/[orgId]/notebook/[notebookId]/page.tsx", "{e.title || \"Untitled\"}"],
     ["src/app/(app)/org/[orgId]/notebook/[notebookId]/trash/page.tsx", "{e.title || \"Untitled\"}"],
     ["src/app/(app)/org/[orgId]/notebook/[notebookId]/trash/page.tsx", "{r.name || \"Untitled rubric\"}"],
-    ["src/components/notebook/CloudNotebookJudge.tsx", "{r.name || r.id}"],
+    ["src/components/notebook/CloudNotebookJudge.tsx", "\n                          {r.name || r.id}"],
     ["src/components/notebook/CloudNotebookCompiler.tsx", "{formatExportLabel(exp)}"],
     ["src/components/notebook/AccessAllowlistPicker.tsx", "{p.displayName || p.email || p.uid}"],
     ["src/components/judge/RubricsGridView.tsx", "{r.name || \"Rubric\"}"],

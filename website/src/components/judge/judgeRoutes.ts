@@ -13,10 +13,10 @@ export function selectionFromJudgePath(
   if (pathname === prefix || pathname === `${prefix}/`) {
     return { kind: "home-grades" };
   }
-  if (pathname === `${prefix}/grades` || pathname === `${prefix}/grade/`) {
+  if (pathname === `${prefix}/grades` || pathname === `${prefix}/grade` || pathname === `${prefix}/grade/`) {
     return { kind: "home-grades" };
   }
-  if (pathname === `${prefix}/rubrics` || pathname === `${prefix}/rubric/`) {
+  if (pathname === `${prefix}/rubrics` || pathname === `${prefix}/rubric` || pathname === `${prefix}/rubric/`) {
     return { kind: "home-rubrics" };
   }
 

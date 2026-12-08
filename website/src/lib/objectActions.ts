@@ -272,6 +272,7 @@ export interface RubricActionContext {
   canEdit: boolean;
   onRunJudge?: () => void;
   onEdit?: () => void;
+  onRename?: () => void;
   onDelete?: () => void;
 }
 
@@ -281,6 +282,7 @@ export const getRubricActions: ObjectActionBuilder<unknown, RubricActionContext>
 ) => {
   const items: MenuItem[] = [];
   if (ctx.onRunJudge) items.push({ id: "run-judge", label: "Run judge", onSelect: ctx.onRunJudge });
+  if (ctx.canEdit && ctx.onRename) items.push({ id: "rename", label: "Rename", onSelect: ctx.onRename });
   if (ctx.canEdit && ctx.onEdit) {
     items.push({ id: "edit", label: "Edit rubric", onSelect: ctx.onEdit });
   }
@@ -294,6 +296,7 @@ export const getRubricActions: ObjectActionBuilder<unknown, RubricActionContext>
 export interface GradeActionContext {
   canManage: boolean;
   onView: () => void;
+  onRename?: () => void;
   onDelete?: () => void;
 }
 
@@ -302,6 +305,7 @@ export const getGradeActions: ObjectActionBuilder<unknown, GradeActionContext> =
   ctx
 ) => {
   const items: MenuItem[] = [{ id: "view", label: "View grade", onSelect: ctx.onView }];
+  if (ctx.canManage && ctx.onRename) items.push({ id: "rename", label: "Rename", onSelect: ctx.onRename });
   if (ctx.canManage && ctx.onDelete) {
     items.push({ id: "sep", separator: true });
     items.push({ id: "delete", label: "Delete grade", danger: true, onSelect: ctx.onDelete });

@@ -107,7 +107,7 @@ export function JudgeHomeView({
             />
             <div className="min-w-0 flex-1">
               <p className="text-nb-label font-semibold text-nb-on-surface">
-                {latest.rubricName || "Grade"}
+                {latest.name || latest.rubricName || "Grade"}
               </p>
               <p className="mt-0.5 text-nb-caption text-nb-on-surface-variant">
                 {formatWhen(latest.createdAt)} · Latest
@@ -143,7 +143,7 @@ export function JudgeHomeView({
                   />
                   <div className="min-w-0 flex-1">
                     <p className="break-words md:truncate text-nb-label font-semibold text-nb-on-surface">
-                      {g.rubricName || "Grade"}
+                      {g.name || g.rubricName || "Grade"}
                     </p>
                     <p className="mt-0.5 text-[10px] text-nb-on-surface-variant">
                       {formatWhen(g.createdAt)}

@@ -231,12 +231,13 @@ Extract and score are **separate** jobs (Python LangGraph worker — [ADR-007](.
   - Requires rubric `status: ready` with categories (not trashed)  
   - BYOK keys are **dispatch-only**; `vertex` needs `platformAi` / service admin
 - `GET …/judgments` | `GET …/judgments/:judgmentId`
+- `PATCH …/judgments/:judgmentId` with `{ "name": "…" }` sets a non-empty grade display name (up to 200 characters), leaving its original rubric name intact; archived notebooks, running grades, and trashed grades cannot be renamed.
 - `GET …/judgments?trashed=1` lists trashed grades. `DELETE …/judgments/:id` moves a completed or failed grade to Trash; running grades return 409. `POST …/judgments/:id/restore` restores it; `DELETE …/judgments/:id/permanent` purges only a trashed grade (409 otherwise).
 - `DELETE …/judgments` — move all completed and failed grades to Trash; running grades remain active.
 
 Internal: `GET/PATCH /internal/judge/rubric`, `POST /internal/judge/normalize-complete`, `POST /internal/judge/progress|complete|failed`, `POST /internal/ai/complete` (unified Vertex + BYOK; `/internal/ai/byok` alias)
 
-Normalized shape: `RubricMatrix` — criteria rows × level columns (label, points, description) + `totalMaxPoints`. Judgment includes awarded level per criterion, `entryIds`, and denormalized `rubricName`.
+Normalized shape: `RubricMatrix` — criteria rows × level columns (label, points, description) + `totalMaxPoints`. Judgment includes awarded level per criterion, `entryIds`, an optional display `name`, and denormalized `rubricName`.
 
 ## Collaboration (`services/collab`)
 
