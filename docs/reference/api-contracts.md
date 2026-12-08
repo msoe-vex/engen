@@ -142,19 +142,21 @@ Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorer
 
 ### Assets
 
-- `GET/POST /orgs/:orgId/notebooks/:notebookId/assets` — create may set `usedByEntryId`
-- `PUT .../assets/:assetId/content` — authenticated binary upload streamed through Core to GCS (max **64 MiB**; see `MAX_UPLOAD_BYTES` / `BODY_LIMIT_BYTES`). Website does not talk to GCS directly.
+- `GET/POST /org/:orgId/notebook/:notebookId/assets` — create may set `usedByEntryId`; creates `pending` metadata and returns a short-lived signed `uploadUrl` (`PUT` in GCS, `POST` in `fake-gcs-server`), or `uploadPath` in `MemoryStorage` unit tests.
+- `POST .../assets/:assetId/complete` — verifies the uploaded object exists in storage and matches size (`<= MAX_ASSET_BYTES`) and `contentType` before marking `ready` (deletes invalid objects).
+- `PUT .../assets/:assetId/content` — `MemoryStorage` unit-test fallback only; returns **403** when direct storage is active.
 - `GET .../assets/:assetId/url` — signed read URL
 - `DELETE .../assets/:assetId` — deletes GCS objects
 
 ### Org assets (avatars / public CMS media)
 
-- `GET/POST /orgs/:orgId/assets` — admin write; members may list
-- `PUT /orgs/:orgId/assets/:assetId/content` — admin binary upload (same size limits)
-- `GET /orgs/:orgId/assets/:assetId/url` — signed read (org members)
-- `DELETE /orgs/:orgId/assets/:assetId` — admin; clears GCS `organizations/{orgId}/assets/{assetId}/compressed`
+- `GET/POST /org/:orgId/assets` — admin write (returns signed `uploadUrl` + `uploadMethod` or `MemoryStorage` `uploadPath`); members may list
+- `POST /org/:orgId/assets/:assetId/complete` — verifies uploaded object in storage before marking `ready`
+- `PUT /org/:orgId/assets/:assetId/content` — `MemoryStorage` unit-test fallback only; returns **403** when direct storage is active
+- `GET /org/:orgId/assets/:assetId/url` — signed read (org members)
+- `DELETE /org/:orgId/assets/:assetId` — admin; clears GCS `organizations/{orgId}/assets/{assetId}/compressed`
 
-Over-limit bodies return **413**. Clients should preflight with `assertUploadSize` from `@engineering-notebook/shared`.
+> **Note:** Website callers use `uploadOrgAsset` / `uploadNotebookAsset` in `website/src/lib/api/api.ts` (`create → direct upload → complete`). Rubrics (`services/core/src/routes/judge.ts`) still upload through Core. Clients should preflight with `assertUploadSize` from `@engineering-notebook/shared`.
 
 ### Exports (compiled PDF)
 

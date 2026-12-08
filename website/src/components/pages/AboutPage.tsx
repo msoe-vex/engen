@@ -241,9 +241,9 @@ export default function AboutPage({
                   description="Configure roster members, assign subteam roles, choose theme colors, and maintain consistent author attributions."
                 />
                 <FeatureCard
-                  icon={<GithubIcon size={24} className="text-nb-primary" />}
+                  icon={<UserCheck size={24} className="text-nb-primary" />}
                   title="Cloud collaboration"
-                  description="Keep the whole team on the same notebook with live sync, org membership, and optional ZIP backup."
+                  description="Keep the whole team on the same notebook with live Yjs sync, org/team access control, and direct Cloud Storage assets."
                 />
                 <FeatureCard
                   icon={<Sparkles size={24} className="text-nb-tertiary" />}
@@ -278,8 +278,8 @@ export default function AboutPage({
                 />
                 <FeatureCard
                   icon={<Download size={24} className="text-nb-tertiary" />}
-                  title="Import / Export"
-                  description="Export pure LaTeX zip archives or import existing projects for archiving, judging submission, and backups."
+                  title="Judge & Export"
+                  description="Run automated rubric-based judging for feedback, or export pure LaTeX archives and public PDF links for submission."
                 />
               </div>
             </div>
@@ -349,7 +349,7 @@ export default function AboutPage({
             <div className="bg-nb-surface-low p-8 rounded-4xl border border-nb-outline-variant/30 shadow-nb-xl relative overflow-hidden group">
               <div className="flex items-center gap-4 mb-6">
                 <div className="w-12 h-12 rounded-2xl bg-nb-tertiary/10 text-nb-tertiary flex items-center justify-center">
-                  <GithubIcon size={24} />
+                  <UserCheck size={24} />
                 </div>
                 <div>
                   <h3 className="font-black text-nb-on-surface">Team access control</h3>

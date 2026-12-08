@@ -116,7 +116,7 @@ export default function OrgNotebooksPage() {
             }
             action={
               canManage ? (
-                <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
+                <Button size="sm" variant="primary" data-tour="new-notebook" onClick={() => setCreateOpen(true)}>
                   Create notebook
                 </Button>
               ) : undefined

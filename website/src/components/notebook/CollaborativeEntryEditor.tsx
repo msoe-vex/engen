@@ -315,12 +315,13 @@ export function CollaborativeEntryEditor({
       contentType: string,
       previewDataUrl: string
     ): Promise<string> => {
-      const { asset } = await cloudApi.createAsset(orgId, notebookId, {
+      const asset = await cloudApi.uploadNotebookAsset(
+        orgId,
+        notebookId,
+        bytes,
         contentType,
-        byteSize: bytes instanceof Blob ? bytes.size : bytes.byteLength,
-        usedByEntryId: entryId,
-      });
-      await cloudApi.uploadAssetContent(orgId, notebookId, asset.id, bytes, contentType);
+        entryId
+      );
       const cacheKey = `cloud:${asset.id}`;
       workspaceState.assetCache.set(cacheKey, previewDataUrl);
       await linkAssetToEntry(asset.id);

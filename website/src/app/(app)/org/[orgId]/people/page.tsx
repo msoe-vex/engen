@@ -161,11 +161,7 @@ export default function OrgPeoplePage() {
     setPhotoBusy(uid);
     try {
       const prev = members.find((m) => m.uid === uid)?.imageAssetId;
-      const { asset } = await cloudApi.createOrgAsset(orgId, {
-        contentType: file.type || "image/jpeg",
-        byteSize: file.size,
-      });
-      await cloudApi.uploadOrgAssetContent(orgId, asset.id, file, file.type || "image/jpeg");
+      const asset = await cloudApi.uploadOrgAsset(orgId, file, file.type || "image/jpeg");
       await cloudApi.patchMember(orgId, uid, { imageAssetId: asset.id });
       if (prev) {
         await cloudApi.deleteOrgAsset(orgId, prev).catch(() => undefined);

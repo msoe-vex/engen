@@ -591,14 +591,9 @@ export function NotebookShell({ children }: { children: ReactNode }) {
       for (const [oldId, blob] of Object.entries(importedAssets)) {
         try {
           const contentType = blob.contentType || "application/octet-stream";
-          const { asset } = await cloudApi.createAsset(orgId, notebookId, {
-            contentType,
-            byteSize: blob.bytes.byteLength,
-          });
-          await cloudApi.uploadAssetContent(
+          const asset = await cloudApi.uploadNotebookAsset(
             orgId,
             notebookId,
-            asset.id,
             blob.bytes,
             contentType
           );

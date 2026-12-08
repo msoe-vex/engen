@@ -435,8 +435,8 @@ export default function HelpPage({ path, onClose, navigateTo, isEmbedded = false
                 {activeTab === "overview" && (
                   <div className="mt-10 rounded-nb-xl border border-nb-outline-variant/30 bg-nb-surface-low p-4">
                     <p className="text-nb-body text-nb-on-surface-variant mb-3">
-                      New here? Replay the short product tour covering orgs, notebooks, entries,
-                      compile, sharing, and Help.
+                      New here? Replay the interactive notebook walkthrough covering entries,
+                      editor modes, PDF compilation, and sharing.
                     </p>
                     <Button
                       variant="primary"

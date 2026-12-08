@@ -11,7 +11,6 @@
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#74](https://github.com/msoe-vex/engen/issues/74) | Move user file uploads directly to Cloud Storage | [74-direct-storage-uploads.md](./issues/74-direct-storage-uploads.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
@@ -20,9 +19,6 @@
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#43](https://github.com/msoe-vex/engen/issues/43) | Organization public details & image assets (Donors, Projects, Events) | [43-organization-public-details-image-assets-donors-pr.md](./issues/43-organization-public-details-image-assets-donors-pr.md) |
-| [#44](https://github.com/msoe-vex/engen/issues/44) | Interactive onboarding & tutorial rework | [44-interactive-onboarding-tutorial-rework.md](./issues/44-interactive-onboarding-tutorial-rework.md) |
-| [#45](https://github.com/msoe-vex/engen/issues/45) | Update About page | [45-update-about-page.md](./issues/45-update-about-page.md) |
 
 ## P4 — Compiler & Editing Enhancements
 | Issue | Title | Details |
@@ -41,3 +37,4 @@
 | [#51](https://github.com/msoe-vex/engen/issues/51) | Competition / Scouting tab | [51-competition-scouting-tab.md](./issues/51-competition-scouting-tab.md) |
 | [#52](https://github.com/msoe-vex/engen/issues/52) | Discord integration for automatic entries | [52-discord-integration-for-automatic-entries.md](./issues/52-discord-integration-for-automatic-entries.md) |
 | [#53](https://github.com/msoe-vex/engen/issues/53) | Main website integration (msoevex.com) | [53-main-website-integration-msoevex-com.md](./issues/53-main-website-integration-msoevex-com.md) |
+| [#45](https://github.com/msoe-vex/engen/issues/45) | Update About page | [45-update-about-page.md](./issues/45-update-about-page.md) |
