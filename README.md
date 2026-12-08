@@ -46,7 +46,7 @@ Full steps: **[docs/guides/local-development.md](docs/guides/local-development.m
 ```bash
 # Terminal 1 — start emulators & backend services
 cd infra
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build core collab compile judge
+docker compose -f docker-compose.yml up --build core collab compile judge mailpit
 
 # Terminal 2 — start Next.js website
 cd website && npm install && npm run dev
@@ -96,6 +96,7 @@ python3 scripts/load/run-load-report.py
 | 1234 | Collab WSS |
 | 4000 | Firebase Emulator UI |
 | 4443 | fake-gcs |
+| 8025 | Mailpit (local email UI) |
 
 ### Website unit checks
 

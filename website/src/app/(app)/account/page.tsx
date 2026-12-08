@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
+import { signOut } from "@/lib/auth/client";
 import {
   Button,
   TextField,
   Alert,
+  Dialog,
   FormSection,
 } from "@/components/ui";
 import { cloudApi } from "@/lib/api/api";
@@ -27,6 +29,9 @@ export default function AccountProfilePage() {
   const [email, setEmail] = useState("");
   const [secondaries, setSecondaries] = useState<Secondary[]>([]);
   const [newEmail, setNewEmail] = useState("");
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +115,15 @@ export default function AccountProfilePage() {
         showNotification("Secondary email verified", "success");
         return refreshProfile();
       })
-      .catch((err) => showNotification((err as Error).message, "error"));
+      .catch((err) => {
+        const msg = (err as Error).message || "";
+        showNotification(
+          msg.includes("email_taken") || msg.includes("409")
+            ? "That email is already claimed by another account."
+            : msg,
+          "error"
+        );
+      });
   }, [refreshProfile]);
 
   const isDirty = displayName.trim() !== initialDisplayName.trim();
@@ -158,7 +171,12 @@ export default function AccountProfilePage() {
       }
       setMessage("Profile saved.");
     } catch (err) {
-      setError((err as Error).message);
+      const msg = (err as Error).message || "";
+      setError(
+        msg.includes("email_taken") || msg.includes("409")
+          ? "That email is already claimed by another account."
+          : msg
+      );
     } finally {
       setSaving(false);
     }
@@ -174,7 +192,12 @@ export default function AccountProfilePage() {
       setNewEmail("");
       showNotification(`Verification email sent to ${targetEmail}. Check your inbox.`, "success");
     } catch (err) {
-      setError((err as Error).message);
+      const msg = (err as Error).message || "";
+      setError(
+        msg.includes("email_taken") || msg.includes("409")
+          ? "That email is already claimed by another account."
+          : msg
+      );
     } finally {
       setSaving(false);
     }
@@ -186,9 +209,40 @@ export default function AccountProfilePage() {
       const res = await cloudApi.removeSecondaryEmail(addr);
       setSecondaries(res.secondaryEmails);
     } catch (err) {
-      setError((err as Error).message);
+      const msg = (err as Error).message || "";
+      setError(
+        msg.includes("email_taken") || msg.includes("409")
+          ? "That email is already claimed by another account."
+          : msg
+      );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDeleteAccount(e: React.SyntheticEvent) {
+    e.preventDefault();
+    if (deleteConfirm.trim().toLowerCase() !== "delete") return;
+    setDeletingAccount(true);
+    try {
+      await cloudApi.deleteMe();
+      const baRes = await fetch("/api/account", { method: "DELETE", credentials: "include" });
+      if (!baRes.ok && baRes.status !== 401) {
+        const body = (await baRes.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || `Auth delete failed (${baRes.status})`);
+      }
+      await signOut();
+      router.replace("/");
+    } catch (err) {
+      const msg = (err as Error).message || "Failed to delete account";
+      showNotification(
+        msg.includes("sole_owner") || msg.includes("solely own")
+          ? "Transfer ownership or delete organizations you solely own, then try again."
+          : msg,
+        "error"
+      );
+    } finally {
+      setDeletingAccount(false);
     }
   }
 
@@ -388,6 +442,64 @@ export default function AccountProfilePage() {
           </Button>
         </div>
       </FormSection>
+
+      <FormSection title="Delete account" description="Permanently delete your account, profile, and organization memberships.">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-nb-caption text-nb-on-surface-variant">
+            Transfer ownership or delete any organizations you solely own before deleting your account.
+          </p>
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={() => {
+              setDeleteConfirm("");
+              setDeleteModalOpen(true);
+            }}
+          >
+            Delete account
+          </Button>
+        </div>
+      </FormSection>
+
+      <Dialog
+        isOpen={deleteModalOpen}
+        onClose={() => {
+          if (!deletingAccount) setDeleteModalOpen(false);
+        }}
+        title="Delete your account?"
+      >
+        <form onSubmit={(e) => void handleDeleteAccount(e)} className="space-y-4">
+          <Alert variant="error">
+            This cannot be undone. Your profile and org memberships are removed. Export any notebooks
+            you need first.
+          </Alert>
+          <TextField
+            label='Type "delete" to confirm'
+            value={deleteConfirm}
+            onChange={(e) => setDeleteConfirm(e.target.value)}
+            autoComplete="off"
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={deletingAccount}
+              onClick={() => setDeleteModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              variant="danger"
+              disabled={deletingAccount || deleteConfirm.trim().toLowerCase() !== "delete"}
+            >
+              {deletingAccount ? "Deleting…" : "Delete account"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       <ConfirmationDialog
         isOpen={Boolean(leaveHref)}

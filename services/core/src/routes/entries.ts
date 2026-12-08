@@ -547,6 +547,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
           user.email ||
           "Someone";
         for (const uid of mentionedUids) {
+          if (uid === user.uid) continue;
           const om = withoutId((await store().get(memberPath(orgId, uid)))!) as OrgMember;
           const profile = (await store().get(userPath(uid))) as
             | { email?: string; displayName?: string }

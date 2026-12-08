@@ -275,6 +275,15 @@ export async function registerUserRoutes(
     const idx = list.findIndex((e) => e.verifyToken === token);
     if (idx < 0) return reply.code(404).send({ error: "invalid token" });
     if (!list[idx].verifyExpiresAt || list[idx].verifyExpiresAt! <= new Date().toISOString()) return reply.code(410).send({ error: "Verification link expired. Request a new link in your account." });
+    try {
+      await claimEmail(list[idx].email, user.uid, "secondary");
+    } catch (err) {
+      const e = err as HttpishError;
+      if (e.statusCode === 409 || e.code === "email_taken") {
+        return reply.code(409).send({ error: "email_taken" });
+      }
+      throw err;
+    }
     const next = list.map((e, i) =>
       i === idx
         ? {

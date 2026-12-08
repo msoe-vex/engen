@@ -6,6 +6,7 @@ import { Check, MessageSquare, MessageSquarePlus, Trash2 } from "lucide-react";
 import type { TiptapEditor } from "@/lib/types";
 import { showNotification } from "@/components/overlays/Notification";
 import { Button, Checkbox, Dialog } from "@/components/ui";
+import { useSession } from "@/lib/auth/client";
 import { cloudApi, type MemberSummary } from "@/lib/api/api";
 import {
   subscribeNotebookEvents,
@@ -44,6 +45,8 @@ function ComposeCommentDialog({
   busy: boolean;
   onSubmit: (body: string, mentionedUids: string[]) => Promise<void>;
 }) {
+  const { data: session } = useSession();
+  const myUid = session?.user?.id;
   const [text, setText] = useState("");
   const [mentioned, setMentioned] = useState<string[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -216,10 +219,11 @@ function ComposeCommentDialog({
             </div>
           )}
         </div>
-        {mentioned.length > 0 && (
+        {mentioned.filter((uid) => uid !== myUid).length > 0 && (
           <p className="text-nb-caption text-nb-on-surface-variant">
             Will notify:{" "}
             {mentioned
+              .filter((uid) => uid !== myUid)
               .map((uid) => {
                 const p = people.find((x) => x.uid === uid);
                 return p ? `@${mentionLabel(p)}` : null;

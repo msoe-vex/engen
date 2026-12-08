@@ -1,3 +1,4 @@
+import net from "node:net";
 import {
   resolveNotificationTemplate,
   type NotificationTemplateId,
@@ -96,6 +97,47 @@ export function createNotificationPort(): NotificationPort {
     const from =
       process.env.RESEND_FROM?.trim() || "ENGen <onboarding@resend.dev>";
     return new ResendNotificationAdapter(apiKey, from);
+  }
+  if (provider === "smtp") {
+    const host = process.env.SMTP_HOST || "127.0.0.1";
+    const port = Number(process.env.SMTP_PORT || 1025);
+    const from = process.env.NOTIFICATION_FROM || "ENGen <noreply@localhost>";
+    return {
+      async send(msg) {
+        const resolved = resolveNotificationTemplate(msg.template, msg.data);
+        const body = [
+          `From: ${from}`,
+          `To: ${msg.to}`,
+          `Subject: ${resolved.subject}`,
+          `MIME-Version: 1.0`,
+          `Content-Type: text/html; charset=utf-8`,
+          ``,
+          resolved.html || resolved.text || "",
+        ].join("\r\n");
+        await new Promise<void>((resolve, reject) => {
+          const sock = net.createConnection({ host, port }, () => {
+            const cmds = [
+              `HELO localhost`,
+              `MAIL FROM:<noreply@localhost>`,
+              `RCPT TO:<${msg.to}>`,
+              `DATA`,
+              `${body}\r\n.`,
+              `QUIT`,
+            ];
+            let i = 0;
+            sock.on("data", () => {
+              if (i < cmds.length) {
+                sock.write(`${cmds[i++]}\r\n`);
+              } else {
+                sock.end();
+                resolve();
+              }
+            });
+          });
+          sock.on("error", reject);
+        });
+      },
+    };
   }
   return new ConsoleNotificationAdapter();
 }

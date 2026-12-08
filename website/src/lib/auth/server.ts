@@ -89,6 +89,13 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
+    async sendResetPassword({ user, url }) {
+      await sendCoreNotification({
+        to: user.email,
+        template: "password_reset",
+        data: { resetUrl: url },
+      });
+    },
   },
   emailVerification: {
     sendOnSignUp: true,

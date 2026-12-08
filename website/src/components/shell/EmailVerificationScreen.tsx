@@ -268,14 +268,22 @@ export function EmailVerificationScreen({
 
           <div className="mt-2 flex items-center justify-between border-t border-nb-outline-variant/20 pt-4 text-nb-caption">
             <span className="text-nb-on-surface-variant">Wrong email?</span>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 font-semibold text-nb-danger hover:underline"
-              onClick={onSignOut}
-            >
-              <LogOut size={13} />
-              Sign out
-            </button>
+            <div className="flex items-center gap-3">
+              <a
+                href="/account"
+                className="font-semibold text-nb-primary hover:underline"
+              >
+                Account settings
+              </a>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 font-semibold text-nb-danger hover:underline"
+                onClick={onSignOut}
+              >
+                <LogOut size={13} />
+                Sign out
+              </button>
+            </div>
           </div>
 
           {isLocalDev && onBypass && (

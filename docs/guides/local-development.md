@@ -30,7 +30,7 @@ docker run --rm -v "$PWD":/repo -w /repo alpine chown -R "$(id -u):$(id -g)" ser
 
 ```bash
 cd infra
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build firebase gcs core collab compile judge
+docker compose -f docker-compose.yml up --build firebase gcs core collab compile judge mailpit
 ```
 
 First boot can take a few minutes (Firebase image build installs JDK + firebase-tools once; **compile** pulls TeX Live once). Leave this running. If the firebase container exits with `ENOTEMPTY` / `Permission denied` on `/usr/local/bin/firebase`, rebuild that service: `docker compose build --no-cache firebase && docker compose up -d firebase`.
@@ -105,13 +105,14 @@ cp .env.example .env.local
 | Compile worker (health) | http://localhost:8090 |
 | Judge worker (health) | http://localhost:8091 |
 | Pub/Sub emulator | localhost:8085 |
+| Mailpit (local email UI) | http://localhost:8025 (SMTP on `mailpit:1025` for Core) |
 
 ### Async jobs (Pub/Sub)
 
 Compose runs **`pubsub`** emulator, **`pubsub-init`** (topics/subs), and **`compile`** / **`judge`** pull workers. Core publishes via `JobDispatchPort` (`JOB_DISPATCH=pubsub`). Same topic names as GCP — [async-jobs.md](../02-architecture/async-jobs.md), [ADR-008](../02-architecture/decisions/ADR-008-job-dispatch-evolution.md).
 
 ```bash
-cd infra && docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build firebase gcs pubsub core collab compile judge website
+cd infra && docker compose -f docker-compose.yml up --build firebase gcs pubsub core collab compile judge website
 ```
 
 Image builds use the **repo root** as Docker context. Root [`.dockerignore`](../../.dockerignore) excludes host `node_modules` / `.next` so `COPY website/ ./` cannot replace the image’s `@engineering-notebook/shared` directory with the local `file:` symlink (#57).
@@ -149,7 +150,7 @@ Compose volumes persist object blobs (`gcs_data`). Auth/Firestore emulator data 
 
 ```bash
 cd packages/shared && npm run build
-cd ../infra && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build core collab
+cd ../infra && docker compose -f docker-compose.yml up -d --build core collab
 ```
 
 ## Auth notes
@@ -173,16 +174,3 @@ With the full stack up (`firebase gcs pubsub core collab compile judge website`)
 5. **Alumni** — Mark a member alumni; confirm they **still** have the same role-based access (label only — #61).
 6. **Member photo** — People → upload photo; avatar shows; public Members card uses `imageAssetId` when curated.
 7. **Secondary email** — Account → add secondary; with `NOTIFICATION_LOG_BODY=1` in local development, verify via the console-logged link (`#token=`); invite matching accepts verified secondary. Treat the printed link as a credential. Links expire after 24 hours; use Send new link on the pending address to replace one.
-
-## Handoff / continue later
-
-Branch: **`microservices`**. Source of truth for “what’s done / what’s next”: [roadmap.md](../00-product/roadmap.md) and [backlog.md](../01-requirements/backlog.md).
-
-After pull on another machine:
-
-```bash
-cd packages/shared && npm run build
-cd ../../infra && docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build firebase gcs pubsub core collab compile judge website
-```
-
-Next product work (not blocked on ports): cloud UX hardening → mobile → explorer search. Ports remainder: MetadataStore org/rubrics/judgments migration.
