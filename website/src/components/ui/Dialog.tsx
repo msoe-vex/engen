@@ -47,7 +47,7 @@ export function Dialog({
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-nb-outline-variant/20 px-6 pt-5 pb-3">
           {title ? (
-            <h3 className="text-nb-body font-semibold text-nb-on-surface">{title}</h3>
+            <h3 className="min-w-0 break-words text-nb-body font-semibold text-nb-on-surface">{title}</h3>
           ) : (
             <span />
           )}

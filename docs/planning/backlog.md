@@ -11,7 +11,6 @@
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#74](https://github.com/msoe-vex/engen/issues/74) | Move user file uploads directly to Cloud Storage | [74-direct-storage-uploads.md](./issues/74-direct-storage-uploads.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
@@ -20,7 +19,6 @@
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#43](https://github.com/msoe-vex/engen/issues/43) | Organization public details & image assets (Donors, Projects, Events) | [43-organization-public-details-image-assets-donors-pr.md](./issues/43-organization-public-details-image-assets-donors-pr.md) |
 | [#44](https://github.com/msoe-vex/engen/issues/44) | Interactive onboarding & tutorial rework | [44-interactive-onboarding-tutorial-rework.md](./issues/44-interactive-onboarding-tutorial-rework.md) |
 | [#45](https://github.com/msoe-vex/engen/issues/45) | Update About page | [45-update-about-page.md](./issues/45-update-about-page.md) |
 

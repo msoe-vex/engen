@@ -549,6 +549,7 @@ function FolderRowShell({
           {onNewEntry && (
             <button
               type="button"
+              data-tour="new-entry"
               className="rounded p-0.5 text-nb-on-surface-variant hover:bg-nb-surface hover:text-nb-on-surface pointer-coarse:min-h-9 pointer-coarse:min-w-9 pointer-coarse:p-2"
               title="New entry in folder"
               aria-label="New entry in folder"
@@ -560,6 +561,7 @@ function FolderRowShell({
           {onNewSubfolder && (
             <button
               type="button"
+              data-tour="new-entry"
               className="rounded p-0.5 text-nb-on-surface-variant hover:bg-nb-surface hover:text-nb-on-surface pointer-coarse:min-h-9 pointer-coarse:min-w-9 pointer-coarse:p-2"
               title="New subfolder"
               aria-label="New subfolder"
@@ -1968,7 +1970,7 @@ export function NotebookEntryList({
               align="right"
               ariaLabel="New entry"
               trigger={
-                <span className="inline-flex items-center gap-1 rounded-nb bg-nb-primary px-2 py-1 text-[11px] font-medium text-white hover:bg-nb-primary-dim">
+                <span data-tour="new-entry" className="inline-flex items-center gap-1 rounded-nb bg-nb-primary px-2 py-1 text-[11px] font-medium text-white hover:bg-nb-primary-dim">
                   <Plus size={12} /> New
                 </span>
               }

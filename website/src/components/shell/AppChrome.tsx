@@ -709,7 +709,7 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
           }`}
         >
           <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-            <Link href="/" className="flex shrink-0 items-center gap-2.5 font-black tracking-tight">
+            <Link href="/" data-tour="nav-home" className="flex shrink-0 items-center gap-2.5 font-black tracking-tight">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-nb-primary text-white">
                 <Logo size={18} strokeWidth={18} />
               </span>
@@ -855,7 +855,7 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
             ) : (
               <div className="flex items-center gap-1 sm:gap-2">
                 {!onHelp && (
-                  <Link href="/help" className={iconBtn} title="Help & Docs">
+                  <Link href="/help" data-tour="nav-help" className={iconBtn} title="Help & Docs">
                     <CircleHelp size={16} />
                     <span className="hidden md:inline">Help</span>
                   </Link>
