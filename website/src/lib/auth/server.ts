@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { loadAppSecretsFromEnv } from "@engineering-notebook/shared";
@@ -42,6 +43,24 @@ async function sendCoreNotification(opts: {
 
 export const auth = betterAuth({
   database: documentStoreAdapter(getWebsiteDocumentStore()),
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => {
+          const email = typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
+          if (!email) return;
+          const existing = await getWebsiteDocumentStore()
+            .get(`emailIndex/${email}`)
+            .catch(() => null);
+          if (existing) {
+            throw new APIError("BAD_REQUEST", {
+              message: "This email is already associated with an account.",
+            });
+          }
+        },
+      },
+    },
+  },
   secret: authSecret || "dev-better-auth-secret-key-min-32-chars-long",
   baseURL: normalizeAuthBaseUrl(
     process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL
