@@ -21,6 +21,7 @@ Related: [NFR-accessibility](./NFR-accessibility.md), FR-notebooks, FR-explorer,
 - Calendar week mode on narrow (existing `matchMedia`).
 - Compile / Share / Account shells tuned for narrow widths.
 - Home organization and recent notebook names, organization notebook names, and member names and titles wrap within their rows instead of truncating on narrow screens.
+- Notebook landing-page titles and subtitles wrap, including long unbroken names, within the space beside the entry sidebar.
 - Home and organization notebook rows also wrap long unbroken names and subtitles without shrinking their icons or hiding the action menu.
 - Entry, folder, team, rubric, grade, publication, Trash, calendar, access-picker, and chip labels wrap on narrow screens while retaining compact desktop rows. Long account setup keys also wrap.
 - Mobile header breadcrumbs show the current location as a button that opens the full navigable path; organization and settings tab bars scroll horizontally and suppress vertical overflow. Phase picker menus stay inside the viewport and scroll within the available height; calendar navigation wraps without clipping the date.

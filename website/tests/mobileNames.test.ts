@@ -16,6 +16,7 @@ describe("narrow-screen object names", () => {
     expect(header.indexOf('placeholder="Untitled entry"')).toBeLessThan(header.indexOf("<ViewToggle"));
   });
   it.each([
+    ["src/app/(app)/org/[orgId]/notebook/[notebookId]/page.tsx", "{notebookSummary?.title || notebookName}"],
     ["src/app/(app)/org/[orgId]/people/page.tsx", "{m.displayName || m.email || \"Member\"}"],
     ["src/app/(app)/org/[orgId]/notebook/[notebookId]/members/page.tsx", "{row.name}"],
     ["src/app/(app)/org/[orgId]/notebook/[notebookId]/members/page.tsx", "{row.title || \"Member\"}"],
