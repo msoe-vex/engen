@@ -63,7 +63,7 @@ export default function AdminPage() {
       publicPage?: { visibility?: string };
     }>
   >([]);
-  const [metrics, setMetrics] = useState<Record<string, number> | null>(null);
+  const [metrics, setMetrics] = useState<Awaited<ReturnType<typeof cloudApi.adminMetrics>> | null>(null);
   const [logs, setLogs] = useState<
     Array<{
       timestamp: string;
@@ -652,6 +652,7 @@ export default function AdminPage() {
           {tab === "metrics" && (
             <div className="space-y-4">
               {metrics ? (
+                <>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <Card className="p-4 border border-nb-outline-variant/30 bg-nb-surface">
                     <p className="text-xs font-bold uppercase tracking-wider text-nb-on-surface-variant">
@@ -702,6 +703,19 @@ export default function AdminPage() {
                     </p>
                   </Card>
                 </div>
+                <Card className="p-4 border border-nb-outline-variant/30 bg-nb-surface">
+                  <h2 className="text-lg font-bold text-nb-on-surface">Latency by endpoint</h2>
+                  <p className="mt-1 text-sm text-nb-on-surface-variant">Completed requests on this Core instance since it started. Streaming requests appear when they close.</p>
+                  {metrics.endpoints?.length ? (
+                    <div className="mt-4 overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead><tr className="border-b border-nb-outline-variant/30 text-nb-on-surface-variant"><th scope="col" className="pb-2 pr-4">Endpoint</th><th scope="col" className="pb-2 pr-4 text-right">Requests</th><th scope="col" className="pb-2 pr-4 text-right">Average</th><th scope="col" className="pb-2 text-right">Maximum</th></tr></thead>
+                        <tbody>{metrics.endpoints.map((endpoint) => <tr key={`${endpoint.method} ${endpoint.route}`} className="border-b border-nb-outline-variant/20"><th scope="row" className="py-2 pr-4 font-medium"><span className="font-mono">{endpoint.method} {endpoint.route}</span></th><td className="py-2 pr-4 text-right tabular-nums">{endpoint.requests}</td><td className="py-2 pr-4 text-right tabular-nums">{endpoint.averageLatencyMs} ms</td><td className="py-2 text-right tabular-nums">{endpoint.maxLatencyMs} ms</td></tr>)}</tbody>
+                      </table>
+                    </div>
+                  ) : <p className="mt-4 text-sm text-nb-on-surface-variant">No endpoint requests recorded yet.</p>}
+                </Card>
+                </>
               ) : (
                 <EmptyState title="No metrics available" description="Metrics store has not recorded requests yet." />
               )}

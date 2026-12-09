@@ -1,6 +1,10 @@
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { getDocumentStore } from "../db/documentStore.js";
 
+export type EndpointMetrics = { method: string; route: string; requests: number; averageLatencyMs: number; maxLatencyMs: number };
+
 export type MetricsSnapshot = {
+  endpoints: EndpointMetrics[];
   totalRequests: number;
   status2xx: number;
   status4xx: number;
@@ -13,7 +17,10 @@ export type MetricsSnapshot = {
 
 const METRICS_PATH = "system/metrics";
 
+const endpoints = new Map<string, { method: string; route: string; requests: number; totalLatencyMs: number; maxLatencyMs: number }>();
+
 const metrics: MetricsSnapshot = {
+  endpoints: [],
   totalRequests: 0,
   status2xx: 0,
   status4xx: 0,
@@ -26,7 +33,13 @@ let dirty = false;
 let flushTimer: ReturnType<typeof setInterval> | null = null;
 let loaded = false;
 
-export function observeRequest(statusCode: number, latencyMs: number) {
+export function observeRequest(statusCode: number, latencyMs: number, method: string, route: string) {
+  const key = `${method} ${route}`;
+  const endpoint = endpoints.get(key) ?? { method, route, requests: 0, totalLatencyMs: 0, maxLatencyMs: 0 };
+  endpoint.requests += 1;
+  endpoint.totalLatencyMs += latencyMs;
+  endpoint.maxLatencyMs = Math.max(endpoint.maxLatencyMs, latencyMs);
+  endpoints.set(key, endpoint);
   metrics.totalRequests += 1;
   metrics.totalLatencyMs += latencyMs;
   if (statusCode >= 500) metrics.status5xx += 1;
@@ -35,13 +48,20 @@ export function observeRequest(statusCode: number, latencyMs: number) {
   dirty = true;
 }
 
+export async function observeResponse(request: FastifyRequest, reply: FastifyReply) {
+  const start = (request as FastifyRequest & { _start?: number })._start ?? Date.now();
+  observeRequest(reply.statusCode, Date.now() - start, request.method, request.routeOptions.url ?? "<unmatched>");
+}
+
 export function setActiveCollaborationConnections(count: number) {
   metrics.activeCollaborationConnections = Math.max(0, Math.floor(count));
   dirty = true;
 }
 
 export function getMetrics(): MetricsSnapshot {
-  return { ...metrics };
+  return { ...metrics, endpoints: Array.from(endpoints.values(), ({ totalLatencyMs, ...endpoint }) => ({
+    ...endpoint, averageLatencyMs: Number((totalLatencyMs / endpoint.requests).toFixed(2)),
+  })).sort((a, b) => b.averageLatencyMs - a.averageLatencyMs) };
 }
 
 /** Load counters from DocumentStore once at boot (best-effort). */

@@ -904,7 +904,7 @@ export const cloudApi = {
         updatedAt?: string;
       }>
     >("/admin/users"),
-  adminMetrics: () => coreFetch<Record<string, number>>("/admin/metrics"),
+  adminMetrics: () => coreFetch<{ totalRequests: number; status2xx: number; status4xx: number; status5xx: number; totalLatencyMs: number; averageLatencyMs: number; activeCollaborationConnections: number; endpoints: Array<{ method: string; route: string; requests: number; averageLatencyMs: number; maxLatencyMs: number }> }>("/admin/metrics"),
   adminLogs: (opts?: {
     service?: string;
     severity?: string;

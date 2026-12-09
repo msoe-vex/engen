@@ -13,7 +13,7 @@ Only `platformRole === service_admin` (local: `SERVICE_ADMIN_UID`).
 
 ## User-facing behavior
 
-- Metrics cards
+- Metrics cards and a per-endpoint table showing completed request count, average latency, and maximum latency for the current Core instance
 - Users: patch grants / roles as implemented
 - Orgs listing
 - Promote / demote `service_admin` from the Users table (Demote disabled for the signed-in admin)
@@ -38,7 +38,7 @@ Only `platformRole === service_admin` (local: `SERVICE_ADMIN_UID`).
 - `GET /admin/metrics`, `/admin/users`, `/admin/orgs`
 - `PATCH /admin/users/:uid` — `platformRole`, `grants`, `displayName`
 - `DELETE /admin/users/:uid` — development / `DEV_ADMIN_DELETE` only
-- Metrics currently in-memory in Core
+- Endpoint metrics are in-memory per Core instance and reset on restart; aggregate counters are persisted periodically on a best-effort basis.
 
 ## Non-goals
 

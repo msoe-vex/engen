@@ -19,6 +19,7 @@
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#83](https://github.com/msoe-vex/engen/issues/83) | Per-endpoint latency metrics and expanded load tests | [83-endpoint-metrics-load-tests.md](./issues/83-endpoint-metrics-load-tests.md) |
 
 ## P4 — Compiler & Editing Enhancements
 | Issue | Title | Details |

@@ -13,7 +13,7 @@
 
 ## 2. Cloud Architecture
 
-![ENGen Cloud Architecture Overview](./architecture/diagrams/cloud_overview.jpg)
+![ENGen Cloud Architecture Overview](./architecture/diagrams/cloud.drawio.png)
 
 ---
 
@@ -36,7 +36,7 @@ All five services are containerized with Docker, stored in **Google Artifact Reg
 - **Internal Service Auth:** `/internal/*` endpoints (`POST /internal/store`, `POST /internal/notify`, `/internal/compile/*`, `/internal/judge/*`) require `x-internal-secret` (`INTERNAL_SERVICE_SECRET`).
 
 ### Endpoint Usage Statistics
-- `core` records per-endpoint request counts, status codes, active WebSocket connections, and accumulated latency, exposed via **`GET /admin/metrics`** (restricted to `service_admin`) and visualized in the `/admin` dashboard.
+- `core` records per-endpoint request counts and latency for each instance, along with aggregate status codes, active WebSocket connections, and accumulated latency, exposed via **`GET /admin/metrics`** (restricted to `service_admin`) and visualized in the `/admin` dashboard.
 
 ---
 
