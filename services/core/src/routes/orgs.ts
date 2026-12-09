@@ -81,6 +81,7 @@ import {
   canAccessNotebook,
   isServiceAdmin,
   assertNotebookNotArchived,
+  requireServiceAdmin,
 } from "../rbac.js";
 
 import { getUser } from "../http/authPlugin.js";
@@ -136,6 +137,7 @@ export async function registerOrgsRoutes(app: FastifyInstance, storage: StorageP
 
   app.post("/org", { schema: { body: { ...nameSchema, required: ["name"] } } }, async (request, reply) => {
     const user = getUser(request);
+    requireServiceAdmin(user);
     const body = request.body as { name?: string };
     const name = body.name?.trim();
     if (!name) return reply.code(400).send({ error: "name required" });
