@@ -7,6 +7,8 @@ Track [#88](https://github.com/msoe-vex/engen/issues/88) (P1).
 - Audit the reported unused exports against callers, tests, and current product flows.
 - Delete verified unreachable implementations and redundant exports while preserving existing behavior and storage compatibility.
 - Pin Knip and run it in local and GitHub pull-request checks to prevent unused code from returning.
+- Share the same CI checks between local development and GitHub Actions using one script.
+- Organize verification and deployment scripts under `scripts/ci/` and `scripts/cd/`, updating their callers and documentation.
 - Update relevant documentation, run type checks, lint, and tests, and record any remaining candidates.
 
 ## Acceptance criteria
