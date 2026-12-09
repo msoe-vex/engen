@@ -10,14 +10,12 @@
   "dependencies": {
     "@engineering-notebook/shared": "file:../../packages/shared",
     "@fastify/cors": "^11.4.3",
-    "@google-cloud/firestore": "^9.4.1",
     "@google-cloud/logging": "^12.3.1",
     "@google-cloud/pubsub": "^6.4.1",
     "@google-cloud/storage": "^9.0.0",
     "fastify": "^5.12.8",
     "firebase-admin": "^14.5.1",
     "google-auth-library": "^11.3.4",
-    "jose": "^6.2.18",
     "tsx": "^4.23.15"
   },
   "devDependencies": {

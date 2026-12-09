@@ -29,7 +29,7 @@ export async function deleteCompileExportFiles(
   await store.delete(compileExportPath(orgId, notebookId, exportId));
 }
 
-export async function countCompileExports(orgId: string, notebookId: string): Promise<number> {
+async function countCompileExports(orgId: string, notebookId: string): Promise<number> {
   const store = getDocumentStore();
   const rows = await store.query(compileExportsCollection(orgId, notebookId));
   return rows.filter((row) => !row.deletedAt).length;
@@ -138,66 +138,6 @@ export async function saveCurrentPreviewAsVersion(opts: {
   await store.update(notebookPath(orgId, notebookId), {
     latestExportId: exportId,
     updatedAt: ts,
-  });
-
-  return { exportId, createdAt: ts, byteSize, exportMeta };
-}
-
-/**
- * Persist a compiled PDF as a new versioned export + keep `latest.pdf` for serving.
- * Refuses when the notebook already has {@link MAX_COMPILE_EXPORTS} versions.
- */
-export async function recordCompileExport(opts: {
-  orgId: string;
-  notebookId: string;
-  storage: StoragePort;
-  pdf: Buffer;
-  createdBy?: string;
-  /** When provided (and not "latest"), use as version id; otherwise mint one. */
-  exportId?: string;
-}): Promise<{
-  exportId: string;
-  createdAt: string;
-  byteSize: number;
-  exportMeta: CompileExport;
-}> {
-  const { orgId, notebookId, storage, pdf, createdBy } = opts;
-  const existingCount = await countCompileExports(orgId, notebookId);
-  if (existingCount >= MAX_COMPILE_EXPORTS) {
-    throw Object.assign(
-      new Error(
-        `Version limit reached (${MAX_COMPILE_EXPORTS}). Delete an older PDF before compiling again.`
-      ),
-      { statusCode: 409, code: "compile_export_limit" }
-    );
-  }
-
-  const exportId =
-    opts.exportId && opts.exportId !== "latest" ? opts.exportId : randomUUID();
-  const ts = nowIso();
-  const byteSize = pdf.byteLength;
-  const versionKey = gcsKeys.exportPdf(orgId, notebookId, exportId);
-  const latestKey = gcsKeys.exportPdf(orgId, notebookId, "latest");
-
-  await storage.putObject(versionKey, pdf, "application/pdf");
-  await storage.putObject(latestKey, pdf, "application/pdf");
-
-  const exportMeta: CompileExport = omitUndefined({
-    id: exportId,
-    createdAt: ts,
-    createdBy,
-    byteSize,
-  }) as CompileExport;
-
-  const store = getDocumentStore();
-  await store.set(
-    compileExportPath(orgId, notebookId, exportId),
-    omitUndefined({ ...exportMeta }) as Record<string, unknown>
-  );
-  await store.update(notebookPath(orgId, notebookId), {
-    latestExportId: exportId,
-    updatedAt: ts,
-    lastCompiled: null,
   });
 
   return { exportId, createdAt: ts, byteSize, exportMeta };

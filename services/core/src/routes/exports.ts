@@ -1,67 +1,19 @@
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import {
-  NOTEBOOK_SCHEMA_VERSION,
-  defaultNotebookAccess,
-  memberPath,
-  membersCollection,
-  orgMembershipPath,
-  orgMembershipsCollection,
-  notebooksCollection,
   notebookPath,
-  notebookMemberPath,
-  notebookMembersCollection,
-  orgPath,
-  orgSlugPath,
-  publicNotebookKeyPath,
-  publicNotebookKeysCollection,
-  userPath,
-  invitePath,
   donorsCollection,
   projectsCollection,
   eventsCollection,
   socialLinksCollection,
-  entriesCollection,
-  entryPath,
-  entryCommentPath,
-  entryCommentsCollection,
-  assetsCollection,
-  assetPath,
-  orgAssetsCollection,
-  orgAssetPath,
-  judgmentsCollection,
-  rubricsCollection,
-  jobsCollection,
-  notebookShareLinksCollection,
-  teamPath,
-  teamsCollection,
-  teamMemberPath,
-  teamMembersCollection,
   gcsKeys,
-  mergeMetadataValidationErrors,
-  validateEntryMetadataFields,
-  type Organization,
-  type OrgMember,
-  type OrgRole,
   type NotebookSummary,
-  type NotebookAccess,
-  type NotebookMember,
-  type Team,
-  type TeamMembership,
-  type EntryMetadata,
-  type EntryComment,
-  type AssetMetadata,
-  type Invite,
-  type InviteStatus,
-  type NotebookFolder,
   compileExportPath,
   compileExportsCollection,
 } from "@engineering-notebook/shared";
-import { getDocumentStore, type DocumentBatchOp } from "../db/documentStore.js";
 import {
   deleteCompileExport,
   deleteCompileExportFiles,
-  recordCompileExport,
   recordCompilePreview,
   saveCurrentPreviewAsVersion,
   resolveExportPdfKey,
@@ -75,9 +27,7 @@ import {
 import { omitUndefined } from "../db/sanitize.js";
 import {
   requireOrgMember,
-  requireOrgReader,
   requireNotebookAccess,
-  canAccessNotebook,
   isServiceAdmin,
   isOrgAdminPlus,
   assertNotebookNotArchived,
@@ -86,20 +36,17 @@ import {
 import { getUser } from "../http/authPlugin.js";
 import { catalogItemSchema, exportLabelSchema, jobCreateSchema, shareLinkQuerySchema, shareLinkSchema, trashedQuerySchema } from "../http/validate.js";
 import type { StoragePort } from "../storage/storagePort.js";
-import { publishNotebookEvent, subscribeNotebookEvents } from "../realtime/notebookEvents.js";
-import { createJobDispatch } from "../jobs/createJobDispatch.js";
+import { publishNotebookEvent } from "../realtime/notebookEvents.js";
 import { enqueueNotebookJob } from "../jobs/enqueueJob.js";
 import { getJob } from "../jobs/jobStore.js";
 import {
-  limitInviteSend,
   limitCompileOrJudgeJob,
   rateLimitReply,
 } from "../http/rateLimit.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 
 import {
-  store, nowIso, withoutId, deleteCollectionDocs, safeDeletePath, safeDeleteObject,
-  purgeNotebookStorage, syncAssetUsedBy, assertNotebookAccess, assertNotebookWritable,
+  store, nowIso, withoutId, assertNotebookAccess, assertNotebookWritable,
   jobDispatch,
 } from "./orgHelpers.js";
 
@@ -136,10 +83,9 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
 
   app.put("/org/:orgId/notebook/:notebookId/exports/:exportId/content", { config: { rawBody: true } }, async (request, reply) => {
     const user = getUser(request);
-    const { orgId, notebookId, exportId } = request.params as {
+    const { orgId, notebookId } = request.params as {
       orgId: string;
       notebookId: string;
-      exportId: string;
     };
     await assertNotebookAccess(user, orgId, notebookId);
     const body = request.body as NodeJS.ReadableStream | Uint8Array | Buffer | undefined;

@@ -20,7 +20,6 @@
 import type { UserPreferences, UserProfile } from "@engineering-notebook/shared";
 import { cloudApi } from "@/lib/api/api";
 import {
-  GENAI_STORAGE_KEY,
   getGenAISettings,
   setGenAIBaseUrl,
   setGenAIEnabled,
@@ -31,11 +30,9 @@ import {
 } from "@/lib/genai";
 import { readDefaultAuthors, writeDefaultAuthors } from "@/lib/notebook/metadata";
 
-export type ThemeId = "light" | "dark" | "system";
-
 export const PREF_DEFAULT_AUTHORS_KEY = "nb-pref-default-authors";
-export const PREF_LAST_ORG_KEY = "nb-pref-last-org-id";
-export const PREF_EXPLORER_SORT_KEY = "nb-pref-explorer-sort";
+const PREF_LAST_ORG_KEY = "nb-pref-last-org-id";
+const PREF_EXPLORER_SORT_KEY = "nb-pref-explorer-sort";
 /** Removed (#41) — break/reset; do not migrate. */
 export const LEGACY_AUTHOR_KEYS = ["nb-last-authors", "nb-last-author"] as const;
 
@@ -50,7 +47,7 @@ export function scrubLegacyPreferenceKeys(): void {
   }
 }
 
-export function readLastOrgId(): string | undefined {
+function readLastOrgId(): string | undefined {
   if (typeof window === "undefined") return undefined;
   try {
     const v = localStorage.getItem(PREF_LAST_ORG_KEY);
@@ -60,7 +57,7 @@ export function readLastOrgId(): string | undefined {
   }
 }
 
-export function writeLastOrgId(orgId: string | undefined): void {
+function writeLastOrgId(orgId: string | undefined): void {
   if (typeof window === "undefined") return;
   try {
     if (!orgId?.trim()) localStorage.removeItem(PREF_LAST_ORG_KEY);
@@ -70,7 +67,7 @@ export function writeLastOrgId(orgId: string | undefined): void {
   }
 }
 
-export function readExplorerSort(): UserPreferences["explorerSort"] | undefined {
+function readExplorerSort(): UserPreferences["explorerSort"] | undefined {
   if (typeof window === "undefined") return undefined;
   try {
     const raw = localStorage.getItem(PREF_EXPLORER_SORT_KEY);
@@ -89,7 +86,7 @@ export function readExplorerSort(): UserPreferences["explorerSort"] | undefined 
   return undefined;
 }
 
-export function writeExplorerSort(sort: UserPreferences["explorerSort"] | undefined): void {
+function writeExplorerSort(sort: UserPreferences["explorerSort"] | undefined): void {
   if (typeof window === "undefined") return;
   try {
     if (!sort) localStorage.removeItem(PREF_EXPLORER_SORT_KEY);
@@ -197,6 +194,3 @@ export async function hydratePreferencesFromServer(
     return null;
   }
 }
-
-/** Exported for tests — GenAI storage key must remain the only place for API keys. */
-export { GENAI_STORAGE_KEY };

@@ -120,7 +120,7 @@ jobs:
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
           LINKEDIN_CLIENT_SECRET: ${{ secrets.LINKEDIN_CLIENT_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-        run: bash ./scripts/ci/sync-engen-app-secrets.sh
+        run: bash ./scripts/cd/sync-engen-app-secrets.sh
 
       - uses: hashicorp/setup-terraform@v3
 

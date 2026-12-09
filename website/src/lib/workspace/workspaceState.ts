@@ -14,7 +14,7 @@ import { moveEntryOnCalendar } from "@/lib/notebook/notebookSchema";
  * Thin in-browser workspace state for the cloud shell.
  * Replaces the legacy `@/lib/store` singleton (GitHub / local FS) for live routes.
  */
-export type CloudNavigateParams = Record<string, string | null>;
+type CloudNavigateParams = Record<string, string | null>;
 
 type CloudHandlers = {
   navigateTo: (

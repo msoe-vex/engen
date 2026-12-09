@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Copy, Plus, User, X } from "lucide-react";
 import { formatAuthors } from "@/lib/notebook/metadata";

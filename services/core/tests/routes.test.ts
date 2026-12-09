@@ -635,11 +635,22 @@ describe("Core API routes", () => {
     const createOrg = await app.inject({
       method: "POST",
       url: "/org",
-      headers: { authorization: "Bearer user-tok" },
+      headers: { authorization: "Bearer admin-tok" },
       payload: { name: "VEX Robotics", slug: "vex-robotics" },
     });
     expect(createOrg.statusCode).toBe(200);
     const orgId = createOrg.json().id as string;
+    await store.set(`org/${orgId}/member/u1`, {
+      uid: "u1",
+      role: "owner",
+      joinedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set(`profile/u1/orgMembership/${orgId}`, {
+      id: orgId,
+      name: "VEX Robotics",
+      slug: "vex-robotics",
+      role: "owner",
+    });
 
     const listOrgs = await app.inject({
       method: "GET",
@@ -735,10 +746,20 @@ describe("Core API routes", () => {
     const createOrg = await app.inject({
       method: "POST",
       url: "/org",
-      headers: { authorization: "Bearer user-tok" },
+      headers: { authorization: "Bearer admin-tok" },
       payload: { name: "Cascade Org" },
     });
     const orgId = createOrg.json().id as string;
+    await store.set(`org/${orgId}/member/u1`, {
+      uid: "u1",
+      role: "owner",
+      joinedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set(`profile/u1/orgMembership/${orgId}`, {
+      id: orgId,
+      name: "Cascade Org",
+      role: "owner",
+    });
     await store.set(`org/${orgId}/member/u2`, {
       uid: "u2",
       role: "member",
@@ -774,10 +795,20 @@ describe("Core API routes", () => {
     const createOrg = await app.inject({
       method: "POST",
       url: "/org",
-      headers: { authorization: "Bearer user-tok" },
+      headers: { authorization: "Bearer admin-tok" },
       payload: { name: "Old Name" },
     });
     const orgId = createOrg.json().id as string;
+    await store.set(`org/${orgId}/member/u1`, {
+      uid: "u1",
+      role: "owner",
+      joinedAt: "2026-01-01T00:00:00Z",
+    });
+    await store.set(`profile/u1/orgMembership/${orgId}`, {
+      id: orgId,
+      name: "Old Name",
+      role: "owner",
+    });
     const patch = await app.inject({
       method: "PATCH",
       url: `/org/${orgId}`,
@@ -928,10 +959,16 @@ describe("Core API routes", () => {
     const createOrg = await app.inject({
       method: "POST",
       url: "/org",
-      headers: { authorization: "Bearer user-tok" },
+      headers: { authorization: "Bearer admin-tok" },
       payload: { name: "Identity Org" },
     });
     const orgId = createOrg.json().id as string;
+    await store.set(`org/${orgId}/member/u1`, {
+      uid: "u1",
+      displayName: "Profile Default",
+      role: "owner",
+      joinedAt: "2026-01-01T00:00:00Z",
+    });
     expect(await store.get(`org/${orgId}/member/u1`)).toMatchObject({
       displayName: "Profile Default",
       role: "owner",

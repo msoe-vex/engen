@@ -1,6 +1,4 @@
-/** Product-facing role labels (locked plan vocabulary). */
 
-export type OrgRoleId = "owner" | "admin" | "member";
 
 export function orgRoleLabel(role: string | undefined | null): string {
   switch (role) {

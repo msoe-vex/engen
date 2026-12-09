@@ -10,7 +10,7 @@ import { validateEntry } from "./metadata";
 import { NOTEBOOK_VERSION } from "@/lib/constants";
 import { generateUUID, formatDateMonthYear } from "@/lib/utils";
 
-export function sortedByOrder<T extends { order: number }>(
+function sortedByOrder<T extends { order: number }>(
   dict: Record<string, T> | undefined | null
 ): Identified<T>[] {
   return Object.entries(dict || {})
@@ -28,21 +28,6 @@ export function sortedMembers(members: Record<string, TeamMember> | undefined): 
 
 export function sortedPhases(phases: Record<string, ProjectPhase> | undefined): Identified<ProjectPhase>[] {
   return sortedByOrder(phases);
-}
-
-export function withEntryId(id: string, entry: EntryMetadata): Identified<EntryMetadata> {
-  return { id, ...entry };
-}
-
-export function recordFromIdentified<T extends { order?: number }>(
-  items: Identified<T>[]
-): Record<string, Omit<T, never>> {
-  const result: Record<string, T> = {};
-  items.forEach((item, i) => {
-    const { id, ...rest } = item;
-    result[id] = { ...rest, order: i } as unknown as T;
-  });
-  return result;
 }
 
 function densifyOrder<T extends { order: number }>(dict: Record<string, T>): Record<string, T> {
@@ -91,19 +76,6 @@ export function formatAuthors(authors: string[] | undefined | null): string {
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))
     .join(", ");
-}
-
-export function authorsEqual(a?: string[] | null, b?: string[] | null): boolean {
-  const aa = a || [];
-  const bb = b || [];
-  return aa.length === bb.length && aa.every((name, i) => name === bb[i]);
-}
-
-function dropId<T extends Record<string, unknown>>(obj: T): Omit<T, "id" | "index"> {
-  const rest = { ...obj };
-  delete rest.id;
-  delete rest.index;
-  return rest;
 }
 
 function migratePhases(raw: unknown): { phases: Record<string, ProjectPhase>; indexToKey: Map<number, string> } {
@@ -252,7 +224,7 @@ function compareDatedEntries(
 }
 
 /** Templates occupy 0..k-1. Dated entries follow in date order; same day keeps drag/`order`, then createdAt. */
-export function packTemplatesToFront(
+function packTemplatesToFront(
   entries: Record<string, EntryMetadata>
 ): Record<string, EntryMetadata> {
   const sorted = sortedEntries(entries);
@@ -298,14 +270,6 @@ function canonicalResources(
     out[id] = { type: r.type || "", title: r.title || "", caption: r.caption || "" };
   }
   return out;
-}
-
-/** True when two resource indexes match ignoring key insertion order. */
-export function resourcesEqual(
-  a: EntryMetadata["resources"] | undefined,
-  b: EntryMetadata["resources"] | undefined
-): boolean {
-  return JSON.stringify(canonicalResources(a)) === JSON.stringify(canonicalResources(b));
 }
 
 function canonicalEntry(e: EntryMetadata): EntryMetadata {
@@ -453,7 +417,7 @@ export function entryMetadataEqualIgnoringUpdatedAt(
  * Serialize notebook metadata with every entry `updatedAt` cleared.
  * Keeps `lastCompiled` and all other fields so PDF / compile tracking still counts as a real change.
  */
-export function serializeNotebookMetadataIgnoringUpdatedAt(metadata: NotebookMetadata): string {
+function serializeNotebookMetadataIgnoringUpdatedAt(metadata: NotebookMetadata): string {
   const normalized = normalizeNotebookMetadata(metadata);
   const entries: Record<string, EntryMetadata> = {};
   for (const [id, entry] of Object.entries(normalized.entries)) {
@@ -487,7 +451,7 @@ export function isNotebookValid(metadata: NotebookMetadata): boolean {
  * Reorder entries while optionally changing dates.
  * `orderedIds` is the new global order. `dateById` overlays date changes (empty string = undated).
  */
-export function reorderEntries(
+function reorderEntries(
   metadata: NotebookMetadata,
   orderedIds: string[],
   dateById?: Record<string, string>
@@ -541,7 +505,7 @@ export function moveEntryOnCalendar(
 }
 
 /** Index in `sorted` (excluding the new item) to insert a dated non-template. */
-export function insertionIndexForDatedEntry(
+function insertionIndexForDatedEntry(
   sorted: Identified<EntryMetadata>[],
   date: string
 ): number {
@@ -556,7 +520,7 @@ export function insertionIndexForDatedEntry(
   return firstFuture === -1 ? sorted.length : firstFuture;
 }
 
-export function insertionIndexForTemplate(sorted: Identified<EntryMetadata>[]): number {
+function insertionIndexForTemplate(sorted: Identified<EntryMetadata>[]): number {
   const firstTemplate = sorted.findIndex((e) => e.isTemplate);
   return firstTemplate === -1 ? 0 : firstTemplate;
 }
@@ -572,38 +536,6 @@ export function placeCreatedEntry(metadata: NotebookMetadata, id: string): Noteb
   const ids = without.map((e) => e.id);
   ids.splice(at, 0, id);
   return reorderEntries(metadata, ids);
-}
-
-/** Update an entry's calendar date and global sidebar order. */
-export function redateEntry(
-  metadata: NotebookMetadata,
-  id: string,
-  newDate: string,
-  updatedAt?: string
-): NotebookMetadata {
-  const entry = metadata.entries[id];
-  if (!entry) return metadata;
-  if (entry.isTemplate) {
-    return normalizeNotebookMetadata({
-      ...metadata,
-      entries: {
-        ...metadata.entries,
-        [id]: { ...entry, date: newDate, ...(updatedAt ? { updatedAt } : {}) },
-      },
-    });
-  }
-  const withDate = normalizeNotebookMetadata({
-    ...metadata,
-    entries: {
-      ...metadata.entries,
-      [id]: { ...entry, date: newDate, ...(updatedAt ? { updatedAt } : {}) },
-    },
-  });
-  const without = sortedEntries(withDate.entries).filter((e) => e.id !== id);
-  const at = insertionIndexForDatedEntry(without, newDate);
-  const ids = without.map((e) => e.id);
-  ids.splice(at, 0, id);
-  return reorderEntries(withDate, ids, { [id]: newDate });
 }
 
 /** Replace the template subsequence in global order. `templateIds` is ascending-order (sortedEntries) sequence. */
@@ -746,5 +678,3 @@ export function mergeRecordById<T extends { order: number }>(
   });
   return result;
 }
-
-export { dropId };

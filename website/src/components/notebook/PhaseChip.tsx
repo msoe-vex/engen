@@ -34,15 +34,3 @@ export function PhaseChip({
     </span>
   );
 }
-
-export function PhaseSelectOptionLabel({
-  phaseId,
-  phases,
-}: {
-  phaseId: string;
-  phases?: Record<string, ProjectPhase> | null;
-}) {
-  const phase = phases?.[phaseId];
-  if (!phase) return phaseId;
-  return phase.name || phaseId;
-}

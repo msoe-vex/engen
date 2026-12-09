@@ -9,7 +9,7 @@ import {
 import type { EntryMeta } from "@/components/notebook/notebook-types";
 
 /** Build local EntryMetadata shape for validateEntry from cloud EntryMeta. */
-export function toValidatableEntry(
+function toValidatableEntry(
   entryId: string,
   meta: EntryMeta,
   extras?: {

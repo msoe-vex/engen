@@ -1,9 +1,9 @@
 /** Client-only first-run product tour persistence. */
 
-export const ONBOARDING_STORAGE_KEY = "ene:onboarding:v1";
+const ONBOARDING_STORAGE_KEY = "ene:onboarding:v1";
 export const ONBOARDING_REPLAY_EVENT = "ene:onboarding-replay";
 
-export type OnboardingState = {
+type OnboardingState = {
   completedAt?: string;
   dismissedAt?: string;
 };
@@ -36,7 +36,7 @@ export function markOnboardingDismissed(): void {
   window.localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(next));
 }
 
-export function clearOnboardingForReplay(): void {
+function clearOnboardingForReplay(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(ONBOARDING_STORAGE_KEY);
 }

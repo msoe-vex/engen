@@ -5,9 +5,9 @@ Prefer these over ad-hoc Tailwind controls. Visual reference: Entries explorer (
 | Component | Use for |
 | --- | --- |
 | `Button` / `IconButton` | Actions |
-| `TextField` / `TextArea` / `Select` | Form fields |
+| `TextField` / `Select` | Form fields |
 | `Checkbox` / `Switch` | Boolean controls |
-| `Chip` / `Badge` | Tags / status |
+| `Badge` | Tags / status |
 | `FormSection` | Settings groupings |
 | `ImageField` | Upload / replace / remove image |
 | `Dialog` | Modals |

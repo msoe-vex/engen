@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { Check, MessageSquare, MessageSquarePlus, Trash2 } from "lucide-react";
+import { Check, MessageSquarePlus, Trash2 } from "lucide-react";
 import type { TiptapEditor } from "@/lib/types";
 import { showNotification } from "@/components/overlays/Notification";
 import { Button, Checkbox, Dialog } from "@/components/ui";
@@ -575,25 +575,5 @@ export function EntryCommentsPanel({
         </aside>
       ) : null}
     </>
-  );
-}
-
-/** Toolbar trigger — exported for CollaborativeEntryEditor. */
-export function CommentToolbarButton({
-  active,
-  onClick,
-}: {
-  active?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      size="sm"
-      variant={active ? "secondary" : "ghost"}
-      title="Comments"
-      onClick={onClick}
-    >
-      <MessageSquare size={14} />
-    </Button>
   );
 }

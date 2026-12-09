@@ -10,7 +10,7 @@ declare module "@tiptap/core" {
   }
 }
 
-export function InlineMathNodeView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
+function InlineMathNodeView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const [isEditing, setIsEditing] = useState(false);
   const inputRef = useRef<HTMLSpanElement>(null);
   const renderRef = useRef<HTMLSpanElement>(null);

@@ -132,7 +132,7 @@ export function trySanitizeLocalGenAIModelId(model: string): string | null {
   }
 }
 
-export function isListedOpenAIChatModel(id: string): boolean {
+function isListedOpenAIChatModel(id: string): boolean {
   const n = id.toLowerCase();
   const blocked = [
     "embedding",

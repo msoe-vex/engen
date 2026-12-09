@@ -511,7 +511,7 @@ function buildDecorations(doc: PMNode): DecorationSet {
 
 const notebookListKey = new PluginKey('notebookListMarkers');
 
-export const NotebookListMarkersPlugin = () => {
+const NotebookListMarkersPlugin = () => {
   return new Plugin({
     key: notebookListKey,
     state: {

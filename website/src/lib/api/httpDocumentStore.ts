@@ -22,7 +22,7 @@ function getInternalSecret(): string {
  * Completely decouples the Next.js frontend from any concrete database implementation.
  * All persistence operations flow cleanly through the Core service via its internal metadata API.
  */
-export class HttpDocumentStore implements DocumentStore {
+class HttpDocumentStore implements DocumentStore {
   private baseUrl: string;
   private secret: string;
 

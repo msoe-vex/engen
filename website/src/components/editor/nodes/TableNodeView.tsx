@@ -41,7 +41,7 @@ export function transposeCellGrid(grid: CellSnapshot[][]): CellSnapshot[][] {
 }
 
 /** Swap rows/columns of a TipTap table node in place. */
-export function transposeTableNode(editor: Editor, tablePos: number): boolean {
+function transposeTableNode(editor: Editor, tablePos: number): boolean {
   const { state } = editor;
   const tableNode = state.doc.nodeAt(tablePos);
   if (!tableNode || tableNode.type.name !== "table") return false;
@@ -87,7 +87,7 @@ export function transposeTableNode(editor: Editor, tablePos: number): boolean {
   return true;
 }
 
-export function TableNodeView({ node, deleteNode, editor, selected, getPos }: NodeViewProps) {
+function TableNodeView({ node, deleteNode, editor, selected, getPos }: NodeViewProps) {
   const [isCursorInside, setIsCursorInside] = useState(false);
   const [isHoveringToolbar, setIsHoveringToolbar] = useState(false);
   const [dragEnabled, setDragEnabled] = useState(false);

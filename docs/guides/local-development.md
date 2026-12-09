@@ -4,7 +4,7 @@ API services hot-reload in Docker; the website runs on the host with Next HMR.
 
 ## Prerequisites
 
-- **Node.js 20+** (nvm recommended) — website + IDE IntelliSense
+- **Node.js 20.19 or later in the 20.x line, or 22.12+** (nvm recommended) — website + IDE IntelliSense and Knip
 - **Docker** — Firebase, GCS, Core, Collab, Agents
 
 ### IDE / IntelliSense
@@ -17,6 +17,8 @@ npm run install:all
 ```
 
 Then in Cursor/VS Code: use the workspace TypeScript version if prompted (`js/ts.tsdk.path` → root `node_modules/typescript`).
+
+Run `npm run ci` from the repository root for the same type checks, lint, tests, and Knip unused-code check as GitHub Actions. The checks are defined in `scripts/ci/check.sh`. Run `npm run knip` to check unused code on its own. Knip uses the entry points and exclusions in `knip.json`; an unused export can still be used within its own file.
 
 If `npm install` hits `EACCES` under `services/*/node_modules`, those dirs were created as root by Docker:
 

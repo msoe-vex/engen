@@ -17,7 +17,6 @@ import {
   orgMembershipsCollection,
   orgPath,
   profilePath,
-  teamMembersCollection,
   teamsCollection,
   teamMemberPath,
   userPath,
@@ -75,12 +74,12 @@ export async function syncOrgMembershipIndex(
   return next;
 }
 
-export async function clearOrgMembershipIndex(uid: string, orgId: string): Promise<void> {
+async function clearOrgMembershipIndex(uid: string, orgId: string): Promise<void> {
   await safeDeletePath(orgMembershipPath(uid, orgId));
 }
 
 /** Copy profile default avatar bytes into a new org-scoped asset (persist-on-create). */
-export async function copyProfileAvatarToOrgAsset(
+async function copyProfileAvatarToOrgAsset(
   storage: StoragePort,
   orgId: string,
   uid: string
@@ -110,7 +109,7 @@ export async function copyProfileAvatarToOrgAsset(
 /**
  * Load profile defaults for first membership create (displayName + optional avatar copy).
  */
-export async function profileDefaultsForNewMember(
+async function profileDefaultsForNewMember(
   storage: StoragePort | null,
   orgId: string,
   uid: string,
@@ -346,7 +345,7 @@ export async function cascadeDeleteUser(
   await safeDeletePath(userPath(uid));
 }
 
-export async function assertEmailAvailable(email: string, exceptUid: string): Promise<void> {
+async function assertEmailAvailable(email: string, exceptUid: string): Promise<void> {
   const normalized = normalizeEmail(email);
   if (!normalized) throw httpError(400, "email required");
 

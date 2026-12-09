@@ -19,7 +19,7 @@ import {
   Skeleton,
   type MenuItem,
 } from "@/components/ui";
-import { assetsBaseUrl, cloudApi, type CloudNotebookSummary, type OrgSummary } from "@/lib/api/api";
+import { cloudApi, type CloudNotebookSummary, type OrgSummary } from "@/lib/api/api";
 import { isOrgAdminRole, orgRoleLabel } from "@/lib/workspace/roles";
 import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";

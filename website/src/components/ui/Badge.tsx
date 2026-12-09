@@ -27,13 +27,3 @@ export function Badge({
     </span>
   );
 }
-
-export function RoleChip({ role }: { role: string }) {
-  const tone =
-    role === "owner" || role === "service_admin"
-      ? "primary"
-      : role === "admin"
-        ? "tertiary"
-        : "neutral";
-  return <Badge tone={tone}>{role}</Badge>;
-}

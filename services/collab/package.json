@@ -9,7 +9,6 @@
   "dependencies": {
     "@engineering-notebook/shared": "file:../../packages/shared",
     "@hocuspocus/server": "^4.9.0",
-    "firebase-admin": "^14.5.1",
     "yjs": "^13.6.33",
     "tsx": "^4.23.15"
   },

@@ -9,7 +9,7 @@
 
 import { assertSafeOutboundUrl } from "./outboundUrl.js";
 
-export type ByokProvider = "openai" | "anthropic" | "gemini";
+type ByokProvider = "openai" | "anthropic" | "gemini";
 
 export type ByokCompleteInput = {
   provider: ByokProvider;

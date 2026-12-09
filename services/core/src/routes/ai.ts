@@ -3,7 +3,7 @@ import { isServiceAdmin } from "../rbac.js";
 import { getUser } from "../http/authPlugin.js";
 import { aiRequestSchema } from "../http/validate.js";
 import { assertInternalSecret } from "../http/internalAuth.js";
-import { byokComplete, type ByokProvider } from "../ai/byokComplete.js";
+import { byokComplete } from "../ai/byokComplete.js";
 import { vertexComplete } from "../ai/vertexComplete.js";
 
 type CompleteBody = {

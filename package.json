@@ -11,9 +11,11 @@
     "dev:core": "npm run dev -w engineering-notebook-core-service",
     "dev:collab": "npm run dev -w engineering-notebook-collab-service",
     "install:all": "npm install && npm install --prefix website",
-    "ci": "npm run build:shared && ./node_modules/.bin/tsc --noEmit --project ./services/core/tsconfig.json && ./node_modules/.bin/tsc --noEmit --project ./services/collab/tsconfig.json && ./node_modules/.bin/tsc --noEmit --project ./services/compile/tsconfig.json && npm --prefix services/core test -- --run && ./website/node_modules/.bin/tsc --noEmit --project ./website/tsconfig.json && npm --prefix website run lint && npm --prefix website test -- --run"
+    "knip": "knip",
+    "ci": "sh scripts/ci/check.sh"
   },
   "devDependencies": {
+    "knip": "6.55.0",
     "typescript": "^5.9.3"
   }
 }

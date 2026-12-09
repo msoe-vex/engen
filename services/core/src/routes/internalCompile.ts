@@ -12,17 +12,13 @@ import {
   type NotebookSummary,
   type OrgMember,
 } from "@engineering-notebook/shared";
-import { recordCompileExport, recordCompilePreview } from "../compile/recordCompileExport.js";
+import { recordCompilePreview } from "../compile/recordCompileExport.js";
 import { getDocumentStore } from "../db/documentStore.js";
 import { completeJob, failJob, updateJobProgress } from "../jobs/jobStore.js";
 import { publishNotebookEvent } from "../realtime/notebookEvents.js";
 import { assertInternalSecret, requireInternalPreValidation } from "../http/internalAuth.js";
 import { workerSchema } from "../http/validate.js";
 import type { StoragePort } from "../storage/storagePort.js";
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function notebookKeyPrefix(orgId: string, notebookId: string) {
   return `org/${orgId}/notebook/${notebookId}/`;
@@ -288,7 +284,6 @@ export async function registerInternalCompileRoutes(
     };
     const orgId = q.orgId?.trim();
     const notebookId = q.notebookId?.trim();
-    const exportId = (q.exportId || "latest").trim();
     const jobId = q.jobId || `job-${Date.now()}`;
     if (!orgId || !notebookId) {
       return reply.code(400).send({ error: "orgId and notebookId required" });

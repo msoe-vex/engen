@@ -4,7 +4,7 @@
 
 export type CollabConnectionStatus = "connected" | "connecting" | "offline";
 
-export type EntrySaveState = "idle" | "saving" | "saved" | "error";
+type EntrySaveState = "idle" | "saving" | "saved" | "error";
 
 export type EditorPeer = {
   clientId: number;
@@ -58,11 +58,6 @@ function emit() {
 
 export function patchEditorChrome(partial: Partial<EditorChromeState>) {
   state = { ...state, ...partial };
-  emit();
-}
-
-export function clearEditorChrome() {
-  state = empty;
   emit();
 }
 
