@@ -75,9 +75,6 @@ export function writeDefaultAuthors(authors: string[]): void {
   localStorage.setItem(DEFAULT_AUTHORS_KEY, JSON.stringify(clean));
 }
 
-export const readLastAuthors = readDefaultAuthors;
-export const writeLastAuthors = writeDefaultAuthors;
-
 /**
  * metadata.ts — resource ↔ entry relationship tracking.
  *
