@@ -17,7 +17,6 @@ import {
   orgMembershipsCollection,
   orgPath,
   profilePath,
-  teamMembersCollection,
   teamsCollection,
   teamMemberPath,
   userPath,

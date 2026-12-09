@@ -15,22 +15,16 @@ import {
   Skeleton,
   TextField,
 } from "@/components/ui";
-import { authClient, getDevToken, linkSocial, signOut, useSession } from "@/lib/auth/client";
-import { cloudApi } from "@/lib/api/api";
+import { authClient, getDevToken, linkSocial, useSession } from "@/lib/auth/client";
 import { showNotification } from "@/components/overlays/Notification";
-import { useRouter } from "next/navigation";
 
 type LinkedAccount = { id: string; providerId: string };
 type PasskeyRecord = { id: string; name?: string | null; createdAt?: string | Date | null };
 
 export default function AccountSecurityPage() {
-  const router = useRouter();
   const { data: session, refetch: refetchSession } = useSession();
   const [accounts, setAccounts] = useState<LinkedAccount[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [deleteConfirm, setDeleteConfirm] = useState("");
-  const [deletingAccount, setDeletingAccount] = useState(false);
 
   // Password modal
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);

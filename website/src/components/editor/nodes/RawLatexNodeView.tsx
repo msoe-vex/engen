@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer, NodeViewProps } from "@tiptap/react";
 import { Node } from "@tiptap/core";
 import { GripVertical, Trash2, Terminal } from "lucide-react";
