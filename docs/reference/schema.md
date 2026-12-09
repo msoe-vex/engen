@@ -22,6 +22,8 @@ All Firestore collections and document paths are **strictly singular** across th
 | `assetTakedown/{id}` | Service-admin takedown case reference, asset identifiers, actor, timestamps, and status |
 | `orgSlug/{slug}` | Global uniqueness lookup for public organization vanity URLs |
 | `system/metrics` | Platform request counters (`totalRequests`, `status2xx/4xx/5xx`, `totalLatencyMs`, `persistedAt`) |
+| `system/collab-lease` | Active Collab instance ID, fencing token, and expiry |
+| `system/collab-lease/entry/{sha256(entryPath)}` | Last accepted lease token and snapshot sequence for an entry |
 
 ### Under `org/{orgId}`
 
@@ -97,7 +99,7 @@ Keys are plain strings built by [`gcsKeys`](../../packages/shared/src/paths.ts) 
 | Blob | Key pattern (`gcsKeys.*`) |
 | --- | --- |
 | TipTap JSON | `org/{orgId}/notebook/{notebookId}/entry/{entryId}.json` |
-| Yjs binary | `org/{orgId}/notebook/{notebookId}/yjs/{entryId}.ydoc` |
+| Yjs binary | Legacy: `org/{orgId}/notebook/{notebookId}/yjs/{entryId}.ydoc`; current: the same path followed by `.snapshot-{uuid}`, selected by `yjsGcsPath` |
 | Notebook asset | `org/{orgId}/notebook/{notebookId}/asset/{assetId}/compressed` (and optionally `original`) |
 | Org asset | `org/{orgId}/asset/{assetId}/compressed` |
 | Export PDF | `org/{orgId}/notebook/{notebookId}/export/{exportId}.pdf` (compile worker writes `latest` via Core) |

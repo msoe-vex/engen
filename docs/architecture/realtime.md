@@ -19,6 +19,14 @@ Website does **not** open Firestore listeners. Collab does **not** own metadata 
 org:{orgId}:notebook:{notebookId}:entry:{entryId}
 ```
 
+## Collab ownership
+
+Collab uses a single active instance for the MVP. Core grants a 30-second Firestore lease to one instance at a time; Collab renews it every five seconds and stops accepting connections and exits if it loses coordination. Collab treats a lease as expired after half its duration, providing a 15-second margin for clock and network differences between Core instances. This assumes Core clocks stay within that margin. Terraform limits the revision to one instance, but the lease is still required because Cloud Run can temporarily overlap instances during scaling or deployments. A second instance waits in standby and refuses editor connections until it acquires the lease. This can briefly interrupt editing during restarts, deployments, or Core/Firestore outages.
+
+Yjs flushes write a new GCS snapshot and then atomically update the entry's snapshot pointer in a Firestore transaction that checks the lease token and write sequence. A late write from an expired instance or an older snapshot cannot replace the current pointer. A successful flush removes the previous snapshot; a crash or failed transaction during a flush can leave an unreferenced object. A missing previously saved snapshot is a load error, not an empty document.
+
+This is not offline editing: changes not yet flushed when a connection or instance fails may exist only in the open browser. Reconnection can recover local Yjs changes while that browser remains open; a refresh or close can discard them. Offline recovery remains [#49](https://github.com/msoe-vex/engen/issues/49).
+
 ## Body flow
 
 ```mermaid

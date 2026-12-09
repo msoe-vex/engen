@@ -4,10 +4,24 @@ import type { StoragePort } from "../storage/storagePort.js";
 import type { NotificationPort } from "../notifications/notificationPort.js";
 import { MAX_UPLOAD_BYTES } from "@engineering-notebook/shared";
 import { assertInternalSecret, requireInternalPreValidation } from "../http/internalAuth.js";
-import { entryContentSchema, workerSchema } from "../http/validate.js";
+import { workerSchema } from "../http/validate.js";
 import { setActiveCollaborationConnections } from "../metrics/store.js";
+import { createHash, randomUUID } from "node:crypto";
+import { acquireCollabLease, COLLAB_LEASE_PATH } from "../collab/lease.js";
+import { getDocumentStore } from "../db/documentStore.js";
 
 export async function registerInternalServiceRoutes(app: FastifyInstance, auth: AuthPort, storage: StoragePort, notifications: NotificationPort) {
+
+  app.post("/internal/collab/lease", { preValidation: requireInternalPreValidation, schema: { body: {
+    type: "object", required: ["ownerId"], properties: { ownerId: { type: "string", format: "uuid" } }, additionalProperties: false,
+  } } }, async (request, reply) => {
+    const denied = assertInternalSecret(request, reply);
+    if (denied) return denied;
+    const { ownerId } = request.body as { ownerId: string };
+    const lease = await acquireCollabLease(getDocumentStore(), ownerId);
+    if (!lease) return reply.code(409).send({ error: "collab instance already active" });
+    return lease;
+  });
   app.post("/internal/notify", { preValidation: requireInternalPreValidation, schema: { body: {
     type: "object", required: ["to"], properties: {
       to: { type: "string", minLength: 1, maxLength: 320 }, template: { type: "string", maxLength: 128 },
@@ -103,22 +117,35 @@ export async function registerInternalServiceRoutes(app: FastifyInstance, auth: 
       return reply.code(400).send({ error: "orgId, notebookId, entryId required" });
     }
     const { entryPath, gcsKeys } = await import("@engineering-notebook/shared");
-    const { getDocumentStore } = await import("../db/documentStore.js");
-    const snap = await getDocumentStore().get(entryPath(q.orgId, q.notebookId, q.entryId));
-    if (!snap) return reply.code(404).send({ error: "entry not found" });
-    const meta = snap as { yjsGcsPath?: string };
-    const key = meta.yjsGcsPath || gcsKeys.yjs(q.orgId, q.notebookId, q.entryId);
-    const buf = await storage.getObject(key);
-    if (!buf) return reply.code(404).send({ error: "yjs not found" });
-    return { yjsBase64: buf.toString("base64"), yjsGcsPath: key };
+    const path = entryPath(q.orgId, q.notebookId, q.entryId);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const snap = await getDocumentStore().get(path);
+      if (!snap) return reply.code(404).send({ error: "entry not found" });
+      const key = (snap.yjsGcsPath as string | undefined) || gcsKeys.yjs(q.orgId, q.notebookId, q.entryId);
+      let buf: Buffer | null;
+      try {
+        buf = await storage.getObject(key);
+      } catch (error) {
+        if ((error as { code?: number }).code !== 404) throw error;
+        buf = null;
+      }
+      if (buf) return { yjsBase64: buf.toString("base64"), yjsGcsPath: key };
+      const latest = await getDocumentStore().get(path);
+      if (!latest) return reply.code(404).send({ error: "entry not found" });
+      if (latest.yjsGcsPath === snap.yjsGcsPath) {
+        if (typeof snap.yjsRev === "number" && snap.yjsRev > 0) return reply.code(503).send({ error: "saved yjs unavailable" });
+        return reply.code(404).send({ error: "yjs not found" });
+      }
+    }
+    return reply.code(503).send({ error: "saved yjs changed during load; retry" });
   });
 
   /** Internal flush helper used by collab service. */
   app.post("/internal/collab/flush", { preValidation: requireInternalPreValidation, schema: { body: {
-    ...workerSchema(["orgId", "notebookId", "entryId"], ["orgId", "notebookId", "entryId"]),
+    ...workerSchema(["orgId", "notebookId", "entryId", "leaseToken", "sequence", "yjsBase64"], ["orgId", "notebookId", "entryId"]),
     properties: { ...workerSchema([], ["orgId", "notebookId", "entryId"]).properties,
-      tipTapJson: { anyOf: [entryContentSchema, { type: "null" }] },
-      yjsBase64: { type: "string", maxLength: MAX_UPLOAD_BYTES, pattern: "^[A-Za-z0-9+/]*={0,2}$" }, meta: { type: "object" },
+      leaseToken: { type: "string", format: "uuid" }, sequence: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+      yjsBase64: { type: "string", minLength: 1, maxLength: MAX_UPLOAD_BYTES, pattern: "^[A-Za-z0-9+/]*={0,2}$" },
     },
   } } }, async (request, reply) => {
     const denied = assertInternalSecret(request, reply);
@@ -127,49 +154,40 @@ export async function registerInternalServiceRoutes(app: FastifyInstance, auth: 
       orgId: string;
       notebookId: string;
       entryId: string;
-      tipTapJson?: unknown;
-      yjsBase64?: string;
-      meta?: Record<string, unknown>;
+      leaseToken: string;
+      sequence: number;
+      yjsBase64: string;
     };
     const { entryPath, gcsKeys } = await import("@engineering-notebook/shared");
-    const { getDocumentStore } = await import("../db/documentStore.js");
     const entryDocPath = entryPath(body.orgId, body.notebookId, body.entryId);
-    const snap = await getDocumentStore().get(entryDocPath);
-    if (!snap) return reply.code(404).send({ error: "entry not found" });
-    const existing = snap as { tipTapRev?: number; yjsRev?: number };
-    const tipTapKey = gcsKeys.tipTap(body.orgId, body.notebookId, body.entryId);
-    const yjsKey = gcsKeys.yjs(body.orgId, body.notebookId, body.entryId);
-    const tipTapRev = (existing.tipTapRev ?? 0) + 1;
-    const yjsRev = (existing.yjsRev ?? 0) + 1;
-    // Only persist real TipTap JSON — collab used to flush a stub that wiped content.
-    if (body.tipTapJson !== undefined && body.tipTapJson !== null) {
-      const stubby =
-        typeof body.tipTapJson === "object" &&
-        body.tipTapJson !== null &&
-        Array.isArray((body.tipTapJson as { content?: unknown[] }).content) &&
-        String(
-          (
-            (body.tipTapJson as { content?: Array<{ content?: Array<{ text?: string }> }> })
-              .content?.[0]?.content?.[0]?.text
-          ) || ""
-        ).startsWith("[yjs-fragment");
-      if (!stubby) {
-        await storage.putObject(tipTapKey, JSON.stringify(body.tipTapJson), "application/json");
+    const fencePath = `${COLLAB_LEASE_PATH}/entry/${createHash("sha256").update(entryDocPath).digest("hex")}`;
+    const baseKey = gcsKeys.yjs(body.orgId, body.notebookId, body.entryId);
+    const snapshotKey = `${baseKey}.snapshot-${randomUUID()}`;
+    await storage.putObject(snapshotKey, Buffer.from(body.yjsBase64, "base64"), "application/octet-stream");
+    const result = await getDocumentStore().runTransaction(async (tx) => {
+      const lease = await tx.get(COLLAB_LEASE_PATH);
+      const entry = await tx.get(entryDocPath);
+      const fence = await tx.get(fencePath);
+      if (!entry) return { error: "entry not found", status: 404 } as const;
+      if (lease?.token !== body.leaseToken || typeof lease.expiresAt !== "number" || lease.expiresAt <= Date.now()) {
+        return { error: "collab lease expired", status: 409 } as const;
       }
+      if (fence?.token === body.leaseToken && typeof fence.sequence === "number" && fence.sequence >= body.sequence) {
+        return { error: "stale snapshot", status: 409 } as const;
+      }
+      const yjsRev = (typeof entry.yjsRev === "number" ? entry.yjsRev : 0) + 1;
+      tx.set(entryDocPath, { yjsGcsPath: snapshotKey, yjsRev, updatedAt: new Date().toISOString() }, { merge: true });
+      tx.set(fencePath, { token: body.leaseToken, sequence: body.sequence });
+      return { yjsRev, previousKey: typeof entry.yjsGcsPath === "string" ? entry.yjsGcsPath : baseKey } as const;
+    });
+    if (result.status !== undefined) {
+      await storage.deleteObject(snapshotKey).catch(() => undefined);
+      return reply.code(result.status).send({ error: result.error });
     }
-    if (body.yjsBase64) {
-      await storage.putObject(yjsKey, Buffer.from(body.yjsBase64, "base64"), "application/octet-stream");
+    if (result.previousKey === baseKey || result.previousKey.startsWith(`${baseKey}.snapshot-`)) {
+      await storage.deleteObject(result.previousKey).catch((err) => request.log.warn({ err }, "collab snapshot cleanup failed"));
     }
-    // Do not apply body.meta title/authors/phase/date — those are owned by entry PATCH.
-    const patch: Record<string, unknown> = {
-      tipTapGcsPath: tipTapKey,
-      yjsGcsPath: yjsKey,
-      tipTapRev,
-      yjsRev,
-      updatedAt: new Date().toISOString(),
-    };
-    await getDocumentStore().update(entryDocPath, patch);
-    return { ok: true, tipTapRev, yjsRev };
+    return { ok: true, yjsRev: result.yjsRev };
   });
 
 }

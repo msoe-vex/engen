@@ -19,7 +19,7 @@ Permissions are driven by **`role`** only (plus notebook access mode). Alumni st
 
 ## User-facing behavior
 
-- `/` — list/create orgs; org rows and the organization header use the same actions for opening, People, settings, rename, leaving, and deletion when permitted. Leaving removes the caller's membership; the last owner must transfer ownership first.
+- `/` — list orgs; only service administrators can create organizations, and other users can accept an invite. Org rows and the organization header use the same actions for opening, People, settings, rename, leaving, and deletion when permitted. Leaving removes the caller's membership; the last owner must transfer ownership first.
 - Home organization rows use the shared object-list layout and show the organization logo when available; missing or inaccessible logos fall back to an icon.
 - Home groups organization creation and invite actions with the Organizations heading, distinct from recent notebooks.
 - `/orgs/:orgId` — **dashboard**: notebooks + nav to People / Teams (management). Public marketing site is **`/o/:orgSlug`**, not this path — [FR-org-public-page](./FR-org-public-page.md)
