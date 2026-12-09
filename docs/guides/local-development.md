@@ -20,6 +20,8 @@ Then in Cursor/VS Code: use the workspace TypeScript version if prompted (`js/ts
 
 Run `npm run ci` from the repository root for the same type checks, lint, tests, and Knip unused-code check as GitHub Actions. The checks are defined in `scripts/ci/check.sh`. Run `npm run knip` to check unused code on its own. Knip uses the entry points and exclusions in `knip.json`; an unused export can still be used within its own file.
 
+Website tests are checked by CI but excluded from the website Docker build context because collaboration integration tests depend on Core source that is not included in the website image.
+
 If `npm install` hits `EACCES` under `services/*/node_modules`, those dirs were created as root by Docker:
 
 ```bash

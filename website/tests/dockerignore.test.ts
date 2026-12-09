@@ -8,4 +8,11 @@ describe("repo-root .dockerignore", () => {
     expect(text).toMatch(/^\*\*\/node_modules$/m);
     expect(text).toMatch(/^\*\*\/\.next$/m);
   });
+
+  it("excludes website tests from both Docker build contexts", () => {
+    const root = readFileSync(resolve(process.cwd(), "../.dockerignore"), "utf8");
+    const website = readFileSync(resolve(process.cwd(), ".dockerignore"), "utf8");
+    expect(root).toMatch(/^website\/tests$/m);
+    expect(website).toMatch(/^tests$/m);
+  });
 });
