@@ -61,11 +61,6 @@ export function patchEditorChrome(partial: Partial<EditorChromeState>) {
   emit();
 }
 
-export function clearEditorChrome() {
-  state = empty;
-  emit();
-}
-
 export function subscribeEditorChrome(listener: Listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);

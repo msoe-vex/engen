@@ -43,15 +43,6 @@ export async function hashContent(content: string | ArrayBuffer): Promise<string
 }
 
 /**
- * Generates a deterministic UUID based on the hash of an input string.
- */
-export async function generateDeterministicUUID(input: string): Promise<string> {
-  const hash = await hashContent(input);
-  const s = hash.substring(0, 32);
-  return `${s.substring(0, 8)}-${s.substring(8, 12)}-${s.substring(12, 16)}-${s.substring(16, 20)}-${s.substring(20)}`;
-}
-
-/**
  * Extracts the file extension from a base64 data URL.
  */
 export function getExtensionFromDataUrl(dataUrl: string): string {
@@ -63,19 +54,6 @@ export function getExtensionFromDataUrl(dataUrl: string): string {
     return type;
   }
   return "png";
-}
-/**
- * Simple debounce utility.
- */
-export function debounce<Args extends unknown[], R>(
-  func: (...args: Args) => R,
-  wait: number
-): (...args: Args) => void {
-  let timeout: ReturnType<typeof setTimeout> | null = null;
-  return (...args: Args) => {
-    if (timeout) clearTimeout(timeout);
-    timeout = setTimeout(() => func(...args), wait);
-  };
 }
 /**
  * Maps a file path or extension to a proper mime type.
@@ -156,32 +134,6 @@ export async function compressImageToJpeg(dataUrl: string, maxWidth = 1920, qual
   });
 }
 
-export interface PreparedImageAssets {
-  originalDataUrl: string;
-  compressedDataUrl: string;
-  originalBase64: string;
-  compressedBase64: string;
-  originalPath: string;
-  compressedPath: string;
-}
-
-/**
- * Prepare original + compressed variants for an uploaded image.
- * The original variant keeps the input encoding, while the compressed variant is JPEG.
- */
-export async function prepareImageAssets(dataUrl: string, originalExt: string, originalHash: string, compressedHash: string, options: { maxWidth?: number; quality?: number } = {}): Promise<PreparedImageAssets> {
-  const { maxWidth = 1920, quality = 0.8 } = options;
-  const compressed = await compressImageToJpeg(dataUrl, maxWidth, quality);
-  return {
-    originalDataUrl: dataUrl,
-    compressedDataUrl: compressed.dataUrl,
-    originalBase64: dataUrl.split(",")[1],
-    compressedBase64: compressed.base64,
-    originalPath: `${"data/assets/original"}/${originalHash}.${originalExt}`,
-    compressedPath: `${"data/assets/compressed"}/${compressedHash}.jpg`,
-  };
-}
-
 /**
  * Formats a Date object (or current date) as YYYY-MM-DD in the local timezone.
  */
@@ -230,99 +182,6 @@ export function formatDateMonthYear(dateStr: string): string {
     return date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   } catch {
     return dateStr;
-  }
-}
-
-export interface DebouncedFunction<T extends (...args: unknown[]) => unknown> {
-  (...args: Parameters<T>): void;
-  flush(): Promise<void>;
-  cancel(): void;
-}
-
-/**
- * Advanced debounce utility that supports flushing and cancellation.
- */
-export function debounceWithFlush<T extends (...args: unknown[]) => unknown>(
-  func: T,
-  wait: number
-): DebouncedFunction<T> {
-  let timeoutId: ReturnType<typeof setTimeout> | null = null;
-  let lastArgs: Parameters<T> | null = null;
-
-  const debounced = function (...args: Parameters<T>) {
-    lastArgs = args;
-
-    if (timeoutId !== null) {
-      clearTimeout(timeoutId);
-    }
-
-    timeoutId = setTimeout(() => {
-      const argsToUse = lastArgs;
-      timeoutId = null;
-      lastArgs = null;
-      if (argsToUse) {
-        func(...argsToUse);
-      }
-    }, wait);
-  };
-
-  debounced.flush = (): Promise<void> => {
-    if (timeoutId !== null) {
-      clearTimeout(timeoutId);
-      timeoutId = null;
-    }
-    const argsToUse = lastArgs;
-    lastArgs = null;
-    if (argsToUse) {
-      return Promise.resolve(func(...argsToUse) as void);
-    }
-    return Promise.resolve();
-  };
-
-  debounced.cancel = () => {
-    if (timeoutId !== null) {
-      clearTimeout(timeoutId);
-      timeoutId = null;
-    }
-    lastArgs = null;
-  };
-
-  return debounced;
-}
-
-/**
- * Normalize base64 payloads: strip non-base64 chars and pad with '=' to valid length.
- */
-export const normalizeBase64 = (s: string | null | undefined): string | null => {
-  if (!s) return null;
-  // Remove data:... prefix if present
-  const raw = s.includes(',') ? s.split(',')[1] : s;
-  if (!raw || typeof raw !== 'string') return null;
-  // Remove whitespace and any characters outside base64 alphabet
-  let cleaned = raw.replace(/\s+/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
-  // Pad with '=' to make length a multiple of 4
-  const mod = cleaned.length % 4;
-  if (mod !== 0) {
-    cleaned += '='.repeat(4 - mod);
-  }
-  return cleaned;
-};
-
-/**
- * Creates a Blob Object URL from a base64 encoded PDF payload.
- */
-export function blobFromBase64(base64: string): string | null {
-  try {
-    const binaryString = atob(base64);
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-    const blob = new Blob([bytes], { type: 'application/pdf' });
-    return URL.createObjectURL(blob);
-  } catch (e) {
-    console.error("Failed to create blob URL for PDF", e);
-    return null;
   }
 }
 

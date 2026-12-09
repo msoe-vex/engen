@@ -66,6 +66,8 @@ Website and Collab never open the blob store — Collab loads/flushes Yjs via Co
 
 Workers call Core progress endpoints; Core fans out `job.progress` with `status` (human message), `progress` (0–100), and optional **`stage`** / **`detail`** (compile uses `fetch` | `tex` | `xelatex` | `upload`). Website Compile UI shows stage + a short rolling log; durable loading toasts are notebook-scoped ([public-collab plan Epic B](../01-requirements/plans/public-collab-comments-polish.md)).
 
+The first progress update moves a queued job and its lock to `running`; there is no separate worker-start transition.
+
 ## Related
 
 - Env: [env-vars.md](../03-reference/env-vars.md)  

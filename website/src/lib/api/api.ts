@@ -1411,7 +1411,3 @@ export type JudgmentRecord = {
 export function collabWsUrl(): string {
   return getAppConfigSync().collabWsUrl;
 }
-
-export function assetsBaseUrl(): string {
-  return getAppConfigSync().coreApiUrl;
-}

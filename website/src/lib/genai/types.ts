@@ -65,17 +65,3 @@ export interface EntryForAI {
   phase?: string;
 }
 
-export interface GenAI {
-  hasApiKey(): boolean;
-  hasModel(): boolean;
-  isEnabled(): boolean;
-  getSettings(): GenAISettings;
-  setEnabled(enabled: boolean): void;
-  setProvider(id: GenAIProviderId): void;
-  setApiKey(key: string, provider?: GenAIProviderId): void;
-  setBaseUrl(url: string, provider?: GenAIProviderId): void;
-  setModel(model: string, provider?: GenAIProviderId): void;
-  generateResourceTitle(resource: ResourceForAI): Promise<string>;
-  generateResourceCaption(resource: ResourceForAI): Promise<string>;
-  generateEntryTitle(entry: EntryForAI): Promise<string>;
-}

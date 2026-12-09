@@ -91,8 +91,7 @@ export function writeDefaultAuthors(authors: string[]): void {
  *
  * This module operates primarily on TipTap JSON (the `content` stored
  * inside the `% METADATA: {...}` comment at the top of each entry .tex
- * file) and on the NotebookMetadata index. Use `dehydrateAssets` /
- * `hydrateAssets` to map between data-URLs and hashed asset paths.
+ * file) and on the NotebookMetadata index.
  *
  * Shared UI labels for resource node types are defined in
  * `src/lib/constants.ts` as `TYPE_LABELS`.
@@ -328,71 +327,6 @@ export function extractReferences(doc: TipTapDoc): string[] {
 }
 
 /**
- * Strips large binary data (base64) from image nodes in TipTap JSON.
- * Replaces 'src' data URLs with 'filePath' or a placeholder to keep metadata small.
- */
-export function dehydrateTipTapJson(json: TipTapNode): TipTapNode {
-  if (!json || typeof json !== "object") return json;
-
-  if (json.type === "image") {
-    const newAttrs = { ...(json.attrs || {}) } as Record<string, string | undefined>;
-    // If we have a filePath, we don't need the base64 src in metadata
-    if (newAttrs.src?.startsWith("data:")) {
-      newAttrs.src = newAttrs.filePath || `${ASSETS_DIR}/placeholder.png`;
-    }
-    return { ...json, attrs: newAttrs };
-  }
-
-  if (Array.isArray(json.content)) {
-    return { ...json, content: json.content.map(dehydrateTipTapJson) };
-  }
-
-  return json;
-}
-
-/**
- * Replace any image node whose filePath === oldPath with newPath.
- * Returns a new doc (deep clone with modifications).
- */
-export function renameImageInDoc(
-  doc: TipTapDoc,
-  oldPath: string,
-  newPath: string
-): TipTapDoc {
-  function walk(node: TipTapNode): TipTapNode {
-    if (!node) return node;
-    if (node.type === "image" && node.attrs?.filePath === oldPath) {
-      return { ...node, attrs: { ...node.attrs, filePath: newPath } };
-    }
-    if (node.content) {
-      return { ...node, content: node.content.map(walk) };
-    }
-    return node;
-  }
-  return walk(doc);
-}
-
-/**
- * Remove any image node whose filePath === deletedPath.
- * Returns a new doc.
- */
-export function removeImageFromDoc(doc: TipTapDoc, deletedPath: string): TipTapDoc {
-  function walk(node: TipTapNode): TipTapNode | null {
-    if (!node) return node;
-    if (node.type === "image" && node.attrs?.filePath === deletedPath) {
-      return null; // Mark for removal
-    }
-    if (node.content) {
-      const filtered = node.content.map(walk).filter((n): n is TipTapNode => n !== null);
-      return { ...node, content: filtered };
-    }
-    return node;
-  }
-  const result = walk(doc);
-  return result || doc;
-}
-
-/**
  * Replaces Base64 data URLs with hashed asset paths.
  * Returns { cleanDoc, newAssets }.
  * newAssets is a list of { path, base64 } to be saved.
@@ -455,46 +389,10 @@ export async function dehydrateAssets(
   return { cleanDoc, newAssets: assets };
 }
 
-/**
- * Replaces asset paths with data URLs from the provided cache.
- */
-export function hydrateAssets(doc: TipTapDoc, assetCache: Map<string, string>): TipTapDoc {
-  function walk(node: TipTapNode): TipTapNode {
-    if (!node) return node;
-    if (node.type === "image") {
-      const attrs = (node.attrs || {}) as Record<string, string | undefined>;
-      const src = attrs.src || attrs.filePath;
-      if (src && !src.startsWith("data:")) {
-        const dataUrl = assetCache.get(src);
-        if (dataUrl) {
-          return { ...node, attrs: { ...node.attrs, src: dataUrl } };
-        }
-      }
-    }
-    if (node.content) {
-      return { ...node, content: node.content.map(walk) };
-    }
-    return node;
-  }
-  return walk(doc);
-}
-
 // ─── notebook.json helpers ────────────────────────────────────────────────────
 
 /** Rebuild the index for a single entry. */
-export function updateEntryInIndex(
-  metadata: NotebookMetadata,
-  entryId: string,
-  info: EntryMetadata
-): NotebookMetadata {
-  return normalizeNotebookMetadata({
-    ...metadata,
-    entries: {
-      ...metadata.entries,
-      [entryId]: info
-    }
-  });
-}
+
 
 /**
  * Validate a single entry and return a list of error strings.
@@ -532,48 +430,6 @@ export function validateEntry(
   }
 
   return errors;
-}
-
-/** Check if an entry has all required metadata fields (template-aware). */
-export function isEntryValid(info: EntryMetadata): boolean {
-  if (!info.title?.trim()) return false;
-  if (!info.isTemplate) {
-    if (!info.authors?.some((name) => name.trim())) return false;
-    if (!info.date?.trim()) return false;
-  }
-  if (info.resources) {
-    for (const res of Object.values(info.resources)) {
-      if (res.type === "rawLatex") continue;
-      if (!res.title?.trim()) return false;
-    }
-  }
-  return true;
-}
-
-/** Remove an entry from the metadata index. */
-export function removeEntryFromMetadata(
-  metadata: NotebookMetadata,
-  entryId: string
-): NotebookMetadata {
-  const newEntries = { ...metadata.entries };
-  delete newEntries[entryId];
-
-  return normalizeNotebookMetadata({ ...metadata, entries: newEntries });
-}
-
-/** Rename an entry in the metadata index. */
-export function renameEntryInMetadata(
-  metadata: NotebookMetadata,
-  oldId: string,
-  newId: string
-): NotebookMetadata {
-  const newEntries = { ...metadata.entries };
-  if (newEntries[oldId]) {
-    newEntries[newId] = newEntries[oldId];
-    delete newEntries[oldId];
-  }
-
-  return normalizeNotebookMetadata({ ...metadata, entries: newEntries });
 }
 
 export function collectContentResourceIds(
@@ -643,19 +499,6 @@ export function carryForwardResourceIds(
     reservedIds.add(prevId);
   }
   return nextDoc;
-}
-
-export function collectNotebookResourceIds(
-  entries: Record<string, EntryMetadata> | undefined,
-  excludeEntryId?: string
-): Set<string> {
-  const ids = new Set<string>();
-  for (const [entryId, entry] of Object.entries(entries || {})) {
-    if (excludeEntryId && entryId === excludeEntryId) continue;
-    ids.add(entryId);
-    for (const resId of Object.keys(entry.resources || {})) ids.add(resId);
-  }
-  return ids;
 }
 
 /** resourceId -> every entry that lists it in `resources`. Only ids with 2+ owners. */
@@ -930,62 +773,6 @@ export function sanitizeTipTapDoc(node: TipTapNode | null | undefined, validType
   }
 
   return walk(node);
-}
-
-/**
- * Remaps IDs in the entry metadata's resources and references fields.
- */
-export function remapEntryMetadataIds(entry: EntryMetadata, idMap: Map<string, string>): EntryMetadata {
-  const newEntry = { ...entry };
-
-  // Remap resources
-  if (entry.resources) {
-    const newResources: Record<string, { title: string; caption: string; type: string }> = {};
-    for (const [oldId, res] of Object.entries(entry.resources)) {
-      const newId = idMap.get(oldId) || oldId;
-      newResources[newId] = { ...res };
-    }
-    newEntry.resources = newResources;
-  }
-
-  // Remap references
-  if (entry.references) {
-    newEntry.references = entry.references.map(refId => idMap.get(refId) || refId);
-  }
-
-  return newEntry;
-}
-
-/**
- * Replaces Base64 data URLs with hashed asset paths in Team Metadata.
- */
-export async function dehydrateTeamAssets(team: TeamMetadata): Promise<{ cleanTeam: TeamMetadata; newAssets: { path: string; base64: string }[] }> {
-  const { hashContent, getExtensionFromDataUrl } = await import("@/lib/utils");
-  const assets: { path: string; base64: string }[] = [];
-
-  const cleanTeam = JSON.parse(JSON.stringify(team)) as TeamMetadata;
-
-  const processImg = async (src: string | undefined, targetDir: string, forceJpeg = false) => {
-    if (src?.startsWith("data:")) {
-      const base64 = src.split(",")[1]?.trim();
-      if (!base64) return src;
-      const hash = await hashContent(base64);
-      const ext = forceJpeg ? "jpg" : getExtensionFromDataUrl(src);
-      const assetPath = `${targetDir}/${hash}.${ext}`;
-      assets.push({ path: assetPath, base64 });
-      return assetPath;
-    }
-    return src;
-  };
-
-  if (cleanTeam.logo) cleanTeam.logo = await processImg(cleanTeam.logo, ASSETS_COMPRESSED_DIR, true);
-  if (cleanTeam.logoOriginal) cleanTeam.logoOriginal = await processImg(cleanTeam.logoOriginal, ASSETS_ORIGINAL_DIR);
-  for (const member of Object.values(cleanTeam.members || {})) {
-    if (member.image) member.image = await processImg(member.image, ASSETS_COMPRESSED_DIR, true);
-    if (member.imageOriginal) member.imageOriginal = await processImg(member.imageOriginal, ASSETS_ORIGINAL_DIR);
-  }
-
-  return { cleanTeam, newAssets: assets };
 }
 
 /**

@@ -1,7 +1,6 @@
 import {
   jobLockPath,
   jobPath,
-  jobsCollection,
   type NotebookJob,
   type NotebookJobStatus,
 } from "@engineering-notebook/shared";
@@ -92,32 +91,6 @@ export async function createJob(input: {
     at: ts,
   });
   return job;
-}
-
-export async function markJobRunning(
-  orgId: string,
-  notebookId: string,
-  jobId: string
-): Promise<void> {
-  const job = await getJob(orgId, notebookId, jobId);
-  if (!job) return;
-  const ts = nowIso();
-  const store = getDocumentStore();
-  await store.update(jobPath(orgId, notebookId, jobId), {
-    status: "running",
-    updatedAt: ts,
-  });
-  await store.set(
-    jobLockPath(orgId, notebookId, job.type, job.resourceKey),
-    {
-      jobId,
-      type: job.type,
-      resourceKey: job.resourceKey,
-      status: "running",
-      updatedAt: ts,
-    },
-    { merge: true }
-  );
 }
 
 export async function updateJobProgress(input: {
@@ -289,16 +262,4 @@ export async function failJobAfterCreate(input: {
     error: input.error,
     at: ts,
   });
-}
-
-export async function listRecentJobs(
-  orgId: string,
-  notebookId: string,
-  limit = 20
-): Promise<NotebookJob[]> {
-  const rows = await getDocumentStore().query(jobsCollection(orgId, notebookId), {
-    orderBy: { field: "createdAt", direction: "desc" },
-    limit,
-  });
-  return rows as unknown as NotebookJob[];
 }
