@@ -14,6 +14,7 @@ Track [#90](https://github.com/msoe-vex/engen/issues/90) (P1).
 - Concurrent editors share the authoritative live document and saved state retains both users' edits.
 - Overlapping or stale instances cannot silently serve conflicting documents or overwrite newer data.
 - Tests cover coordination and recovery; documentation matches the deployed configuration.
+- A clean installation includes the Hocuspocus runtime peer dependencies and can import the server before the integration test starts.
 
 ## Deployment
 
