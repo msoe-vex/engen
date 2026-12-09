@@ -4,7 +4,7 @@ Cloud-native collaborative engineering notebook built with a microservices archi
 
 Live deployment: **https://engen.msoevex.com** · **[Final Project Report](docs/report.md)**
 
-![ENGen Cloud Architecture Overview](docs/architecture/diagrams/cloud.drawio.png)
+![ENGen Cloud Architecture Overview](docs/architecture/diagrams/cloud.png)
 
 ---
 
