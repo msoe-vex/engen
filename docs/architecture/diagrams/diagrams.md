@@ -7,10 +7,10 @@ Canonical pictures of how services talk. Contracts stay in [api-contracts](../03
 Source: [overview.drawio](./overview.drawio)
 
 ### Cloud Architecture
-![ENGen Cloud Architecture Overview](./cloud_overview.jpg)
+![ENGen Cloud Architecture Overview](./cloud.drawio.png)
 
 ### Legacy Architecture (SPA + GitHub)
-![ENGen Legacy Architecture Overview](./legacy_overview.jpg)
+![ENGen Legacy Architecture Overview](./legacy.drawio.png)
 
 ## System context
 
