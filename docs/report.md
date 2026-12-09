@@ -46,7 +46,7 @@ All five services are containerized with Docker, stored in **Google Artifact Reg
 - **Machine Learning / AI Services:** **`judge`** worker and GenAI caption/summary features integrating **Vertex AI**, **Google Gemini**, **OpenAI**, and **Anthropic**.
 - **Testing & Monitoring Frameworks:**
   - Automated unit & route integration tests with **Vitest** (`services/core/tests/`, `website/tests/`).
-  - Ramped load testing with **k6** (`scripts/load-test.js`).
+  - Ramped load testing with **k6** (`scripts/load/load-test.js`).
   - Centralized structured Cloud Logging viewer in `/admin` (`GET /admin/logs` via `@google-cloud/logging`).
 - **Novel Design & Usefulness:** Built for real robotics competition workflows (VEX U engineering notebooks, rubric grading, and public team portfolios).
 
@@ -54,12 +54,12 @@ All five services are containerized with Docker, stored in **Google Artifact Reg
 
 ## 5. Performance & Scalability Report
 
-Load testing was performed using **k6** (`scripts/load-test.js` + `scripts/run-load-report.py`) ramping from `10 → 50 → 100` Virtual Users (VUs) over 90 seconds against both `core` REST endpoints (`/health`, `/org`) and `collab` WebSockets (`wss://collab.engen.msoevex.com`).
+Load testing was performed using **k6** (`scripts/load/load-test.js` + `scripts/load/run-load-report.py`) with a 90-second ramp to a peak of 100 virtual users. This run measured `GET /health`, `GET /user/me`, and `GET /org`; it did not measure notebook or entry endpoints or WebSocket traffic.
 
 - **Full Report:** [scripts/load/load-report.md](../scripts/load/load-report.md)
-- **Key Results (100 VUs):**
-  - **0% error rate** across all 6,879 HTTP requests.
-  - **HTTP `p95` latency:** `85.97 ms` (`avg = 76.43 ms`, target: `< 200 ms`).
+- **Results:** 16,284 HTTP requests, 0% failed, and 180.43 requests per second.
+- **Overall HTTP latency:** 77.33 ms average, 174.63 ms p95, and 624.81 ms maximum.
+- **Endpoint p95:** 162.38 ms for health, 173.51 ms for the user profile, and 183.58 ms for the organization list. Results do not establish latency for endpoints that were not tested.
 
 ---
 

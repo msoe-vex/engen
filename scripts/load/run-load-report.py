@@ -11,7 +11,7 @@ SUMMARY_PATH = "scripts/load/k6-summary.json"
 OUT_MD = os.environ.get("OUT_MD", "scripts/load/load-report.md")
 
 
-def load_dotenv(path: str = "scripts/load/.env") -> None:
+def load_dotenv(path: str = "scripts/.env") -> None:
     if not os.path.exists(path):
         return
     with open(path) as f:
