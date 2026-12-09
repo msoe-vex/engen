@@ -1,4 +1,3 @@
-export { cn } from "./cn";
 export { Button } from "./Button";
 export { IconButton } from "./IconButton";
 export { TextField } from "./TextField";
@@ -15,7 +14,7 @@ export { EmptyState } from "./EmptyState";
 export { Card, ListRow } from "./Card";
 export { PageHeader } from "./PageHeader";
 export { Breadcrumbs, type Crumb } from "./Breadcrumbs";
-export { TabNav, type TabItem } from "./TabNav";
+export { TabNav } from "./TabNav";
 export { DropdownMenu, type MenuItem } from "./DropdownMenu";
 export { ContextMenu } from "./ContextMenu";
 export { Dialog } from "./Dialog";

@@ -1,6 +1,6 @@
 import { Logging } from "@google-cloud/logging";
 
-export type LogSeverity = "DEFAULT" | "INFO" | "WARNING" | "ERROR";
+type LogSeverity = "DEFAULT" | "INFO" | "WARNING" | "ERROR";
 
 export type LogEntryItem = {
   timestamp: string;
@@ -63,7 +63,7 @@ export class MemoryLoggingAdapter implements LoggingPort {
 }
 
 /** Queries Google Cloud Logging for Cloud Run revisions in the current project. */
-export class GcpLoggingAdapter implements LoggingPort {
+class GcpLoggingAdapter implements LoggingPort {
   private readonly logging: Logging;
 
   constructor(projectId?: string) {

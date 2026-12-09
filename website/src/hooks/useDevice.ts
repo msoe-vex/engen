@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /** Tailwind `md` — phone / small tablet portrait. */
-export const NARROW_VIEWPORT_MQ = "(max-width: 767px)";
+const NARROW_VIEWPORT_MQ = "(max-width: 767px)";
 
 function subscribeNarrowViewport(onChange: () => void) {
   const mq = window.matchMedia(NARROW_VIEWPORT_MQ);

@@ -45,7 +45,7 @@ function validRecord(value: Record<string, unknown> | null): value is Record<str
     emailCategories.includes(value.category as EmailCategory) && (value.generation === null || typeof value.generation === "string"));
 }
 
-export async function inspectUnsubscribeToken(token: unknown): Promise<EmailCategory | null> {
+async function inspectUnsubscribeToken(token: unknown): Promise<EmailCategory | null> {
   if (!isToken(token)) return null;
   const store = getDocumentStore();
   const data = await store.get(tokenPath(token));
@@ -54,7 +54,7 @@ export async function inspectUnsubscribeToken(token: unknown): Promise<EmailCate
   return (preference?.[generationKey(data.category)] ?? null) === data.generation ? data.category : null;
 }
 
-export async function consumeUnsubscribeToken(token: unknown): Promise<EmailCategory | null> {
+async function consumeUnsubscribeToken(token: unknown): Promise<EmailCategory | null> {
   if (!isToken(token)) return null;
   return getDocumentStore().runTransaction(async (tx) => {
     const recordPath = tokenPath(token);

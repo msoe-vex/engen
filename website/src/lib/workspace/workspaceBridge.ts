@@ -133,7 +133,3 @@ export function activateCloudWorkspaceBridge(ctx: CloudWorkspaceBridge) {
 export function deactivateCloudWorkspaceBridge(ctx: CloudWorkspaceBridge) {
   if (active === ctx) active = null;
 }
-
-export function getCloudWorkspaceBridge() {
-  return active;
-}

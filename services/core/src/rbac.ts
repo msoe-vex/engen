@@ -3,7 +3,6 @@ import {
   type NotebookAccess,
   type NotebookSummary,
   type OrgRole,
-  type PlatformRole,
 } from "@engineering-notebook/shared";
 import type { SessionUser } from "./auth/authPort.js";
 import { getDocumentStore } from "./db/documentStore.js";
@@ -36,7 +35,7 @@ export function assertOrgAdminPlus(
   throw err;
 }
 
-export type OrgMembership = {
+type OrgMembership = {
   role: OrgRole;
   /**
    * Display-only People/public roster label (`active` | `alumni`).
@@ -47,7 +46,7 @@ export type OrgMembership = {
   teamIds: string[];
 };
 
-export async function getOrgMembership(orgId: string, uid: string): Promise<OrgMembership | null> {
+async function getOrgMembership(orgId: string, uid: string): Promise<OrgMembership | null> {
   const data = await getDocumentStore().get(memberPath(orgId, uid));
   if (!data) return null;
   const role = (data.role as OrgRole) ?? null;
@@ -59,7 +58,7 @@ export async function getOrgMembership(orgId: string, uid: string): Promise<OrgM
   return { role, status, teamIds };
 }
 
-export async function getOrgRole(orgId: string, uid: string): Promise<OrgRole | null> {
+async function getOrgRole(orgId: string, uid: string): Promise<OrgRole | null> {
   const m = await getOrgMembership(orgId, uid);
   return m?.role ?? null;
 }
@@ -68,7 +67,7 @@ export async function getOrgRole(orgId: string, uid: string): Promise<OrgRole | 
  * Org ACL check by **role only**. Member `status` (alumni) is ignored — cosmetic label (#61).
  * Returns membership so callers can reuse denormalized `teamIds` (#47 S10).
  */
-export async function requireOrgMembership(
+async function requireOrgMembership(
   user: SessionUser,
   orgId: string,
   minRole: OrgRole = "member"
@@ -175,5 +174,3 @@ export function assertNotebookNotArchived(
     throw err;
   }
 }
-
-export type { PlatformRole };

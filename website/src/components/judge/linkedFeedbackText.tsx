@@ -10,7 +10,7 @@ const UUID_CORE =
 /** Prefer [[entry:uuid]] markers; also match bare UUIDs for older judgments. */
 const UUID_RE = new RegExp(`\\[\\[entry:(${UUID_CORE})\\]\\]|\\b(${UUID_CORE})\\b`, "gi");
 
-export function entryDisplayName(
+function entryDisplayName(
   entries: Record<string, { title?: string }>,
   id: string
 ): string {

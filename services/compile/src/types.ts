@@ -18,7 +18,7 @@ export interface EntryMetadata {
   deletedAt?: string | null;
 }
 
-export interface TeamMember {
+interface TeamMember {
   name: string;
   role: string;
   order: number;
@@ -37,7 +37,7 @@ export interface TeamMetadata {
   members: Record<string, TeamMember>;
 }
 
-export interface TipTapMark {
+interface TipTapMark {
   type: string;
   attrs?: Record<string, unknown>;
 }

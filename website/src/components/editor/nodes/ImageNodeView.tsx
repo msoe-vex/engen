@@ -11,7 +11,7 @@ import { ASSETS_COMPRESSED_DIR, ASSETS_ORIGINAL_DIR } from "@/lib/constants";
 import { NodeViewInput } from "./NodeViewInput";
 import GenerateButton from "../ui/GenerateButton";
 import { patchNodeViewAttrs } from "./patchNodeViewAttrs";
-export const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, dbName, editor, getPos }: NodeViewProps & { dbName: string }) => {
+const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, dbName, editor, getPos }: NodeViewProps & { dbName: string }) => {
   const isDataUrl = Boolean(node.attrs.src?.startsWith('data:'));
   const [resolvedSrc, setResolvedSrc] = useState(isDataUrl ? node.attrs.src : "");
   const [isVisible, setIsVisible] = useState(isDataUrl);

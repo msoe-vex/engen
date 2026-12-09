@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { getDocumentStore } from "../db/documentStore.js";
 
-export type EndpointMetrics = { method: string; route: string; requests: number; averageLatencyMs: number; maxLatencyMs: number };
+type EndpointMetrics = { method: string; route: string; requests: number; averageLatencyMs: number; maxLatencyMs: number };
 
 export type MetricsSnapshot = {
   endpoints: EndpointMetrics[];
@@ -65,7 +65,7 @@ export function getMetrics(): MetricsSnapshot {
 }
 
 /** Load counters from DocumentStore once at boot (best-effort). */
-export async function loadPersistedMetrics(): Promise<void> {
+async function loadPersistedMetrics(): Promise<void> {
   if (loaded) return;
   loaded = true;
   try {
@@ -83,7 +83,7 @@ export async function loadPersistedMetrics(): Promise<void> {
   }
 }
 
-export async function persistMetrics(): Promise<void> {
+async function persistMetrics(): Promise<void> {
   if (!dirty) return;
   const ts = new Date().toISOString();
   const payload = {

@@ -3,34 +3,14 @@ import { ASSETS_DIR, ASSETS_COMPRESSED_DIR, ASSETS_ORIGINAL_DIR, TYPE_LABELS, NO
 import { generateUUID } from "@/lib/utils";
 import { normalizeNotebookMetadata, mergeRecordById, parseAuthors, entriesEqualForMerge } from "./notebookSchema";
 
-export { NOTEBOOK_VERSION };
 export {
   normalizeNotebookMetadata,
-  serializeNotebookMetadata,
-  serializeNotebookMetadataIgnoringUpdatedAt,
-  notebookIndexEqualIgnoringUpdatedAt,
-  entryMetadataEqualIgnoringUpdatedAt,
-  resourcesEqual,
-  entriesEqualForMerge,
-  entryHeaderMetadataEqual,
   sortedEntries,
   sortedMembers,
   sortedPhases,
-  withEntryId,
-  recordFromIdentified,
-  reorderEntries,
-  moveEntryOnCalendar,
-  placeCreatedEntry,
-  redateEntry,
-  reorderTemplateSequence,
   isNotebookValid,
-  mergeRecordById,
-  parseAuthors,
   formatAuthors,
-  authorsEqual,
 } from "./notebookSchema";
-
-export { getLocalDateString } from "@/lib/utils";
 
 /**
  * Local cache of Account → Preferences → default authors.
@@ -139,7 +119,7 @@ export interface TeamMetadata {
   members: Record<string, TeamMember>;
 }
 
-export interface TipTapMark {
+interface TipTapMark {
   type: string;
   attrs?: Record<string, unknown>;
 }
@@ -150,12 +130,6 @@ export interface TipTapNode {
   content?: TipTapNode[];
   marks?: TipTapMark[];
   text?: string;
-}
-
-export interface EntryWrapper {
-  version: number;
-  metadata: EntryMetadata;
-  content: TipTapNode; // TipTap JSON
 }
 
 export interface ProjectPhase {
@@ -450,7 +424,7 @@ export function collectContentResourceIds(
   return into;
 }
 
-export function uniqueResourceId(reserved: Set<string>): string {
+function uniqueResourceId(reserved: Set<string>): string {
   let id = generateUUID();
   while (reserved.has(id)) id = generateUUID();
   reserved.add(id);

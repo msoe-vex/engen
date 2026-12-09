@@ -7,7 +7,7 @@ import {
   resolveGenAIModel,
 } from "@/lib/genai";
 
-export type JudgeInferenceChoice = "vertex" | "byok";
+type JudgeInferenceChoice = "vertex" | "byok";
 
 export type JudgeInferenceBody = {
   inference: JudgeInferenceChoice;

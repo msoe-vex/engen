@@ -145,7 +145,7 @@ export function getLocalDateString(d: Date = new Date()): string {
 }
 
 /** Parse a stored YYYY-MM-DD as a local calendar date (no UTC shift). */
-export function parseYmdLocal(dateStr: string): Date | null {
+function parseYmdLocal(dateStr: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
   if (!match) return null;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));

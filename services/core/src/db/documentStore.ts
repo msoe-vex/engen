@@ -1,20 +1,12 @@
 import type {
   DocumentData,
-  DocumentWhereOp,
   DocumentWhere,
   DocumentQueryOpts,
   DocumentBatchOp,
   DocumentStore,
 } from "@engineering-notebook/shared";
 
-export type {
-  DocumentData,
-  DocumentWhereOp,
-  DocumentWhere,
-  DocumentQueryOpts,
-  DocumentBatchOp,
-  DocumentStore,
-};
+export type { DocumentBatchOp };
 
 import type { Query, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { getFirestore } from "./firestore.js";
@@ -32,7 +24,7 @@ export interface CoreDocumentStore extends DocumentStore {
   runTransaction<T>(callback: (transaction: DocumentTransaction) => Promise<T>): Promise<T>;
 }
 
-export class FirestoreDocumentStore implements CoreDocumentStore {
+class FirestoreDocumentStore implements CoreDocumentStore {
   async runTransaction<T>(callback: (transaction: DocumentTransaction) => Promise<T>): Promise<T> {
     const db = getFirestore();
     return db.runTransaction((tx) => callback({

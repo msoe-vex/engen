@@ -13,7 +13,7 @@ interface NotificationProps {
   action?: { label: string; onClick: () => void };
 }
 
-export function Notification({ message, type, t, action }: NotificationProps) {
+function Notification({ message, type, t, action }: NotificationProps) {
   const icons = {
     success: <CheckCircle2 className="text-emerald-600 dark:text-emerald-400" size={18} />,
     error: <AlertCircle className="text-red-600 dark:text-red-400" size={18} />,

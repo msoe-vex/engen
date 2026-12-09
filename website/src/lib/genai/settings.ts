@@ -6,7 +6,7 @@ import { anthropic } from "./providers/anthropic";
 import { local } from "./providers/local";
 
 export const GENAI_STORAGE_KEY = "nb-genai-settings";
-export const GENAI_CHANGED_EVENT = "nb-genai-changed";
+const GENAI_CHANGED_EVENT = "nb-genai-changed";
 
 export const GENAI_PROVIDERS = [gemini.info, openai.info, anthropic.info, local.info] as const;
 
@@ -29,11 +29,11 @@ export function providerNeedsBaseUrl(id: GenAIProviderId): boolean {
   return getProviderInfo(id).needsBaseUrl === true;
 }
 
-export function getProvider(id: GenAIProviderId): GenAIProvider {
+function getProvider(id: GenAIProviderId): GenAIProvider {
   return PROVIDERS[id];
 }
 
-export function getProviderInfo(id: GenAIProviderId) {
+function getProviderInfo(id: GenAIProviderId) {
   return getProvider(id).info;
 }
 
@@ -134,7 +134,7 @@ export function getGenAIBaseUrl(provider?: GenAIProviderId): string {
   return (settings.baseUrls[provider ?? settings.provider] || "").trim();
 }
 
-export function resolveGenAIBaseUrl(provider: GenAIProviderId, override?: string): string {
+function resolveGenAIBaseUrl(provider: GenAIProviderId, override?: string): string {
   const raw = (override ?? getGenAIBaseUrl(provider)).trim();
   if (!raw) return "";
   return sanitizeGenAIBaseUrl(raw);
@@ -149,7 +149,7 @@ export function setGenAIModel(model: string, provider?: GenAIProviderId): void {
   persistSettings(settings);
 }
 
-export function hasGenAIApiKey(provider?: GenAIProviderId): boolean {
+function hasGenAIApiKey(provider?: GenAIProviderId): boolean {
   return getGenAIApiKey(provider).length > 0;
 }
 

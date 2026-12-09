@@ -10,7 +10,7 @@ import GenerateButton from "../ui/GenerateButton";
 import { generateResourceCaption, generateResourceTitle } from "@/lib/genai";
 import { patchNodeViewAttrs } from "./patchNodeViewAttrs";
 
-export const LANGUAGES: Record<string, string> = {
+const LANGUAGES: Record<string, string> = {
   plaintext: "Plain Text",
   cpp: "C++",
   c: "C",
@@ -26,7 +26,7 @@ export const LANGUAGES: Record<string, string> = {
   latex: "LaTeX",
 };
 
-export function CodeBlockNodeView({ node, updateAttributes, deleteNode, editor, selected, getPos }: NodeViewProps) {
+function CodeBlockNodeView({ node, updateAttributes, deleteNode, editor, selected, getPos }: NodeViewProps) {
   const [isCursorInside, setIsCursorInside] = useState(false);
   const [dragEnabled, setDragEnabled] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);

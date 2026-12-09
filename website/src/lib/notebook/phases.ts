@@ -1,7 +1,6 @@
 import * as Icons from "lucide-react";
 import { LucideIcon } from "lucide-react";
 import { Identified, ProjectPhase, DEFAULT_PHASES, sortedPhases } from "./metadata";
-export { DEFAULT_PHASES };
 
 /** Keep older trashed phases recoverable while saving the active list. */
 export function updatePhases(active: Array<ProjectPhase & { id: string }>, previous: Record<string, ProjectPhase>): Record<string, ProjectPhase> {

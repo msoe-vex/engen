@@ -69,7 +69,7 @@ function getPrismDecorations(doc: import("@tiptap/pm/model").Node) {
   return DecorationSet.create(doc, decorations);
 }
 
-export const PrismHighlightPlugin = new Plugin({
+const PrismHighlightPlugin = new Plugin({
   key: new PluginKey('prism-highlight'),
   state: {
     init: (_, { doc }) => getPrismDecorations(doc),
@@ -94,7 +94,7 @@ export const PrismHighlightExtension = Extension.create({
   },
 });
 
-export function getIntegrityDecorations(doc: import("@tiptap/pm/model").Node) {
+function getIntegrityDecorations(doc: import("@tiptap/pm/model").Node) {
   const decorations: Decoration[] = [];
   const metadata = workspaceState.metadata;
   if (!metadata?.entries) return DecorationSet.create(doc, []);

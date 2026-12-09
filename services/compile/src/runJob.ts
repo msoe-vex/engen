@@ -15,7 +15,7 @@ import { XELATEX_ARGS } from "./xelatexArgs.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function resolveTemplateDir(): string {
+function resolveTemplateDir(): string {
   const fromEnv = process.env.TEMPLATE_DIR;
   if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
   const candidates = [
@@ -64,7 +64,7 @@ function runXeLatex(workDir: string) {
   return fs.readFileSync(pdfPath);
 }
 
-export async function runCompileJob(opts: {
+async function runCompileJob(opts: {
   orgId: string;
   notebookId: string;
   jobId: string;

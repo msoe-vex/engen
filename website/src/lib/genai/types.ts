@@ -16,7 +16,7 @@ export interface GenAIGenerateRequest {
   baseUrl?: string;
 }
 
-export interface GenAIProviderInfo {
+interface GenAIProviderInfo {
   id: GenAIProviderId;
   label: string;
   hint: string;

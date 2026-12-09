@@ -2,7 +2,7 @@ import { useState } from "react";
 import { NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer, NodeViewProps } from "@tiptap/react";
 import { Node } from "@tiptap/core";
 import { GripVertical, Trash2, Terminal } from "lucide-react";
-export function RawLatexNodeView({ node, deleteNode, selected, editor }: NodeViewProps) {
+function RawLatexNodeView({ node, deleteNode, selected, editor }: NodeViewProps) {
   const [dragEnabled, setDragEnabled] = useState(false);
 
   return (

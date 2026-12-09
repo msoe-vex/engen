@@ -18,7 +18,7 @@ import {
   FORMAT_TOOLBAR_SCROLL_SHELL,
 } from "@/lib/notebook/mobileLayout";
 
-export function getSafeInsertPos(ed: TiptapEditor | null): number | null {
+function getSafeInsertPos(ed: TiptapEditor | null): number | null {
   if (!ed) return null;
   const { selection } = ed.state;
   if (selection instanceof NodeSelection) return selection.to;

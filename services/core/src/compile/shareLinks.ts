@@ -21,7 +21,7 @@ function withoutId<T extends Record<string, unknown>>(row: T & { id?: string }):
   return rest as T;
 }
 
-export function normalizeShareKey(raw: string): string {
+function normalizeShareKey(raw: string): string {
   return raw
     .trim()
     .toLowerCase()
@@ -50,7 +50,7 @@ export async function listShareLinks(
 /**
  * One-time: lift notebook.publicKey + publicExportId into an explicit share link.
  */
-export async function maybeMigrateLegacyShareLink(
+async function maybeMigrateLegacyShareLink(
   orgId: string,
   notebookId: string
 ): Promise<void> {

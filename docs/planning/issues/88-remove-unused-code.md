@@ -16,4 +16,5 @@ Track [#88](https://github.com/msoe-vex/engen/issues/88) (P1).
 ## Progress
 
 - Removed verified unused UI components, utilities, compiler and job helpers, notebook helpers, and the unused GenAI facade.
-- The remaining reported exports need individual review; an unused export may still have callers within its defining module. Re-run Knip after the cleanup before closing this issue.
+- Removed the obsolete direct-to-version compile path and remaining unreachable helpers; internal-only symbols are no longer exported.
+- Re-run Knip and the full CI checks before closing this issue.

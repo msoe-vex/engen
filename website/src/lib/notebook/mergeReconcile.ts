@@ -1,4 +1,4 @@
-import { ASSETS_DIR, ENTRIES_DIR, LATEX_DIR } from "@/lib/constants";
+import { ASSETS_DIR, ENTRIES_DIR } from "@/lib/constants";
 import type { NotebookMetadata } from "./metadata";
 import { mergeNotebookMetadata } from "./metadata";
 import {
@@ -9,7 +9,7 @@ import {
 } from "./notebookSchema";
 
 /** True when path is a notebook asset file (compressed/original images, etc.). */
-export function isAssetPath(path: string): boolean {
+function isAssetPath(path: string): boolean {
   return path.startsWith(`${ASSETS_DIR}/`) || /(^|\/)assets\//.test(path);
 }
 
@@ -83,16 +83,12 @@ export function cloneNotebookMetadata(metadata: NotebookMetadata): NotebookMetad
   return JSON.parse(serializeNotebookMetadata(metadata)) as NotebookMetadata;
 }
 
-export function jsonEntryIdFromPath(path: string): string | null {
+function jsonEntryIdFromPath(path: string): string | null {
   const prefix = `${ENTRIES_DIR}/`;
   if (!path.startsWith(prefix) || !path.endsWith(".json")) return null;
   const name = path.slice(prefix.length, -".json".length);
   if (!name || name.includes("/")) return null;
   return name;
-}
-
-export function entryArtifactPaths(id: string): { jsonPath: string; texPath: string } {
-  return { jsonPath: `${ENTRIES_DIR}/${id}.json`, texPath: `${LATEX_DIR}/${id}.tex` };
 }
 
 export function collectEntryFileIds(
@@ -151,7 +147,7 @@ export function mergeInMemoryIndexAheadOfStaged(
  * Local notebook.json header edits with no matching remote change (e.g. date-only).
  * Stale index pollution where remote also moved still hard-prefers remote.
  */
-export function collectLocalHeaderOnlyEditIds(
+function collectLocalHeaderOnlyEditIds(
   base: NotebookMetadata | null,
   local: NotebookMetadata,
   remote: NotebookMetadata
