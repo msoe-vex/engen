@@ -11,7 +11,6 @@
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#88](https://github.com/msoe-vex/engen/issues/88) | Remove unused code and exports | [88-remove-unused-code.md](./issues/88-remove-unused-code.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
