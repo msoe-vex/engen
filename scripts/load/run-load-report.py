@@ -77,6 +77,14 @@ def main() -> None:
     for key, label in [("min", "Min"), ("avg", "Average"), ("med", "Median (p50)"), ("p(90)", "p90"), ("p(95)", "p95"), ("max", "Max")]:
         lines.append(f"| {label} | {http_dur.get(key, 0):.2f} ms |")
 
+    endpoint_metrics = [(name.removeprefix("endpoint_").removesuffix("_ms"), values)
+                        for name, values in sorted(metrics.items())
+                        if name.startswith("endpoint_") and name.endswith("_ms") and "avg" in values]
+    if endpoint_metrics:
+        lines += ["", "## Endpoint Latency", "", "| Endpoint | Average (ms) | p95 (ms) | Maximum (ms) |", "| --- | --- | --- | --- |"]
+        for name, values in endpoint_metrics:
+            lines.append(f"| {name} | {values.get('avg', 0):.2f} | {values.get('p(95)', 0):.2f} | {values.get('max', 0):.2f} |")
+
     if ws_conn:
         lines += [
             "",

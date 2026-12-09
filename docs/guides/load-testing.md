@@ -11,6 +11,8 @@ ENGen uses [k6](https://k6.io/) (`scripts/load/load-test.js`) and a Python repor
 2. **Optional — add your auth token in `scripts/load/.env`:**
    ```env
    TOKEN=<your-bearer-token>
+   ORG_ID=<accessible-organization-id>
+   NOTEBOOK_ID=<accessible-notebook-id>
    ```
    *(To grab a token: sign in at `https://engen.msoevex.com`, open DevTools → Network, click any `api.engen.msoevex.com` request, and copy the `Authorization: Bearer <token>` value.)*
 
@@ -42,4 +44,4 @@ ENGen uses [k6](https://k6.io/) (`scripts/load/load-test.js`) and a Python repor
 | Peak load | 30s | 100 |
 | Ramp-down | 15s | 0 |
 
-Each iteration checks `GET /health`, `GET /org` (when `TOKEN` is set), and a WebSocket handshake (`wss://collab.engen.msoevex.com`).
+Each iteration checks `GET /health`. With `TOKEN`, it also reads `/user/me` and `/org`; `ORG_ID` adds the organization and notebook list, and `NOTEBOOK_ID` adds the entry list. IDs must be accessible to the token. Set `TEST_WEBSOCKET=1` to additionally test the Collab handshake. The report includes a latency breakdown for every exercised endpoint. Only use load levels appropriate for the target environment.

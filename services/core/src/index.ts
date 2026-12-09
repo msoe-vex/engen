@@ -13,7 +13,7 @@ import {
 } from "./http/internalAuth.js";
 import { limitAuthIp, rateLimitReply } from "./http/rateLimit.js";
 import {
-  observeRequest,
+  observeResponse,
   startMetricsPersistence,
 } from "./metrics/store.js";
 import { createNotificationPort } from "./notifications/notificationPort.js";
@@ -95,10 +95,7 @@ app.addHook("onSend", async (_request, reply, payload) => {
   return payload;
 });
 
-app.addHook("onResponse", async (request, reply) => {
-  const start = (request as { _start?: number })._start ?? Date.now();
-  observeRequest(reply.statusCode, Date.now() - start);
-});
+app.addHook("onResponse", observeResponse);
 
 app.setErrorHandler(async (error, _request, reply) => {
   const err = error as Error & { statusCode?: number; code?: string };

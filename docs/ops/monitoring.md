@@ -13,7 +13,7 @@ Status: baseline (expand with production exporters as needed).
 
 ## Admin metrics
 
-Core `GET /api/admin/metrics` — **in-memory** today (not durable). See [FR-admin](../01-requirements/features/FR-admin.md) / backlog.
+Core `GET /admin/metrics` is restricted to service administrators. It returns aggregate counters and, for each observed method and route template, request count, average latency, and maximum latency. Endpoint metrics are in memory for the serving Core instance and reset on restart; they are not combined across Cloud Run instances. Unmatched paths are grouped as `<unmatched>` to avoid recording identifiers. Streaming requests are measured when they close. Aggregate counters are persisted periodically on a best-effort basis and are not a reliable cross-instance total.
 
 ## What to watch
 

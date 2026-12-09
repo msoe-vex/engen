@@ -181,7 +181,7 @@ Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorer
 
 ### Admin (`service_admin`)
 
-- `GET /admin/metrics`
+- `GET /admin/metrics` — aggregate counters and `endpoints` entries (`method`, route template `route`, `requests`, `averageLatencyMs`, `maxLatencyMs`); endpoint entries cover completed requests on the responding Core instance since startup.
 - `GET /admin/users`, `GET /admin/users/:uid`
 - `PATCH /admin/users/:uid` — body may include `platformRole` (`"service_admin"` | `null`), `grants`, `displayName`. `null` clears the role (full document replace). Rejects self-demote and demoting the last `service_admin`.
 - `DELETE /admin/users/:uid` — development / `DEV_ADMIN_DELETE` only; cascades org members, `orgMembership` indexes, team memberships, contributor scrub, email claims, invites, then `profile` + `user` docs. Pair with website `DELETE /api/admin/users/:uid` for Better Auth sessions/accounts.
