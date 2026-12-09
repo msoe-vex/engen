@@ -13,7 +13,7 @@
 
 ## 2. Cloud Architecture
 
-![ENGen Cloud Architecture Overview](./architecture/diagrams/cloud.drawio.png)
+![ENGen Cloud Architecture Overview](./architecture/diagrams/cloud.png)
 
 ---
 
