@@ -8,7 +8,7 @@ ENGen uses [k6](https://k6.io/) (`scripts/load/load-test.js`) and a Python repor
    ```bash
    sudo snap install k6
    ```
-2. **Optional — add your auth token in `scripts/load/.env`:**
+2. **Optional — add your auth token in `scripts/.env`:**
    ```env
    TOKEN=<your-bearer-token>
    ORG_ID=<accessible-organization-id>
