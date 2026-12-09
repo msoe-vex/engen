@@ -1,5 +1,7 @@
 import { Server } from "@hocuspocus/server";
 import * as Y from "yjs";
+import { randomUUID } from "node:crypto";
+import { performance } from "node:perf_hooks";
 import {
   loadAppSecretsFromEnv,
   parseCollabDocName,
@@ -11,6 +13,49 @@ const port = Number(process.env.PORT || 1234);
 const authDisabled = process.env.COLLAB_AUTH_DISABLED === "true";
 const coreUrl = (process.env.CORE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 const internalSecret = process.env.INTERNAL_SERVICE_SECRET || "";
+const ownerId = randomUUID();
+let lease: { token: string; deadline: number } | null = null;
+let sequence = 0;
+let renewing = false;
+
+function activeLease(): string {
+  if (!lease || performance.now() >= lease.deadline) throw new Error("Collaboration temporarily unavailable; reconnect shortly");
+  return lease.token;
+}
+
+function stopAfterLeaseLoss() {
+  if (!lease) return;
+  lease = null;
+  console.error("Collaboration lease lost; closing connections to prevent conflicting edits");
+  server.hocuspocus.closeConnections();
+  process.exit(1);
+}
+
+async function renewLease() {
+  if (renewing) return;
+  renewing = true;
+  const started = performance.now();
+  try {
+    const res = await fetch(`${coreUrl}/internal/collab/lease`, {
+      method: "POST",
+      headers: { ...internalHeaders(), "content-type": "application/json" },
+      body: JSON.stringify({ ownerId }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) throw new Error(`lease request failed: ${res.status}`);
+    const next = await res.json() as { token: string; validForMs: number };
+    const deadline = started + next.validForMs / 2;
+    if (!next.token || !Number.isFinite(deadline) || performance.now() >= deadline || (lease && lease.token !== next.token)) {
+      throw new Error("collaboration lease is no longer valid");
+    }
+    lease = { token: next.token, deadline };
+  } catch (error) {
+    if (lease) stopAfterLeaseLoss();
+    else console.warn("Collaboration standby:", error instanceof Error ? error.message : String(error));
+  } finally {
+    renewing = false;
+  }
+}
 
 function internalHeaders(): Record<string, string> {
   const headers: Record<string, string> = { accept: "application/json" };
@@ -62,6 +107,8 @@ async function flushDocument(documentName: string, document: Y.Doc) {
     notebookId: parsed.notebookId,
     entryId: parsed.entryId,
     yjsBase64: Buffer.from(yjsUpdate).toString("base64"),
+    leaseToken: activeLease(),
+    sequence: ++sequence,
   };
 
   const res = await fetch(`${coreUrl}/internal/collab/flush`, {
@@ -70,7 +117,8 @@ async function flushDocument(documentName: string, document: Y.Doc) {
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    console.error("collab flush failed", res.status, await res.text());
+    if (res.status === 409) stopAfterLeaseLoss();
+    throw new Error(`collab flush failed: ${res.status} ${await res.text()}`);
   }
 }
 
@@ -103,7 +151,20 @@ const server = new Server({
   // race a late empty flush.
   debounce: 500,
   maxDebounce: 2_000,
+  async onUpgrade({ socket }) {
+    try {
+      if (!lease || performance.now() >= lease.deadline) await renewLease();
+      activeLease();
+    } catch {
+      socket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\n\r\n");
+      throw null;
+    }
+  },
+  async onConnect() {
+    activeLease();
+  },
   async onAuthenticate(data) {
+    const leaseToken = activeLease();
     if (authDisabled) return { user: { uid: "local-dev" } };
     const token = typeof data.token === "string" ? data.token : "";
     if (!token) throw new Error("Missing session token");
@@ -114,15 +175,26 @@ const server = new Server({
       );
     }
     const user = await authorizeViaCore(token, parsed.orgId, parsed.notebookId, parsed.entryId);
+    if (activeLease() !== leaseToken) throw new Error("Collaboration lease changed during authorization");
     return { user };
   },
   async onLoadDocument({ documentName, document }) {
+    const token = activeLease();
     await loadYjsFromCore(documentName, document as Y.Doc);
+    if (activeLease() !== token) throw new Error("Collaboration lease changed during load");
+  },
+  async onChange() {
+    try { activeLease(); } catch { stopAfterLeaseLoss(); }
   },
   async onStoreDocument({ documentName, document }) {
     await flushDocument(documentName, document as Y.Doc);
   },
 });
 
+void renewLease();
+setInterval(() => {
+  if (lease && performance.now() >= lease.deadline) stopAfterLeaseLoss();
+  void renewLease();
+}, 5_000).unref();
 await server.listen();
 process.stdout.write(`Collaboration service listening on ${server.webSocketURL}\n`);

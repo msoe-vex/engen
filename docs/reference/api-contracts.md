@@ -189,7 +189,8 @@ Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorer
 
 ### Internal (collab)
 
-- `POST /internal/collab/flush`
+- `POST /internal/collab/lease` — authenticated instance requests or renews the single active lease using `{ ownerId }`; returns `{ token, validForMs }` or 409 while another instance holds it.
+- `POST /internal/collab/flush` — requires `{ orgId, notebookId, entryId, leaseToken, sequence, yjsBase64 }`; returns 409 for expired leases or stale sequences. A successful write atomically publishes a new GCS snapshot pointer.
 - `POST /internal/collab/connections`
 - `GET /internal/collab/yjs`
 

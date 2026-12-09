@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { gcsKeys, type DocumentBatchOp, type DocumentData, type DocumentQueryOpts, type DocumentStore } from "@engineering-notebook/shared";
 import { setDocumentStore } from "../src/db/documentStore.js";
@@ -199,6 +199,71 @@ describe("Core API routes", () => {
     await expect(recordCompilePreview({ orgId: "o1", notebookId: "n1", storage, pdf: Buffer.from("not a pdf") })).rejects.toMatchObject({ statusCode: 400 });
     expect(await storage.exists(gcsKeys.exportPdf("o1", "n1", "latest"))).toBe(false);
     await expect(recordCompilePreview({ orgId: "o1", notebookId: "n1", storage, pdf: Buffer.from("%PDF-1.7\n") })).resolves.toMatchObject({ exportId: "latest" });
+  });
+
+  it("fences stale collab instances and out-of-order snapshots", async () => {
+    vi.stubEnv("INTERNAL_SERVICE_SECRET", "test-internal-secret");
+    const internal = Fastify();
+    try {
+      await registerInternalServiceRoutes(internal, makeAuth({}), storage, { send: async () => {} });
+      const headers = { "x-internal-secret": "test-internal-secret" };
+      const owners = [randomUUID(), randomUUID()];
+      const acquire = (ownerId: string) => internal.inject({ method: "POST", url: "/internal/collab/lease", headers, payload: { ownerId } });
+      expect((await internal.inject({ method: "POST", url: "/internal/collab/lease", payload: { ownerId: owners[0] } })).statusCode).toBe(403);
+      const contenders = await Promise.all(owners.map(acquire));
+      expect(contenders.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+      const winner = contenders.findIndex((response) => response.statusCode === 200);
+      const firstOwner = owners[winner];
+      const secondOwner = owners[1 - winner];
+      const first = contenders[winner].json();
+      expect(first.token).toBeTruthy();
+      expect((await acquire(firstOwner)).json().token).toBe(first.token);
+      expect((await acquire(secondOwner)).statusCode).toBe(409);
+
+      const entryPath = "org/o1/notebook/n1/entry/e1";
+      await store.set(entryPath, { title: "Entry", yjsRev: 0 });
+      const save = (leaseToken: string, sequence: number, text: string) => internal.inject({
+        method: "POST", url: "/internal/collab/flush", headers,
+        payload: { orgId: "o1", notebookId: "n1", entryId: "e1", leaseToken, sequence, yjsBase64: Buffer.from(text).toString("base64") },
+      });
+      expect((await save(first.token, 2, "newer" )).statusCode).toBe(200);
+      expect((await save(first.token, 1, "older" )).statusCode).toBe(409);
+
+      let releaseUpload!: () => void;
+      let uploadStarted!: () => void;
+      const uploadBlocked = new Promise<void>((resolve) => { releaseUpload = resolve; });
+      const started = new Promise<void>((resolve) => { uploadStarted = resolve; });
+      const putObject = storage.putObject.bind(storage);
+      vi.spyOn(storage, "putObject").mockImplementation(async (key, data, contentType) => {
+        if (Buffer.isBuffer(data) && data.toString() === "late") {
+          uploadStarted();
+          await uploadBlocked;
+        }
+        return putObject(key, data, contentType);
+      });
+      const lateSave = save(first.token, 3, "late").then((response) => response);
+      await started;
+      await store.update("system/collab-lease", { expiresAt: 0 });
+      const second = (await acquire(secondOwner)).json();
+      expect(second.token).not.toBe(first.token);
+      expect((await save(second.token, 1, "current" )).statusCode).toBe(200);
+      releaseUpload();
+      expect((await lateSave).statusCode).toBe(409);
+      expect((await save(first.token, 4, "stale" )).statusCode).toBe(409);
+      const current = await store.get(entryPath);
+      expect((await storage.getObject(String(current?.yjsGcsPath)))?.toString()).toBe("current");
+      const loaded = await internal.inject({ method: "GET", url: "/internal/collab/yjs?orgId=o1&notebookId=n1&entryId=e1", headers });
+      expect(Buffer.from(loaded.json().yjsBase64, "base64").toString()).toBe("current");
+      await store.update("system/collab-lease", { expiresAt: 0 });
+      const reacquired = (await acquire(secondOwner)).json();
+      expect(reacquired.token).not.toBe(second.token);
+      expect((await save(second.token, 2, "expired" )).statusCode).toBe(409);
+      await storage.deleteObject(String(current?.yjsGcsPath));
+      expect((await internal.inject({ method: "GET", url: "/internal/collab/yjs?orgId=o1&notebookId=n1&entryId=e1", headers })).statusCode).toBe(503);
+    } finally {
+      vi.unstubAllEnvs();
+      await internal.close();
+    }
   });
   let store: MemoryDocStore;
   let storage: MemoryStorage;

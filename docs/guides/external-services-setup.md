@@ -160,6 +160,8 @@ We use **GitHub Environments (`dev` and `prod`)** as the single source of truth 
 
 The deployment workflow (`.github/workflows/deploy.yml`) is fully automated on git push:
 
+**First deployment of the Collab lease:** Use a maintenance window. Have editors save and keep their tabs open, block new external Collab connections, and wait for all existing WebSockets on the old revision to end before deploying Core and Collab together. Verify that no old Collab or Core revision can receive traffic before allowing editors to reconnect. Old revisions do not enforce the lease and must not overlap with the new revisions. Rollback to a pre-lease revision requires the same coordinated downtime. Keep a GCS backup before the cutover; see the [Collab runbook](../ops/runbooks/incident-collab.md).
+
 ```mermaid
 flowchart TD
     Push["git push origin dev / main"] --> Prep["1. prep-registry: Ensure Artifact Registry & TF state bucket"]

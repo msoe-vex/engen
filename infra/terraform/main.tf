@@ -302,7 +302,7 @@ resource "google_cloud_run_v2_service" "collab" {
     service_account = google_service_account.run["collab"].email
     scaling {
       min_instance_count = 0
-      max_instance_count = 5
+      max_instance_count = 1
     }
     containers {
       image = "${local.registry}/collab:${var.image_tag}"

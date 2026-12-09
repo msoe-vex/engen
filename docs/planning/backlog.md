@@ -11,6 +11,7 @@
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#90](https://github.com/msoe-vex/engen/issues/90) | Prevent collaboration data loss across instances | [90-collab-instance-sync.md](./issues/90-collab-instance-sync.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
