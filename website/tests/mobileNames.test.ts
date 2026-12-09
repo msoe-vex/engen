@@ -71,7 +71,7 @@ describe("narrow-screen object names", () => {
     expect(notebookHeading).toBeGreaterThan(-1);
     expect(orgHeading).toBeGreaterThan(notebookHeading);
     expect(home.indexOf("Accept invite", orgHeading)).toBeGreaterThan(orgHeading);
-    expect(home.indexOf("Create organization", orgHeading)).toBeGreaterThan(orgHeading);
+    expect(home.indexOf("<OrgCreationButton", orgHeading)).toBeGreaterThan(orgHeading);
   });
 
   it("keeps the mobile calendar date control on one line while allowing controls to wrap", () => {

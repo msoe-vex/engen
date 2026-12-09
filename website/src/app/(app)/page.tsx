@@ -4,7 +4,7 @@ import { useEffect, useState, type MouseEvent as ReactMouseEvent, Suspense } fro
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BookOpen, Building2, Mail, Plus } from "lucide-react";
+import { BookOpen, Building2, Mail } from "lucide-react";
 import Logo from "@/components/icons/Logo";
 import { ObjectListRow } from "@/components/shell/ObjectListRow";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
@@ -25,6 +25,7 @@ import { getDevToken } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 import { GITHUB_ISSUES_URL } from "@/lib/constants";
 import { getNotebookActions, getOrgActions } from "@/lib/objectActions";
+import { canCreateOrganization, OrgCreationButton, orgCreationError } from "@/components/org/OrgCreation";
 
 type RecentNotebook = CloudNotebookSummary & { orgId: string; orgName: string };
 
@@ -32,10 +33,13 @@ function HomeInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session } = useAppSession();
+  const userId = session?.user?.id || getDevToken()?.split("|")[0] || "";
   const [orgs, setOrgs] = useState<OrgSummary[]>([]);
   const [recent, setRecent] = useState<RecentNotebook[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [authed, setAuthed] = useState(false);
+  const [orgCreationAccess, setOrgCreationAccess] = useState<{ userId: string; allowed: boolean } | null>(null);
+  const canCreateOrg = orgCreationAccess?.userId === userId && orgCreationAccess.allowed;
   const [, setBusy] = useState(false);
   const [listReady, setListReady] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
@@ -116,7 +120,17 @@ function HomeInner() {
       queueMicrotask(() => {
         if (cancelled) return;
         setAuthed(ok);
-        if (!ok) return;
+        if (!ok) {
+          setOrgCreationAccess(null);
+          return;
+        }
+        void cloudApi.me()
+          .then((profile) => {
+            if (!cancelled) setOrgCreationAccess({ userId, allowed: canCreateOrganization(profile as { platformRole?: string } | null) });
+          })
+          .catch(() => {
+            if (!cancelled) setOrgCreationAccess(null);
+          });
         void (async () => {
           try {
             const list = await cloudApi.listOrgs();
@@ -168,7 +182,7 @@ function HomeInner() {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [reloadToken, session?.user]);
+  }, [reloadToken, session?.user, userId]);
 
   function refresh() {
     setReloadToken((n) => n + 1);
@@ -234,7 +248,7 @@ function HomeInner() {
         ) : (
           <EmptyState
             title="No notebooks yet"
-            description="Create an organization, then add a notebook."
+            description={canCreateOrg ? "Create an organization, then add a notebook." : "Accept an organization invite to get started."}
           />
         )}
       </section>
@@ -246,9 +260,7 @@ function HomeInner() {
             <Button size="sm" variant="secondary" onClick={() => setInviteOpen(true)}>
               <Mail size={14} /> Accept invite
             </Button>
-            <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
-              <Plus size={14} /> Create organization
-            </Button>
+            <OrgCreationButton canCreate={canCreateOrg} onClick={() => setCreateOpen(true)} />
           </div>
         </div>
         <div className="grid min-w-0 grid-cols-1 gap-2">
@@ -268,7 +280,7 @@ function HomeInner() {
           {!orgs.length && (
             <EmptyState
               title="No organizations yet"
-              description="Create one or accept an invite to get started."
+              description={canCreateOrg ? "Create one or accept an invite to get started." : "Accept an invite to join an organization."}
             />
           )}
         </div>
@@ -287,7 +299,10 @@ function HomeInner() {
           void cloudApi
             .createOrg(name)
             .then(refresh)
-            .catch((err) => setError((err as Error).message))
+            .catch((err) => {
+              if ((err as { status?: number })?.status === 403) setOrgCreationAccess(null);
+              setError(orgCreationError(err));
+            })
             .finally(() => setBusy(false));
         }}
       />
