@@ -39,3 +39,8 @@ jobs:
         run: |
           npm --prefix services/compile ci
           npm --prefix packages/shared exec tsc -- --project services/compile/tsconfig.json --noEmit
+
+      - name: Check unused code
+        run: |
+          npm ci
+          npm run knip
