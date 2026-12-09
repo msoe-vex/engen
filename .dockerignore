@@ -14,6 +14,8 @@
 .git
 **/.env*
 **/npm-debug.log*
+# Website integration tests import Core source, which the website image does not copy.
+website/tests
 **/__pycache__
 **/.venv
 infra/emulator-data
