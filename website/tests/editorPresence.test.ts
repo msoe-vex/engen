@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { uniqueEditorPeers, type EditorPeer } from "../src/lib/workspace/editorChromeStore";
+import { editorPresenceIdentity, uniqueEditorPeers, type EditorPeer } from "../src/lib/workspace/editorChromeStore";
 import { resolveMemberImages } from "../src/components/notebook/EditorPresence";
 
 const api = vi.hoisted(() => ({ getOrgAssetUrl: vi.fn() }));
@@ -15,6 +15,22 @@ describe("editor presence", () => {
 
   it("keeps sessions without an account ID separate even when their names match", () => {
     expect(uniqueEditorPeers([peer(1), peer(2), peer(3, "other")]).map((item) => item.clientId)).toEqual([1, 2, 3]);
+  });
+
+  it("uses dev-token user IDs to hide own tabs and deduplicate local users", () => {
+    const self = editorPresenceIdentity(undefined, "service-admin");
+    expect(self).toEqual({ id: "service-admin", name: "service-admin" });
+    const other = editorPresenceIdentity(undefined, "dev-user|dev@example.com");
+    expect(other).toEqual({ id: "dev-user", name: "dev-user" });
+    expect(uniqueEditorPeers([peer(1, self.id), peer(2, other.id), peer(3, other.id)], self.id).map((item) => item.clientId)).toEqual([2]);
+  });
+
+  it("uses the active credential and never publishes an opaque dev token", () => {
+    const session = { id: "session-user", name: "User" };
+    expect(editorPresenceIdentity(session, null)).toEqual({ id: "session-user", name: "User" });
+    expect(editorPresenceIdentity(session, "service-admin").id).toBe("service-admin");
+    expect(editorPresenceIdentity(session, "opaque-secret")).toEqual({ id: undefined, name: "Editor" });
+    expect(editorPresenceIdentity(undefined, null)).toEqual({ id: undefined, name: "Editor" });
   });
 
   it("resolves only present members' images and tolerates inaccessible assets", async () => {

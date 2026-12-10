@@ -18,6 +18,7 @@ import { compressImageToJpeg, convertSvgToPng } from "@/lib/utils";
 import { workspaceState } from "@/lib/workspace/workspaceState";
 import {
   patchEditorChrome,
+  editorPresenceIdentity,
   uniqueEditorPeers,
   type CollabConnectionStatus,
 } from "@/lib/workspace/editorChromeStore";
@@ -110,12 +111,8 @@ export function CollaborativeEntryEditor({
       const authUser = peekSession()?.user as
         | { id?: string; name?: string | null; email?: string | null }
         | undefined;
-      const localName =
-        authUser?.name ||
-        authUser?.email ||
-        getDevToken() ||
-        "Editor";
-      const localColor = colorForId(authUser?.id || localName);
+      const identity = editorPresenceIdentity(authUser, getDevToken());
+      const localColor = colorForId(identity.id || identity.name);
 
       setSynced(false);
       p = new HocuspocusProvider({
@@ -156,7 +153,7 @@ export function CollaborativeEntryEditor({
               color: user.color || colorForId(clientId),
             });
           }
-          patchEditorChrome({ peers: uniqueEditorPeers(next, authUser?.id) });
+          patchEditorChrome({ peers: uniqueEditorPeers(next, identity.id) });
         },
       });
       patchEditorChrome({
@@ -172,7 +169,7 @@ export function CollaborativeEntryEditor({
         },
       });
 
-      const presence = { id: authUser?.id, name: localName, color: localColor };
+      const presence = { ...identity, color: localColor };
       p.setAwarenessField("user", presence);
       if (!cancelled) setLocalUser(presence);
 
