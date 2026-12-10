@@ -20,6 +20,9 @@ Anyone with notebook access may create/edit/delete entries (subject to future fi
 - Phone: date/phase/authors behind a disclosure; list drawer control in entry chrome
 - Entry meta (date/phase/authors) toggles via chevron; starts collapsed on phone, open on desktop
 - Saving indicator on metadata patches; optimistic sidebar updates; Core SSE keeps other sessions fresh
+- Previously synchronized entry bodies use account-scoped browser recovery storage. The editor distinguishes a completed local write from server durability; the latter requires both a matching Collab snapshot acknowledgement and a successful content mirror. Metadata edits, comments, and uploads still require a connection.
+- Local recovery is unencrypted. Explicit sign-out waits for open editors to flush, then offers to keep or discard pending data and removes synced copies. Pending recovery files can be downloaded from Account. Session expiry retains local data. Browser storage can be cleared or evicted; account scoping is not protection from someone with access to the browser profile.
+- In production, previously visited entry shells and static assets are cached for offline reopening. Offline recovery requires browser IndexedDB, service workers, and Web Locks; unsupported or failed storage is reported. The full browser-restart flow still needs end-to-end verification across supported browsers.
 - Presence via collab WebSocket: the entry header shows connection status and one indicator per other user, with a selectable list of names and a reconnect action when needed. Organization member images are loaded through authenticated asset URLs when available; otherwise initials are shown. Presence without a user ID remains separate per connection. Recognized local development tokens identify their user without publishing the token or email; collaborators are grouped by user ID and other tabs of the current user are excluded. Each connection keeps its own TipTap caret and selection; caret names appear above the header on hover or a brief touch.
 - Entry **comments** — TipTap anchors + MetadataStore threads; see [FR-comments](./FR-comments.md)
 - Validation on content flush; metadata-field revalidation when notebook phases change (Core), gated by `shouldResyncValidationOnPhaseChange`:
@@ -52,5 +55,5 @@ Anyone with notebook access may create/edit/delete entries (subject to future fi
 ## Non-goals
 
 - TipTap JSON embedded in Firestore documents
-- Offline-first CRDT without server
+- Fully offline notebook creation, metadata changes, comments, and uploads
 - Browser Firestore listeners for metadata

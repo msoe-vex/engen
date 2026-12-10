@@ -29,6 +29,10 @@ import { Button, Dialog, EmptyState, LoadingBlock, Select, Skeleton, SkeletonLin
 import { getNotebookActions } from "@/lib/objectActions";
 import { showNotification } from "@/components/overlays/Notification";
 import { cloudApi } from "@/lib/api/api";
+import { getDevToken, peekSession } from "@/lib/auth/client";
+import { editorPresenceIdentity } from "@/lib/workspace/editorChromeStore";
+import { readOfflineIdentity } from "@/lib/notebook/offlineIdentity";
+import { offlineAccountGeneration, readOfflineNotebook, saveOfflineNotebook } from "@/lib/notebook/offlineEntryCache";
 import { isOrgAdminRole } from "@/lib/workspace/roles";
 import { formatCloudError, isForbiddenError, isNotFoundError } from "@/lib/api/errors";
 import { ShareNotebookDialog } from "@/components/notebook/ShareNotebookDialog";
@@ -186,6 +190,12 @@ export function NotebookShell({ children }: { children: ReactNode }) {
   const [initialLoaded, setInitialLoaded] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
+  useEffect(() => {
+    const refreshOnReconnect = () => setReloadToken((value) => value + 1);
+    window.addEventListener("online", refreshOnReconnect);
+    return () => window.removeEventListener("online", refreshOnReconnect);
+  }, []);
+
   /** Action/load errors → toast (no sticky banner). Keep `error` in context for rare inline use. */
   const setError = useCallback((message: string | null) => {
     setErrorState(message);
@@ -249,7 +259,10 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     let cancelled = false;
     queueMicrotask(() => {
       void (async () => {
+        const accountId = editorPresenceIdentity(peekSession()?.user as { id?: string; name?: string | null; email?: string | null } | undefined, getDevToken()).id || (!navigator.onLine ? readOfflineIdentity()?.id : undefined);
+        const generation = accountId ? await offlineAccountGeneration(accountId).catch(() => null) : null;
         try {
+          if (!navigator.onLine) throw new Error("Offline");
           const needOrg =
             !orgMetaCacheRef.current || orgMetaCacheRef.current.orgId !== orgId;
           const [nb, entryRes, assetList, org] = await Promise.all([
@@ -297,8 +310,38 @@ export function NotebookShell({ children }: { children: ReactNode }) {
           });
           setNotebookUnavailable(false);
           setErrorState(null);
+          if (accountId && generation !== null && readOfflineIdentity()?.id === accountId) {
+            void saveOfflineNotebook({ accountId, orgId, notebookId, notebook: nb, entries: entryRes.entries, orgName: org?.name || orgMetaCacheRef.current?.name, orgRole: org?.role || orgMetaCacheRef.current?.role }, generation).catch(() => {
+              showNotification("Could not cache notebook metadata for offline recovery.", "error");
+            });
+          }
         } catch (err) {
           if (cancelled) return;
+          if (!navigator.onLine && accountId) {
+            const cached = await readOfflineNotebook(accountId, orgId, notebookId).catch(() => undefined);
+            if (cancelled) return;
+            if (cached) {
+              const nb = cached.notebook as Awaited<ReturnType<typeof cloudApi.getNotebook>>;
+              setNotebookName(nb.title || nb.name);
+              if (cached.orgName) setOrgName(cached.orgName);
+              if (cached.orgRole) setUserRole(cached.orgRole);
+              setFolders(nb.folders ?? {});
+              setEntries(entriesFromApi(cached.entries as Record<string, Record<string, unknown>>));
+              setAssets([]);
+              setNotebookSummary({
+                schemaVersion: NOTEBOOK_SCHEMA_VERSION, orgId, name: nb.name, title: nb.title,
+                subtitle: nb.subtitle, logoAssetId: nb.logoAssetId, folders: nb.folders ?? {}, access: nb.access,
+                phases: nb.phases as NotebookSummary["phases"], contributorUids: nb.contributorUids,
+                latestExportId: nb.latestExportId, publicExportId: nb.publicExportId, archivedAt: nb.archivedAt,
+                createdAt: nb.createdAt, updatedAt: nb.updatedAt ?? new Date().toISOString(),
+                publicAccess: nb.publicAccess, publicKey: nb.publicKey, publishedAt: nb.publishedAt, publishedBy: nb.publishedBy,
+              });
+              setNotebookUnavailable(false);
+              setErrorState(null);
+              showNotification("Offline: entry bodies can be recovered locally; metadata, comments, and uploads require a connection.", "info");
+              return;
+            }
+          }
           setNotebookSummary(null);
           setEntries({});
           setFolders({});

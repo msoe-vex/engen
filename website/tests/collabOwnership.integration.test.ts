@@ -1,6 +1,7 @@
 import Fastify from "../../services/core/tests/helpers/fastify";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { once } from "node:events";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import * as Y from "yjs";
@@ -59,9 +60,12 @@ it("keeps concurrent editors on the active instance and recovers after takeover"
   function connect(url: string) {
     const document = new Y.Doc();
     documents.push(document);
-    const provider = new HocuspocusProvider({ url, name: "org:o1:notebook:n1:entry:e1", token: "local", document });
+    const acknowledgements: string[] = [];
+    const provider = new HocuspocusProvider({ url, name: "org:o1:notebook:n1:entry:e1", token: "local", document,
+      onStateless: ({ payload }) => { const message = JSON.parse(payload) as { type?: string; sha256?: string }; if (message.type === "durable-snapshot" && message.sha256) acknowledgements.push(message.sha256); },
+    });
     providers.push(provider);
-    return { document, provider };
+    return { document, provider, acknowledgements };
   }
 
   try {
@@ -106,6 +110,8 @@ it("keeps concurrent editors on the active instance and recovers after takeover"
       expect(typeof key).toBe("string");
       const bytes = await storage.getObject(key as string);
       expect(bytes).not.toBeNull();
+      const hash = createHash("sha256").update(bytes!).digest("hex");
+      expect(one.acknowledgements).toContain(hash);
       const saved = new Y.Doc();
       try {
         Y.applyUpdate(saved, bytes!);

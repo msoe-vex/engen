@@ -25,6 +25,10 @@ import {
 import { EntryCommentsPanel } from "@/components/notebook/EntryCommentsPanel";
 import { useNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import { useNarrowViewport } from "@/hooks/useDevice";
+import { warmOfflineApp } from "@/lib/notebook/offlineAppShell";
+import { readOfflineIdentity } from "@/lib/notebook/offlineIdentity";
+import { openOfflineEntry } from "@/lib/notebook/offlineEntryPersistence";
+import { registerRecoveryWriter } from "@/lib/notebook/offlineSignOutCoordinator";
 
 function mapCollabStatus(raw: string): CollabConnectionStatus {
   if (raw === "connected") return "connected";
@@ -75,6 +79,11 @@ export function CollaborativeEntryEditor({
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   /** TipTap must not bind until Yjs has synced — otherwise an empty local fragment races the load. */
   const [synced, setSynced] = useState(false);
+  const [remoteSynced, setRemoteSynced] = useState(false);
+  const [recoveryChecked, setRecoveryChecked] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [localSaveStatus, setLocalSaveStatus] = useState<"saving" | "saved" | "confirmed" | "error" | null>(null);
   const [editor, setEditor] = useState<TiptapEditor | null>(null);
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const getTokenRef = useRef(getToken);
@@ -88,6 +97,9 @@ export function CollaborativeEntryEditor({
     editorRef.current = editor;
   }, [editor]);
   const lastTipTapMirrorRef = useRef("");
+  const lastQueuedMirrorRef = useRef("");
+  const mirrorQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const confirmRecoveryRef = useRef<(() => Promise<void>) | null>(null);
 
   const [localUser, setLocalUser] = useState<{ id?: string; name: string; color: string } | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -103,33 +115,113 @@ export function CollaborativeEntryEditor({
   useEffect(() => {
     let cancelled = false;
     let p: HocuspocusProvider | null = null;
+    let recovery: Awaited<ReturnType<typeof openOfflineEntry>> | null = null;
+    let releaseWriter: (() => void) | undefined;
 
     void (async () => {
-      const token = (await getTokenRef.current()) || "";
       if (cancelled) return;
 
       const authUser = peekSession()?.user as
         | { id?: string; name?: string | null; email?: string | null }
         | undefined;
       const identity = editorPresenceIdentity(authUser, getDevToken());
+      if (!identity.id && !navigator.onLine) {
+        const hint = readOfflineIdentity();
+        if (hint) { identity.id = hint.id; identity.name = hint.name; }
+      }
       const localColor = colorForId(identity.id || identity.name);
+      let shellWarmed = false;
 
-      setSynced(false);
+      if (identity.id) {
+        try {
+          releaseWriter = await registerRecoveryWriter(identity.id, async () => {
+            editorRef.current?.setEditable(false);
+            if (!recovery) throw new Error("Local recovery is still starting");
+            await recovery.flush();
+          }, () => {
+            editorRef.current?.setEditable(!isArchived);
+          }, () => {
+            editorRef.current?.setEditable(false);
+            setRecoveryError("Signed out in another tab. Sign in again before editing.");
+          }, () => setRecoveryError("Could not save local changes before sign-out. Keep this tab open."));
+          if (cancelled) { releaseWriter(); return; }
+          recovery = await openOfflineEntry(ydoc, identity.id, documentName, () => {
+            if (!cancelled) setRecoveryError("Local recovery could not save your edits. Keep this tab open and reconnect.");
+          }, (nextStatus) => {
+            if (!cancelled) {
+              setLocalSaveStatus(nextStatus);
+              if (nextStatus === "saved") {
+                setRecoveryError(null);
+                if (!shellWarmed && identity.id && recovery && navigator.onLine) {
+                  shellWarmed = true;
+                  void warmOfflineApp(identity.id, recovery.generation, window.location.href).catch(() => {
+                    shellWarmed = false;
+                    if (!cancelled) setRecoveryError("Could not prepare this entry for an offline browser restart.");
+                  });
+                }
+              }
+            }
+          });
+          if (cancelled) { releaseWriter(); void recovery.stop(); return; }
+          if (recovery.initialized) setSynced(true);
+        } catch {
+          releaseWriter?.();
+          void recovery?.stop();
+          recovery = null;
+          if (!cancelled) setRecoveryError("Local recovery is unavailable. Edits may be lost if this tab closes while disconnected.");
+        }
+      } else {
+        setRecoveryError("Local recovery is unavailable for this session. Edits may be lost if this tab closes while disconnected.");
+      }
+      if (cancelled) return;
+      setRecoveryChecked(true);
+      let durableHash: string | null = null;
+      confirmRecoveryRef.current = async () => {
+        const currentEditor = editorRef.current;
+        if (!recovery || !currentEditor || !durableHash || !p?.synced || cancelled) return;
+        if (JSON.stringify(currentEditor.getJSON()) !== lastTipTapMirrorRef.current) return;
+        const snapshot = Y.encodeStateAsUpdate(ydoc);
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(snapshot)));
+        const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        if (hash === durableHash && JSON.stringify(currentEditor.getJSON()) === lastTipTapMirrorRef.current) await recovery.confirm(snapshot);
+      };
       p = new HocuspocusProvider({
         url: collabWsUrl(),
         name: documentName,
         document: ydoc,
-        token,
+        token: async () => {
+          const token = (await getTokenRef.current()) || "";
+          const currentUser = peekSession()?.user as { id?: string; name?: string | null; email?: string | null } | undefined;
+          if (identity.id && editorPresenceIdentity(currentUser, getDevToken()).id !== identity.id) {
+            throw new Error("Sign in to the original account to sync local edits");
+          }
+          return token;
+        },
         onStatus: ({ status: s }) => {
           setStatus(s);
+          if (s !== "connected") setRemoteSynced(false);
           patchEditorChrome({ connection: mapCollabStatus(s) });
         },
         onSynced: ({ state }) => {
           if (cancelled) return;
-          setSynced(Boolean(state));
+          setRemoteSynced(Boolean(state));
+          if (state) {
+            recovery?.markInitialized();
+            setSynced(true);
+          }
         },
+        onStateless: ({ payload }) => {
+          try {
+            const message = JSON.parse(payload) as { type?: string; sha256?: string };
+            if (message.type !== "durable-snapshot" || !/^[0-9a-f]{64}$/.test(message.sha256 || "")) return;
+            durableHash = message.sha256!;
+            void confirmRecoveryRef.current?.().catch((error) => console.warn("Could not confirm durable recovery snapshot", error));
+          } catch (error) { console.warn("Invalid collaboration status message", error); }
+        },
+        onAuthenticated: () => { if (!cancelled) setAuthError(null); },
         onAuthenticationFailed: ({ reason }) => {
           console.warn("Collab auth failed", reason);
+          setAuthError("Collaboration authorization failed. Local edits remain on this device; sign in to the original account to retry or download recovery from Account.");
           setStatus("disconnected");
           patchEditorChrome({ connection: "offline" });
         },
@@ -180,20 +272,32 @@ export function CollaborativeEntryEditor({
       providerRef.current = p;
       setProvider(p);
       // Provider may already be synced (cached room) before onSynced fires.
-      if (p.synced) setSynced(true);
+      if (p.synced) { recovery?.markInitialized(); setSynced(true); setRemoteSynced(true); }
     })();
 
     return () => {
       cancelled = true;
       providerRef.current = null;
       p?.destroy();
+      if (recovery) {
+        const pendingRecovery = recovery;
+        void pendingRecovery.stop().then(() => pendingRecovery.flush()).then(() => releaseWriter?.()).catch(() => {
+          showNotification("Local edits could not be saved. Keep this tab open and check browser storage.", "error");
+        });
+      } else {
+        releaseWriter?.();
+      }
       setProvider(null);
       setSynced(false);
+      setRemoteSynced(false);
+      setRecoveryChecked(false);
       setEditor(null);
       lastTipTapMirrorRef.current = "";
+      lastQueuedMirrorRef.current = "";
+      confirmRecoveryRef.current = null;
       patchEditorChrome({ connection: null, peers: [], onReconnect: null });
     };
-  }, [documentName, ydoc]);
+  }, [documentName, ydoc, isArchived]);
 
   const entriesRef = useRef(entries);
   const phasesRef = useRef(notebookSummary?.phases);
@@ -237,7 +341,7 @@ export function CollaborativeEntryEditor({
   // Debounced quality pass + TipTap JSON mirror (compile / title-gen / GET content).
   // Collab flush persists Yjs only; TipTap GCS stays a create-time stub unless we PUT here.
   useEffect(() => {
-    if (!editor || !synced) return;
+    if (!editor || !remoteSynced) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const run = () => {
@@ -246,11 +350,18 @@ export function CollaborativeEntryEditor({
       try {
         const doc = editor.getJSON() as TipTapNode;
         const tipTapPayload = JSON.stringify(doc);
-        if (tipTapPayload !== lastTipTapMirrorRef.current) {
-          lastTipTapMirrorRef.current = tipTapPayload;
-          void cloudApi
-            .putEntryContent(orgId, notebookId, entryId, doc)
-            .catch((err) => console.warn("Entry TipTap mirror failed", err));
+        if (tipTapPayload !== lastQueuedMirrorRef.current) {
+          lastQueuedMirrorRef.current = tipTapPayload;
+          mirrorQueueRef.current = mirrorQueueRef.current.then(async () => {
+            try {
+              await cloudApi.putEntryContent(orgId, notebookId, entryId, doc);
+              lastTipTapMirrorRef.current = tipTapPayload;
+              await confirmRecoveryRef.current?.();
+            } catch (err) {
+              if (lastQueuedMirrorRef.current === tipTapPayload) lastQueuedMirrorRef.current = "";
+              console.warn("Entry TipTap mirror failed", err);
+            }
+          });
         }
         const result = analyzeEntryContent(
           entryId,
@@ -292,7 +403,7 @@ export function CollaborativeEntryEditor({
       if (timer) clearTimeout(timer);
       editor.off("update", schedule);
     };
-  }, [editor, synced, entryId, metaFingerprint, orgId, notebookId]);
+  }, [editor, remoteSynced, entryId, metaFingerprint, orgId, notebookId]);
 
   const linkAssetToEntry = useCallback(
     async (assetId: string) => {
@@ -404,6 +515,9 @@ export function CollaborativeEntryEditor({
   }, [editor, uploadImageBytes]);
 
   if (!provider || !synced) {
+    if (recoveryChecked && typeof navigator !== "undefined" && !navigator.onLine && !synced) {
+      return <div className="flex h-full items-center justify-center p-6 text-sm text-nb-on-surface-variant" role="status">This entry is not available offline yet. Reconnect to open it for the first time.</div>;
+    }
     return (
       <div
         className="flex h-full min-h-0 flex-col text-nb-on-surface"
@@ -431,6 +545,9 @@ export function CollaborativeEntryEditor({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden text-nb-on-surface">
+      {!recoveryError && localSaveStatus && <div role="status" className="shrink-0 px-3 py-1 text-xs text-nb-on-surface-variant">{localSaveStatus === "saving" ? "Saving on this device…" : localSaveStatus === "saved" ? "Saved on this device; server durability not confirmed" : localSaveStatus === "confirmed" ? "Saved on this device and server" : "Could not save on this device"}</div>}
+      {authError && <div role="alert" className="shrink-0 bg-amber-100 px-3 py-2 text-sm text-amber-950">{authError}</div>}
+      {recoveryError && <div role="alert" className="shrink-0 bg-amber-100 px-3 py-2 text-sm text-amber-950">{recoveryError}</div>}
       {editor && !isArchived && (
         <div className="z-20 flex min-w-0 shrink-0 items-stretch overflow-hidden border-b border-nb-outline-variant/20 bg-nb-surface">
           <div className="min-w-0 flex-1 overflow-hidden">

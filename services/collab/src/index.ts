@@ -1,6 +1,6 @@
 import { Server } from "@hocuspocus/server";
 import * as Y from "yjs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import {
   loadAppSecretsFromEnv,
@@ -120,6 +120,7 @@ async function flushDocument(documentName: string, document: Y.Doc) {
     if (res.status === 409) stopAfterLeaseLoss();
     throw new Error(`collab flush failed: ${res.status} ${await res.text()}`);
   }
+  return createHash("sha256").update(yjsUpdate).digest("hex");
 }
 
 async function loadYjsFromCore(documentName: string, document: Y.Doc) {
@@ -187,7 +188,8 @@ const server = new Server({
     try { activeLease(); } catch { stopAfterLeaseLoss(); }
   },
   async onStoreDocument({ documentName, document }) {
-    await flushDocument(documentName, document as Y.Doc);
+    const hash = await flushDocument(documentName, document as Y.Doc);
+    if (hash) document.broadcastStateless(JSON.stringify({ type: "durable-snapshot", sha256: hash }));
   },
 });
 

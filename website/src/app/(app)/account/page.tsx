@@ -4,7 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
-import { signOut } from "@/lib/auth/client";
+import { getDevToken, signOut } from "@/lib/auth/client";
+import { editorPresenceIdentity } from "@/lib/workspace/editorChromeStore";
+import { listOfflineEntries, readOfflineEntry, type OfflineEntry } from "@/lib/notebook/offlineEntryCache";
+import { exportOfflineEntry } from "@/lib/notebook/offlineEntryExport";
+import { saveAs } from "file-saver";
 import {
   Button,
   TextField,
@@ -40,6 +44,17 @@ export default function AccountProfilePage() {
   const [, setAccounts] = useState<Array<{ id: string; providerId: string }>>([]);
   const [, setAccountsLoading] = useState(true);
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
+  const [recoveries, setRecoveries] = useState<OfflineEntry[]>([]);
+  const [recoveryLoadError, setRecoveryLoadError] = useState(false);
+  const recoveryAccountId = editorPresenceIdentity(session?.user, getDevToken()).id;
+  useEffect(() => {
+    if (!recoveryAccountId) return;
+    let cancelled = false;
+    void listOfflineEntries(recoveryAccountId).then((entries) => {
+      if (!cancelled) setRecoveries(entries.filter((entry) => entry.pending));
+    }).catch(() => { if (!cancelled) setRecoveryLoadError(true); });
+    return () => { cancelled = true; };
+  }, [recoveryAccountId]);
 
   const refreshProfile = useCallback(() => {
     return cloudApi
@@ -460,6 +475,24 @@ export default function AccountProfilePage() {
           </Button>
         </div>
       </FormSection>
+
+      {(recoveries.length > 0 || recoveryLoadError) && <FormSection title="Local recovery">
+        {recoveryLoadError ? <p className="text-sm">Could not read local recovery data in this browser.</p> : <>
+          <p className="text-sm text-nb-on-surface-variant">These unsynced entries are stored unencrypted in this browser. Download a recovery file if you can no longer access the notebook.</p>
+          <div className="mt-3 space-y-2">{recoveries.map((entry, index) => <div key={entry.documentName} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="break-all text-sm">{entry.documentName}</span>
+            <Button size="sm" variant="secondary" onClick={() => {
+              void (async () => {
+                try {
+                  const latest = await readOfflineEntry(entry.accountId, entry.documentName);
+                  if (!latest) throw new Error("Recovery data no longer exists");
+                  saveAs(new Blob([exportOfflineEntry(latest)], { type: "application/json" }), `entry-recovery-${index + 1}.json`);
+                } catch { showNotification("Could not export local recovery data.", "error"); }
+              })();
+            }}>Download recovery</Button>
+          </div>)}</div>
+        </>}
+      </FormSection>}
 
       <Dialog
         isOpen={deleteModalOpen}

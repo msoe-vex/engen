@@ -25,7 +25,7 @@ Collab uses a single active instance for the MVP. Core grants a 30-second Firest
 
 Yjs flushes write a new GCS snapshot and then atomically update the entry's snapshot pointer in a Firestore transaction that checks the lease token and write sequence. A late write from an expired instance or an older snapshot cannot replace the current pointer. A successful flush removes the previous snapshot; a crash or failed transaction during a flush can leave an unreferenced object. A missing previously saved snapshot is a load error, not an empty document.
 
-This is not offline editing: changes not yet flushed when a connection or instance fails may exist only in the open browser. Reconnection can recover local Yjs changes while that browser remains open; a refresh or close can discard them. Offline recovery remains [#49](https://github.com/msoe-vex/engen/issues/49).
+The website keeps previously synchronized entry bodies in account-scoped IndexedDB recovery storage. A Collab flush broadcasts a SHA-256 digest only after Core commits the snapshot; the website clears pending recovery status only when the acknowledged Yjs snapshot and successful TipTap mirror match the current local content. The application shell caches previously visited entry navigations and static assets through a service worker; notebook metadata and entry bodies are kept separately in account-scoped IndexedDB. Offline account identity is a browser-profile hint, not authentication, and reconnect checks the active account before obtaining a token. Local browser storage is unencrypted and can be evicted. Explicit sign-out coordinates writers using Web Locks and a BroadcastChannel, then fences stale writers with an IndexedDB generation. Offline recovery, browser-shell availability, and recovery export remain tracked by [#49](https://github.com/msoe-vex/engen/issues/49).
 
 ## Body flow
 
@@ -62,6 +62,6 @@ Core authorizes the SSE subscription the same way as REST (`canAccessNotebook`).
 
 - Debounced flush from Collab → Core persists **Yjs** (source of truth for the editor reload path)
 - Website mirrors TipTap JSON via `PUT …/entries/:id/content` after sync (compile, title-gen, `GET …/content`)
-- Editor mounts only after Hocuspocus `synced` so an empty local fragment cannot race the GCS load
+- Editor mounts after Hocuspocus `synced` or after restoring a cache marked as previously synchronized; an uninitialized local fragment cannot race the GCS load
 - Website densifies metadata for calendar/settings via `workspaceState` (not legacy store); today refreshed by full fetch — push replaces that for multi-client freshness
 - Local smoke may set `COLLAB_AUTH_DISABLED=true` — never in production

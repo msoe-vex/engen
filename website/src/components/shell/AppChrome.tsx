@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import {
   Bug,
@@ -30,7 +30,12 @@ import { useAppSession } from "@/lib/auth/sessionContext";
 import { EmailVerificationScreen } from "@/components/shell/EmailVerificationScreen";
 import { ProductTour } from "@/components/onboarding/ProductTour";
 import { Toaster } from "react-hot-toast";
-import { bindNotificationEvents } from "@/components/overlays/Notification";
+import { bindNotificationEvents, showNotification } from "@/components/overlays/Notification";
+import { clearOfflineApp } from "@/lib/notebook/offlineAppShell";
+import { clearOfflineEntries, listOfflineEntries } from "@/lib/notebook/offlineEntryCache";
+import { coordinateRecoverySignOut } from "@/lib/notebook/offlineSignOutCoordinator";
+import { editorPresenceIdentity } from "@/lib/workspace/editorChromeStore";
+import { forgetOfflineIdentity, readOfflineIdentity, rememberOfflineIdentity } from "@/lib/notebook/offlineIdentity";
 import { cloudApi, type OrgSummary } from "@/lib/api/api";
 import {
   getEditorChrome,
@@ -47,6 +52,7 @@ import {
   Breadcrumbs,
   Button,
   DropdownMenu,
+  Dialog,
   LoadingBlock,
   TextField,
   GoogleIcon,
@@ -137,6 +143,9 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
   } | null>(null);
   const [orgs, setOrgs] = useState<OrgSummary[]>([]);
   const [orgName, setOrgName] = useState<string | null>(null);
+  const [signOutController, setSignOutController] = useState<AbortController | null>(null);
+  const [signOutFinalizing, setSignOutFinalizing] = useState(false);
+  const signOutFinalizingRef = useRef(false);
   const [mountedTheme, setMountedTheme] = useState(false);
   const [devBypassed, setDevBypassed] = useState(false);
   const [, setAuthTick] = useState(0);
@@ -172,8 +181,12 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
           }
         : null;
 
-      setUser(u);
-      if (u || getDevToken()) {
+      const dev = getDevToken();
+      const identity = editorPresenceIdentity(sessionData?.user, dev);
+      if (identity.id) rememberOfflineIdentity({ id: identity.id, name: identity.name });
+      const offlineIdentity = !u && !dev && !navigator.onLine ? readOfflineIdentity() : null;
+      setUser(u || (offlineIdentity ? { uid: offlineIdentity.id, displayName: offlineIdentity.name, emailVerified: true } : null));
+      if (u || dev) {
         try {
           const p = (await cloudApi.bootstrap({
             displayName: u?.displayName || undefined,
@@ -371,6 +384,8 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
     setError(null);
     const uid = devUid.trim() || "local-user";
     setDevToken(uid.includes("@") ? `${uid.split("@")[0]}|${uid}` : uid);
+    const identity = editorPresenceIdentity(undefined, getDevToken());
+    if (identity.id) rememberOfflineIdentity({ id: identity.id, name: identity.name });
     setReady(true);
     try {
       const p = (await cloudApi.bootstrap()) as {
@@ -385,16 +400,58 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
   }
 
   async function handleSignOut() {
-    setDevToken(null);
-    clearIdTokenCache();
-    setProfile(null);
+    if (signOutController) return;
+    const accountId = editorPresenceIdentity(sessionData?.user, getDevToken()).id || user?.uid || (!navigator.onLine ? readOfflineIdentity()?.id : undefined);
+    const finish = async () => {
+      forgetOfflineIdentity();
+      setDevToken(null);
+      clearIdTokenCache();
+      setProfile(null);
+      try { await betterSignOut(); } catch { /* existing session may already have expired */ }
+      router.push("/");
+    };
+    if (!accountId) { await finish(); return; }
+    const controller = new AbortController();
+    setSignOutController(controller);
     try {
-      await betterSignOut();
-    } catch {
-      /* ignore */
+      const cleanup = async () => {
+        const entries = await listOfflineEntries(accountId);
+        controller.signal.throwIfAborted();
+        let keepPending = false;
+        if (entries.some((entry) => entry.pending)) {
+          keepPending = window.confirm("Unsynced edits remain on this device. Keep them for this account? Anyone with access to this browser profile may be able to read them.");
+          if (!keepPending && !window.confirm("Discard all unsynced edits on this device and sign out? This cannot be undone.")) {
+            throw new DOMException("Sign-out cancelled", "AbortError");
+          }
+        }
+        controller.signal.throwIfAborted();
+        signOutFinalizingRef.current = true;
+        setSignOutFinalizing(true);
+        await clearOfflineEntries(accountId, keepPending);
+        try {
+          await clearOfflineApp(accountId, AbortSignal.timeout(5_000));
+        } catch {
+          showNotification("Could not remove the cached app shell from this browser.", "warning");
+        }
+        await finish();
+      };
+      if (navigator.locks && typeof BroadcastChannel !== "undefined") await coordinateRecoverySignOut(accountId, cleanup, controller.signal);
+      else await cleanup();
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        showNotification("Could not safely sign out. Keep this tab open and try again.", "error");
+      }
+    } finally {
+      signOutFinalizingRef.current = false;
+      setSignOutFinalizing(false);
+      setSignOutController(null);
     }
-    router.push("/");
   }
+
+  const signOutDialog = <Dialog isOpen={Boolean(signOutController)} onClose={() => { if (!signOutFinalizingRef.current) signOutController?.abort(); }} title="Preparing to sign out">
+    <p className="text-sm text-nb-on-surface-variant">Waiting for open editors to save local changes. If another tab is asleep or cannot save, cancel and check that tab.</p>
+    {!signOutFinalizing && <Button className="mt-4" variant="secondary" onClick={() => { if (!signOutFinalizingRef.current) signOutController?.abort(); }}>Cancel</Button>}
+  </Dialog>;
 
   if (!ready) {
     return (
@@ -679,6 +736,7 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
     !pathname?.startsWith("/account")
   ) {
     return (
+      <>
       <EmailVerificationScreen
         user={user}
         onSignOut={() => void handleSignOut()}
@@ -687,6 +745,8 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
         }}
         onBypass={() => setDevBypassed(true)}
       />
+      {signOutDialog}
+      </>
     );
   }
 
@@ -932,6 +992,7 @@ export function AppChrome({ children, title }: { children: ReactNode; title?: st
           <div className="mx-auto w-full max-w-6xl">{children}</div>
         )}
       </main>
+      {signOutDialog}
       <ProductTour enabled={Boolean(user)} />
       <Toaster
         position="bottom-right"

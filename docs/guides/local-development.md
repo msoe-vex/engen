@@ -22,6 +22,21 @@ Run `npm run ci` from the repository root for the same type checks, lint, tests,
 
 Website tests are checked by CI but excluded from the website Docker build context because collaboration integration tests depend on Core source that is not included in the website image.
 
+### Browser tests on Linux
+
+The offline-recovery browser tests use Playwright to run Chromium. From the repository root, install the Node dependencies first, then install Chromium and its Linux system libraries:
+
+```bash
+npm run install:all
+cd website
+npx playwright install --with-deps chromium
+npm run test:browser
+```
+
+On supported Debian/Ubuntu systems, `--with-deps` uses the system package manager and may prompt for `sudo`. It needs network access. The browser binaries are stored in Playwright’s user cache (normally `~/.cache/ms-playwright`); no `/tmp` library path or `LD_LIBRARY_PATH` override is needed. On other Linux distributions, install the libraries reported by Playwright using your distribution’s package manager, then run `npx playwright install chromium`. If `sudo` is unavailable, ask a system administrator to install the missing libraries.
+
+`npm run install:all` installs the Playwright JavaScript package but does not install Chromium or Linux libraries. The browser tests bind a local test server and must be allowed to connect to localhost. They are currently opt-in: `npm run ci` and GitHub Actions run the regular website tests but skip `test:browser`.
+
 If `npm install` hits `EACCES` under `services/*/node_modules`, those dirs were created as root by Docker:
 
 ```bash

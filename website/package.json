@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "test:browser": "RUN_BROWSER_TESTS=1 vitest run tests/offlineAppShell.browser.test.ts",
     "bundle:template": "tsx scripts/bundle-template.ts",
     "generate:og": "tsx scripts/generate-og-banner.ts",
     "sync:version": "tsx scripts/sync-version.ts"
@@ -62,6 +63,7 @@
     "yjs": "^13.6.19"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.2.4",
     "@types/file-saver": "^2.0.7",
     "@types/node": "^25.6.0",
@@ -70,6 +72,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9.22.0",
     "eslint-config-next": "16.4.6",
+    "fake-indexeddb": "^6.2.9",
     "tailwindcss": "^4.2.4",
     "tsx": "^4.19.3",
     "typescript": "^6.0.3",
