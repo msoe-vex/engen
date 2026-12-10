@@ -1679,14 +1679,6 @@ pre[class*="language-"],
     flex: 0 0 auto;
   }
 
-  .nb-cal-toggle-label {
-    display: none;
-  }
-
-  .nb-cal-toggle {
-    display: none;
-  }
-
   .nb-cal-toggle button {
     padding: 0.4rem 0.55rem;
   }
@@ -1768,3 +1760,32 @@ pre[class*="language-"],
   }
 }
 
+
+/* Chronological calendar list shares the day cards with the grid views. */
+.nb-cal-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+.nb-cal-list .nb-cal-day { height: auto; overflow: visible; flex-shrink: 0; }
+.nb-cal-list .nb-cal-day-list { overflow: visible; }
+
+/* Month is an overview; agenda and list share full-width entry rows. */
+.nb-cal-month-day { padding: 0; }
+.nb-cal-month-day-button { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; width: 100%; height: 100%; padding: 0.5rem; text-align: left; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.nb-cal-month-day-button:hover, .nb-cal-month-day-button:focus-visible { background: color-mix(in srgb, var(--color-nb-primary) 8%, transparent); }
+.nb-cal-entry-count { color: var(--nb-on-surface-variant); font-size: 0.7rem; font-weight: 500; }
+.nb-cal-agenda { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+.nb-cal-agenda .nb-cal-day, .nb-cal-list .nb-cal-day { height: auto; min-height: 4.5rem; overflow: visible; flex-shrink: 0; padding: 0.75rem; }
+.nb-cal-agenda .nb-cal-day-list, .nb-cal-list .nb-cal-day-list { overflow: visible; }
+.nb-cal-agenda .nb-cal-day-label, .nb-cal-list .nb-cal-day-label { font-size: 0.8rem; margin-bottom: 0.55rem; }
+.nb-cal-card-content { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; min-width: 0; }
+.nb-cal-agenda .nb-cal-card, .nb-cal-list .nb-cal-card { padding: 0.6rem 0.7rem; white-space: normal; }
+.nb-cal-card-title { overflow-wrap: anywhere; font-size: 0.85rem; }
+.nb-cal-card-details { display: flex; flex-wrap: wrap; gap: 0.35rem 0.8rem; color: var(--nb-on-surface-variant); font-size: 0.72rem; font-weight: 500; }
+.nb-cal-card-phase { display: inline-flex; align-items: center; gap: 0.2rem; }
+.nb-cal-new-entry { align-self: flex-start; color: var(--color-nb-primary); font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.nb-cal-day.is-highlighted { animation: nb-cal-highlight 2.5s ease-out; }
+@keyframes nb-cal-highlight { from { background: color-mix(in srgb, var(--color-nb-primary) 20%, var(--nb-surface-lowest)); } }
+@media (prefers-reduced-motion: reduce) { .nb-cal-day.is-highlighted { animation: none; outline: 2px solid var(--color-nb-primary); } }
+@media (min-width: 768px) { .nb-cal-agenda .nb-cal-day { flex-direction: row; gap: 1rem; } .nb-cal-agenda .nb-cal-day-label { width: 12rem; margin: 0; } }
+
+.nb-cal-today-label { margin-left: 0.5rem; color: var(--color-nb-primary); font-weight: 700; }
+.nb-cal-phase-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; color: var(--nb-on-surface-variant); font-size: 0.65rem; }
+.nb-cal-phase-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; }

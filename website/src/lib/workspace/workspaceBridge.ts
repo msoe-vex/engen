@@ -1,5 +1,6 @@
 "use client";
 
+import toast from "react-hot-toast";
 import { cloudApi } from "@/lib/api/api";
 import { workspaceState } from "@/lib/workspace/workspaceState";
 import {
@@ -52,12 +53,17 @@ async function cloudReorderCalendarEntry(
   without.splice(insertAt, 0, movedId);
   const date = targetDate === "__undated__" ? "" : targetDate;
 
-  await cloudApi.reorderEntries(orgId, notebookId, {
-    mode: "day",
-    orderedIds: without,
-    date,
-  });
-  refresh();
+  try {
+    await cloudApi.reorderEntries(orgId, notebookId, {
+      mode: "day",
+      orderedIds: without,
+      date,
+    });
+  } catch {
+    toast.error("Could not move entry. Please try again.");
+  } finally {
+    refresh();
+  }
 }
 
 function cloudNavigateTo(
@@ -73,7 +79,7 @@ function cloudNavigateTo(
   if (path.includes("/calendar") || path.includes("/schedule") || path.endsWith("calendar")) {
     const date = params.date || workspaceState.calendarCursor || todayYmd();
     const view =
-      params.view === "week" ? "week" : params.view === "month" ? "month" : workspaceState.calendarMode || "month";
+      params.view === "week" || params.view === "month" || params.view === "list" ? params.view : workspaceState.calendarMode || "month";
     workspaceState.setCalendar(date, view);
     go(`${basePath}/schedule?date=${encodeURIComponent(date)}&view=${view}`);
     return;
@@ -111,7 +117,7 @@ function cloudNavigateTo(
   if (params.date || params.view) {
     const date = params.date || workspaceState.calendarCursor || todayYmd();
     const view =
-      params.view === "week" ? "week" : params.view === "month" ? "month" : workspaceState.calendarMode || "month";
+      params.view === "week" || params.view === "month" || params.view === "list" ? params.view : workspaceState.calendarMode || "month";
     workspaceState.setCalendar(date, view);
     go(`${basePath}/schedule?date=${encodeURIComponent(date)}&view=${view}`);
   }

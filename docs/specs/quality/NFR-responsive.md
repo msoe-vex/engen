@@ -18,7 +18,7 @@ Related: [NFR-accessibility](./NFR-accessibility.md), FR-notebooks, FR-explorer,
 - Explorer: full-screen list or overlay drawer on phone; the drawer slides and its backdrop fades unless reduced motion is requested, returning focus to its opener when closed. Larger viewports use a resizable, animated `PanelGroup` that keeps the entry editor mounted when the list collapses.
 - Entry editor: the title and entry-list button have their own row on mobile, above the view and entry actions; the format toolbar pans horizontally (`FORMAT_TOOLBAR_*`); comments overlay as a drawer on narrow (`entryCommentsAsideClass`) instead of a fixed `w-72` rail.
 - Layout class contracts live in `website/src/lib/notebook/mobileLayout.ts` (unit-tested).
-- Calendar week mode on narrow (existing `matchMedia`).
+- Calendar month, week agenda, and list views adapt to narrow screens.
 - Compile / Share / Account shells tuned for narrow widths.
 - Home organization and recent notebook names, organization notebook names, and member names and titles wrap within their rows instead of truncating on narrow screens.
 - Notebook landing-page titles and subtitles wrap, including long unbroken names, within the space beside the entry sidebar.

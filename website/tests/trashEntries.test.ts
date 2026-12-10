@@ -1,13 +1,38 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudApi } from "../src/lib/api/api";
 import { showNotification } from "../src/components/overlays/Notification";
-import { trashEntries } from "../src/lib/notebook/trashItems";
+import { entryTrashKey, isEntryTrashPending, setEntryTrashPending, trashEntries } from "../src/lib/notebook/trashItems";
 
 vi.mock("../src/lib/api/api", () => ({ cloudApi: { deleteEntry: vi.fn(), restoreEntry: vi.fn() } }));
 vi.mock("../src/components/overlays/Notification", () => ({ showNotification: vi.fn() }));
 
 describe("entry Trash undo", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
+
+  it("keeps an open entry in transition until navigation after a successful delete", async () => {
+    vi.stubGlobal("window", { location: { pathname: "/org/org/notebook/nb/entry/a" } });
+    let resolveDelete!: (value: { ok: boolean }) => void;
+    vi.mocked(cloudApi.deleteEntry).mockReturnValue(new Promise((resolve) => { resolveDelete = resolve; }));
+    const key = entryTrashKey("org", "nb", "a");
+    const operation = trashEntries("org", "nb", [{ id: "a", title: "First" }], vi.fn(), vi.fn());
+    expect(isEntryTrashPending(key)).toBe(true);
+    resolveDelete({ ok: true });
+    await operation;
+    expect(isEntryTrashPending(key)).toBe(true);
+    setEntryTrashPending(key, false);
+    expect(isEntryTrashPending(key)).toBe(false);
+  });
+
+  it("clears the open entry transition after a failed or already-trashed delete", async () => {
+    vi.stubGlobal("window", { location: { pathname: "/org/org/notebook/nb/entry/a" } });
+    const key = entryTrashKey("org", "nb", "a");
+    vi.mocked(cloudApi.deleteEntry).mockRejectedValueOnce(new Error("offline"));
+    await trashEntries("org", "nb", [{ id: "a", title: "First" }], vi.fn(), vi.fn());
+    expect(isEntryTrashPending(key)).toBe(false);
+    vi.mocked(cloudApi.deleteEntry).mockResolvedValueOnce({ ok: true, alreadyTrashed: true });
+    await trashEntries("org", "nb", [{ id: "a", title: "First" }], vi.fn(), vi.fn());
+    expect(isEntryTrashPending(key)).toBe(false);
+  });
 
   it("offers undo only for entries successfully moved in a partial bulk failure", async () => {
     vi.mocked(cloudApi.deleteEntry).mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(new Error("offline"));

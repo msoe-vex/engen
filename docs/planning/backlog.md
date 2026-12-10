@@ -11,7 +11,7 @@
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |
 | --- | --- | --- |
-| [#90](https://github.com/msoe-vex/engen/issues/90) | Prevent collaboration data loss across instances | [90-collab-instance-sync.md](./issues/90-collab-instance-sync.md) |
+| [#93](https://github.com/msoe-vex/engen/issues/93) | Audit delayed callbacks and replace timing workarounds | [93-audit-delayed-callbacks.md](./issues/93-audit-delayed-callbacks.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
