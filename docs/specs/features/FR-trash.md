@@ -20,7 +20,7 @@ Notebook writers may trash, restore, and purge entries, rubrics, grades, and pub
 - Trashed entries and rubrics expose Restore and Delete permanently through the same overflow and right-click menus; actions are unavailable while the notebook is archived.
 - `/orgs/:orgId/notebooks/:notebookId/trash` — filter by type, name, and deletion-date range; Restore; Delete forever; Empty trash. Empty trash includes items hidden by filters.
 - Notebook section nav includes **Trash**
-- Opening a trashed entry URL shows restore / open Trash (editor disabled)
+- Opening a trashed entry URL shows restore / open Trash (editor disabled). Trashing the currently open entry shows a transition until navigation; failed operations return to the entry.
 - Trashed entries hidden from explorer, calendar/compile metadata, and ZIP export
 - Trashing a publication updates the active/latest version and existing links as version deletion did; its notification explains that Undo restores the PDF but does not republish it or undo link changes. Trashed publications do not count toward the saved-version limit, and restoring one is allowed even if that temporarily exceeds the limit. Running grades cannot be trashed until their job completes.
 - Permanent purge removes entry TipTap/Yjs and metadata, rubric source and metadata, grade metadata, or publication PDF and metadata.

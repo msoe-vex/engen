@@ -43,13 +43,18 @@ docs/              # Architecture, requirements, reference, guides
 
 Full steps: **[docs/guides/local-development.md](docs/guides/local-development.md)**.
 
+Terminal 1 — start emulators & backend services
+
 ```bash
-# Terminal 1 — start emulators & backend services
 cd infra
 docker compose -f docker-compose.yml up --build core collab compile judge mailpit
+```
 
-# Terminal 2 — start Next.js website
-cd website && npm install && npm run dev
+Terminal 2 — start Next.js website
+
+```bash
+cd website
+npm install && npm run dev
 ```
 
 Open **http://localhost:3000**.

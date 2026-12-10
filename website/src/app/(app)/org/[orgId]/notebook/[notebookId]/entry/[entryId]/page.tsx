@@ -32,6 +32,7 @@ import {
 import { showNotification } from "@/components/overlays/Notification";
 import { cloudApi } from "@/lib/api/api";
 import { useEntryActions } from "@/components/notebook/useEntryActions";
+import { entryTrashKey, isEntryTrashPending, setEntryTrashPending, subscribeEntryTrash } from "@/lib/notebook/trashItems";
 import { getEditorChrome, getEditorChromeServerSnapshot, patchEditorChrome, subscribeEditorChrome } from "@/lib/workspace/editorChromeStore";
 import { formatCloudError } from "@/lib/api/errors";
 import { getIdToken } from "@/lib/auth/client";
@@ -74,6 +75,9 @@ export default function EntryPage() {
     openMobileExplorer,
   } = useNotebookWorkspace();
   const entryActions = useEntryActions();
+  const trashKey = entryTrashKey(orgId, notebookId, entryId);
+  const trashPending = useSyncExternalStore(subscribeEntryTrash, () => isEntryTrashPending(trashKey), () => false);
+  useEffect(() => () => setEntryTrashPending(trashKey, false), [trashKey]);
   const meta = entries[entryId];
   const docName = collabDocName(orgId, notebookId, entryId);
   const basePath = `/org/${orgId}/notebook/${notebookId}`;
@@ -331,6 +335,10 @@ export default function EntryPage() {
         <LoadingBlock label="Loading entry…" />
       </div>
     );
+  }
+
+  if (trashPending) {
+    return <div className="flex h-full items-center justify-center" role="status">Moving entry to Trash…</div>;
   }
 
   if (!meta) {

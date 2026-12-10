@@ -169,7 +169,7 @@ const RichTextArea = ({
     CommentAnchor,
     CustomSuperscript,
     CustomSubscript,
-    ImageWithCaption.configure({ inline: false, allowBase64: true, dbName }),
+    ImageWithCaption.configure({ inline: false, allowBase64: true, dbName, onImageUpload } as Record<string, unknown>),
     TableWithCaption.configure({ resizable: true }),
     TableRow,
     RestrictedTableHeader,
@@ -496,6 +496,7 @@ const RichTextArea = ({
     }
   };
 
+  const editorRef = useRef<ReturnType<typeof useEditor>>(null);
   const handleImageFile = (file: File) => {
     const reader = new FileReader();
     reader.onload = async () => {
@@ -510,7 +511,8 @@ const RichTextArea = ({
         }
       }
 
-      if (editor?.isActive('tableCell') || editor?.isActive('tableHeader')) {
+      const activeEditor = editorRef.current;
+      if (activeEditor?.isActive('tableCell') || activeEditor?.isActive('tableHeader')) {
         // Prevent image insertion inside tables as LaTeX cannot render them
         return;
       }
@@ -545,13 +547,13 @@ const RichTextArea = ({
       workspaceState.assetCache.set(originalPath, dataUrl);
       workspaceState.assetCache.set(newPath, compressed.dataUrl);
 
-      if (editor?.state.selection instanceof NodeSelection) {
-        editor.chain().focus().insertContentAt(editor.state.selection.to, {
+      if (activeEditor?.state.selection instanceof NodeSelection) {
+        activeEditor.chain().focus().insertContentAt(activeEditor.state.selection.to, {
           type: "image",
           attrs: imageAttrs,
         }).run();
       } else {
-        editor?.chain().focus().insertContent({
+        activeEditor?.chain().focus().insertContent({
           type: "image",
           attrs: imageAttrs,
         }).run();
@@ -718,6 +720,7 @@ const RichTextArea = ({
   }, isCollab ? [collaborationDoc, collaborationField] : undefined);
 
   useEffect(() => {
+    editorRef.current = editor;
     if (editor && onEditorInit) {
       onEditorInit(editor);
     }

@@ -19,7 +19,8 @@ function SchedulePageInner() {
       searchParams.get("date") ||
       workspaceState.calendarCursor ||
       getLocalDateString();
-    const view = searchParams.get("view") === "week" ? "week" : "month";
+    const requestedView = searchParams.get("view");
+    const view = requestedView === "week" || requestedView === "list" ? requestedView : "month";
     workspaceState.setCalendar(date, view);
 
     if (!searchParams.get("date") || !searchParams.get("view")) {

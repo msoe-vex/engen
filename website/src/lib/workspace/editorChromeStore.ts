@@ -13,6 +13,16 @@ export type EditorPeer = {
   color: string;
 };
 
+/** Resolve identity from the same credential priority as getIdToken, without publishing a token. */
+export function editorPresenceIdentity(user: { id?: string; name?: string | null; email?: string | null } | undefined, devToken: string | null) {
+  if (devToken) {
+    const token = devToken.trim();
+    const id = token === "service-admin" ? token : token.includes("|") ? token.split("|")[0] : "";
+    return { id: id || undefined, name: id || "Editor" };
+  }
+  return { id: user?.id || undefined, name: user?.name || user?.email || "Editor" };
+}
+
 /** Group known accounts without merging unrelated legacy sessions with matching names. */
 export function uniqueEditorPeers(peers: EditorPeer[], localUserId?: string): EditorPeer[] {
   const seen = new Set<string>();

@@ -44,7 +44,7 @@ const handlers: CloudHandlers = {
 class CloudWorkspaceState {
   metadata: NotebookMetadata = EMPTY_METADATA;
   isInitialized = false;
-  calendarMode: "month" | "week" = "month";
+  calendarMode: "month" | "week" | "list" = "month";
   calendarCursor = "";
   assetCache = new Map<string, string>();
 
@@ -67,7 +67,7 @@ class CloudWorkspaceState {
     this.notifyStateChange();
   }
 
-  setCalendar(cursor: string, mode: "month" | "week") {
+  setCalendar(cursor: string, mode: "month" | "week" | "list") {
     this.calendarCursor = cursor;
     this.calendarMode = mode;
     this.notifyStateChange();

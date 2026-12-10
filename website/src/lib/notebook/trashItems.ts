@@ -3,6 +3,23 @@ import { cloudApi } from "@/lib/api/api";
 
 type TrashItem = { id: string; title: string };
 
+const pendingOpenEntries = new Set<string>();
+const trashListeners = new Set<() => void>();
+
+export function entryTrashKey(orgId: string, notebookId: string, entryId: string) {
+  return JSON.stringify([orgId, notebookId, entryId]);
+}
+export function isEntryTrashPending(key: string) { return pendingOpenEntries.has(key); }
+export function subscribeEntryTrash(listener: () => void) {
+  trashListeners.add(listener);
+  return () => { trashListeners.delete(listener); };
+}
+export function setEntryTrashPending(key: string, pending: boolean) {
+  if (pending === pendingOpenEntries.has(key)) return;
+  if (pending) pendingOpenEntries.add(key); else pendingOpenEntries.delete(key);
+  trashListeners.forEach((listener) => listener());
+}
+
 /** Move items independently so Undo covers only those this action actually trashed. */
 export async function trashItems(
   items: TrashItem[],
@@ -34,6 +51,16 @@ export async function trashItems(
   return deleted.map(({ id }) => id);
 }
 
-export function trashEntries(orgId: string, notebookId: string, entries: TrashItem[], refresh: () => void, setError: (message: string) => void) {
-  return trashItems(entries, (id) => cloudApi.deleteEntry(orgId, notebookId, id), (id) => cloudApi.restoreEntry(orgId, notebookId, id), refresh, setError, { singular: "Entry", plural: "entries" });
+export async function trashEntries(orgId: string, notebookId: string, entries: TrashItem[], refresh: () => void, setError: (message: string) => void) {
+  const openEntry = typeof window === "undefined" ? undefined : entries.find(({ id }) => window.location.pathname === `/org/${orgId}/notebook/${notebookId}/entry/${id}`);
+  const key = openEntry && entryTrashKey(orgId, notebookId, openEntry.id);
+  if (key) setEntryTrashPending(key, true);
+  try {
+    const deleted = await trashItems(entries, (id) => cloudApi.deleteEntry(orgId, notebookId, id), (id) => cloudApi.restoreEntry(orgId, notebookId, id), refresh, setError, { singular: "Entry", plural: "entries" });
+    if (key && !deleted.includes(openEntry!.id)) setEntryTrashPending(key, false);
+    return deleted;
+  } catch (error) {
+    if (key) setEntryTrashPending(key, false);
+    throw error;
+  }
 }
