@@ -718,9 +718,9 @@ const RichTextArea = ({
       },
     },
   }, isCollab ? [collaborationDoc, collaborationField] : undefined);
-  editorRef.current = editor;
 
   useEffect(() => {
+    editorRef.current = editor;
     if (editor && onEditorInit) {
       onEditorInit(editor);
     }
