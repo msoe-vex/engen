@@ -4,20 +4,16 @@ import "./globals.css";
 
 const inter = localFont({
   src: [
-    { path: "../../public/notebook-template/fonts/inter/Inter-Regular.otf", weight: "400", style: "normal" },
-    { path: "../../public/notebook-template/fonts/inter/Inter-Bold.otf", weight: "700", style: "normal" },
-    { path: "../../public/notebook-template/fonts/inter/Inter-Italic.otf", weight: "400", style: "italic" },
-    { path: "../../public/notebook-template/fonts/inter/Inter-BoldItalic.otf", weight: "700", style: "italic" },
+    { path: "./fonts/inter/InterVariable.woff2", weight: "100 900", style: "normal" },
+    { path: "./fonts/inter/InterVariable-Italic.woff2", weight: "100 900", style: "italic" },
   ],
   variable: "--font-inter",
   display: "swap",
 });
 
 const inconsolata = localFont({
-  src: [
-    { path: "../../public/notebook-template/fonts/inconsolata/Inconsolata-Regular.otf", weight: "400" },
-    { path: "../../public/notebook-template/fonts/inconsolata/Inconsolata-Bold.otf", weight: "700" },
-  ],
+  src: "./fonts/inconsolata/Inconsolata-Variable.ttf",
+  weight: "200 900",
   variable: "--font-inconsolata",
   display: "swap",
 });

@@ -26,7 +26,7 @@ Job types: `compile` (shipped), `judge` (shipped — Python LangGraph worker via
 
 - Local: include `pubsub` + `compile` / `judge` pull workers in Compose; Compile button uses the server job path only (no browser fallback).
 - Prod: same topics/subs; workers pull (see ADR-008). Same UI and job docs.
-- Template source: repo-root `notebook/` submodule, bundled into the compile worker image (and `website` `bundle:template` for editor default templates only).
+- Template source: `services/compile/template`, bundled into the compile worker image. The website retains its own bundled fonts.
 
 ## Alternatives considered
 

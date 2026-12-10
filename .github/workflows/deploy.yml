@@ -66,8 +66,6 @@ jobs:
       GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - id: auth
         uses: google-github-actions/auth@v2

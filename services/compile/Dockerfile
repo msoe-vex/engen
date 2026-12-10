@@ -32,9 +32,8 @@ RUN npm --prefix shared-pkg install --ignore-scripts \
 COPY services/compile/tsconfig.json ./
 COPY services/compile/src ./src
 
-# Notebook template (sty + fonts). Prefer bundled public copy when present.
-COPY notebook/main.tex notebook/notebook.sty /app/template/
-COPY notebook/fonts /app/template/fonts
+# The compile service owns the PDF template and fonts.
+COPY services/compile/template /app/template
 
 ENV TEMPLATE_DIR=/app/template
 ENV CORE_API_URL=http://core:8080

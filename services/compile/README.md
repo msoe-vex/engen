@@ -2,6 +2,8 @@
 
 On-demand XeLaTeX worker for notebook PDFs (`job type: compile`). Talks to Core over internal APIs; the website never calls this service directly.
 
+The worker's `template/` directory owns the PDF's `main.tex`, `notebook.sty`, and fonts. The worker copies these files into each compile workspace; an optional `TEMPLATE_DIR` environment variable overrides the bundled template.
+
 See [ADR-006](../../docs/02-architecture/decisions/ADR-006-compile-job.md) and [ADR-008](../../docs/02-architecture/decisions/ADR-008-job-dispatch-evolution.md).
 
 ## Modes

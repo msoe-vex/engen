@@ -20,8 +20,6 @@ function resolveTemplateDir(): string {
   if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
   const candidates = [
     path.resolve(__dirname, "../template"),
-    path.resolve(__dirname, "../../../notebook"),
-    path.resolve(__dirname, "../../../website/public/notebook-template"),
   ];
   for (const c of candidates) {
     if (fs.existsSync(path.join(c, "main.tex")) && fs.existsSync(path.join(c, "notebook.sty"))) {
