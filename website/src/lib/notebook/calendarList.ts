@@ -35,3 +35,10 @@ export async function createCalendarEntry(
     onError();
   }
 }
+
+/** Drop index is measured against other rows, excluding the dragged row. */
+export function calendarInsertionIndex(midpoints: number[], y: number | null): number {
+  if (y == null) return midpoints.length;
+  const index = midpoints.findIndex((midpoint) => y < midpoint);
+  return index < 0 ? midpoints.length : index;
+}

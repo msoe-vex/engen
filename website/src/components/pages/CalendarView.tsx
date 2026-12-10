@@ -5,6 +5,7 @@ import type { MouseEvent as ReactMouseEvent } from "react";
 import {
   DndContext,
   DragEndEvent,
+  DragMoveEvent,
   DragOverEvent,
   DragOverlay,
   pointerWithin,
@@ -36,7 +37,7 @@ import { useAppDndSensors } from "@/lib/dnd/dndSensors";
 import { useEntryActions } from "@/components/notebook/useEntryActions";
 import { cloudApi } from "@/lib/api/api";
 import toast from "react-hot-toast";
-import { calendarListDates, calendarPhaseIndicators, createCalendarEntry } from "@/lib/notebook/calendarList";
+import { calendarListDates, calendarPhaseIndicators, calendarInsertionIndex, createCalendarEntry } from "@/lib/notebook/calendarList";
 
 const UNDATED = "__undated__";
 const MONTHS = [
@@ -93,7 +94,7 @@ const calendarCollision: CollisionDetection = (args) => {
   return [];
 };
 
-function pointerY(event: DragEndEvent): number | null {
+function pointerY(event: DragEndEvent | DragMoveEvent): number | null {
   const translated = event.active.rect.current.translated;
   if (translated) return translated.top + translated.height / 2;
   const src = event.activatorEvent;
@@ -106,13 +107,13 @@ function insertIndexFromPointer(dateKey: string, ids: string[], movedId: string,
   if (y == null || others.length === 0) return others.length;
   const root = document.querySelector(`[data-cal-day="${CSS.escape(dateKey)}"]`);
   if (!root) return others.length;
-  for (let i = 0; i < others.length; i++) {
-    const el = root.querySelector(`[data-cal-entry="${CSS.escape(others[i])}"]`);
-    if (!el) continue;
+  const midpoints = others.map((id) => {
+    const el = root.querySelector(`[data-cal-entry="${CSS.escape(id)}"]`);
+    if (!el) return Number.POSITIVE_INFINITY;
     const rect = el.getBoundingClientRect();
-    if (y < rect.top + rect.height / 2) return i;
-  }
-  return others.length;
+    return rect.top + rect.height / 2;
+  });
+  return calendarInsertionIndex(midpoints, y);
 }
 
 interface CardProps {
@@ -214,6 +215,7 @@ function DayColumn({
   disabled = false,
   highlighted = false,
   onNewEntry,
+  insertion,
 }: {
   dateKey: string;
   label: string;
@@ -229,12 +231,14 @@ function DayColumn({
   disabled?: boolean;
   highlighted?: boolean;
   onNewEntry?: () => void;
+  insertion?: { index: number; movedId: string };
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: `day:${dateKey}`,
     data: { date: dateKey, type: "day" },
     disabled,
   });
+  const otherIds = insertion ? ids.filter((id) => id !== insertion.movedId) : [];
   return (
     <div
       ref={setNodeRef}
@@ -248,8 +252,8 @@ function DayColumn({
       </div>
       <div className="nb-cal-day-list">
         {ids.map((id) => (
+          <div key={id} className={`nb-cal-insertion-row ${insertion && id !== insertion.movedId && otherIds.indexOf(id) === insertion.index ? "has-insertion-before" : ""} ${insertion && id !== insertion.movedId && otherIds.indexOf(id) === insertion.index - 1 && insertion.index === otherIds.length ? "has-insertion-after" : ""}`}>
           <SortableCard
-            key={id}
             id={id}
             title={cards[id]?.title || ""}
             color={cards[id]?.color}
@@ -262,7 +266,9 @@ function DayColumn({
             items={getEntryMenuItems(id)}
             disabled={disabled}
           />
+          </div>
         ))}
+        {insertion && ids.every((id) => id === insertion.movedId) && <div className="nb-cal-insertion-empty" aria-hidden="true" />}
         {onNewEntry && <button type="button" className="nb-cal-new-entry" onClick={onNewEntry}>+ New entry</button>}
       </div>
     </div>
@@ -509,6 +515,7 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
   const [creatingEntry, setCreatingEntry] = useState(false);
   const creatingEntryRef = useRef(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [insertion, setInsertion] = useState<{ date: string; index: number; movedId: string } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerDate, setPickerDate] = useState(() => new Date());
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -663,7 +670,7 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
     navTimerRef.current = setTimeout(tick, NAV_DWELL_MS);
   };
 
-  const resolveDrop = (event: DragEndEvent): { date: string; index: number } | null => {
+  const resolveDrop = (event: DragEndEvent | DragMoveEvent): { date: string; index: number } | null => {
     const overId = event.over?.id != null ? String(event.over.id) : "";
     if (!overId || overId.startsWith("nav:")) return null;
     const movedId = String(event.active.id);
@@ -686,6 +693,7 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
     const movedId = String(event.active.id);
     clearNavTimer();
     setActiveId(null);
+    setInsertion(null);
     const drop = resolveDrop(event);
     if (!drop) return;
     const destKey = drop.date;
@@ -795,6 +803,7 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
     return <DayColumn key={key} dateKey={key} label={formatEntryDate(key)} isToday={key === today}
       ids={byDate[key] || []} cards={cards} onOpen={openEntry} onHover={handleHover}
       onEntryContextMenu={handleEntryContextMenu} getEntryMenuItems={entryMenuItems} disabled={isArchived}
+      insertion={insertion?.date === key ? insertion : undefined}
       onNewEntry={!isArchived ? () => void createEntryForDate(key) : undefined} />;
   };
 
@@ -814,8 +823,12 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
           setPickerOpen(false);
         }}
         onDragOver={isArchived ? undefined : handleDragOver}
+        onDragMove={isArchived ? undefined : (event) => {
+          const drop = resolveDrop(event);
+          setInsertion(drop ? { ...drop, movedId: String(event.active.id) } : null);
+        }}
         onDragEnd={isArchived ? undefined : handleDragEnd}
-        onDragCancel={() => { clearNavTimer(); setActiveId(null); }}
+        onDragCancel={() => { clearNavTimer(); setActiveId(null); setInsertion(null); }}
       >
       <header className="nb-cal-header">
         <div className="flex items-center gap-3">
@@ -879,10 +892,15 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
           <CalNavButton navId="nav:next" label="Next" onClick={() => shift(1)} disabled={isArchived}>
             <ChevronRight size={16} />
           </CalNavButton>
-          <button type="button" className="nb-cal-today" onClick={() => { commitView(mode, new Date()); setPickerOpen(false); }}>
-            Today
-          </button>
           </>}
+          <button type="button" className="nb-cal-today" onClick={() => {
+            const now = new Date();
+            if (mode === "list" && selectedDate === toYmd(now)) {
+              scrollRef.current?.querySelector<HTMLElement>(`[data-cal-day="${CSS.escape(selectedDate)}"]`)?.scrollIntoView({ block: "start" });
+            }
+            commitView(mode, now);
+            setPickerOpen(false);
+          }}>Today</button>
           <div className="nb-cal-toggle" role="tablist" aria-label="Calendar view">
             <button type="button" role="tab" aria-selected={mode === "month"} className={mode === "month" ? "is-active" : ""} onClick={() => { commitView("month", cursor); setPickerOpen(false); }}>
               <LayoutGrid size={14} /> <span className="nb-cal-toggle-label">Month</span>
@@ -911,13 +929,13 @@ export default function CalendarView({ onClose }: { onClose?: () => void }) {
         {mode === "list" ? (
           <div ref={scrollRef} className="nb-cal-list" aria-label="Entries by date">
             {listDates.length === 0 ? <p className="text-sm text-nb-on-surface-variant">No entries to display.</p> : listDates.map((key) => (
-              <DayColumn key={key} dateKey={key} label={key === UNDATED ? "Undated" : formatEntryDate(key)} ids={byDate[key] || []} cards={cards} onOpen={openEntry} onHover={handleHover} onEntryContextMenu={handleEntryContextMenu} getEntryMenuItems={entryMenuItems} disabled={isArchived} isToday={key === today} highlighted={key === selectedDate} onNewEntry={key !== UNDATED && !isArchived ? () => void createEntryForDate(key) : undefined} />
+              <DayColumn key={key} dateKey={key} label={key === UNDATED ? "Undated" : formatEntryDate(key)} ids={byDate[key] || []} cards={cards} onOpen={openEntry} onHover={handleHover} onEntryContextMenu={handleEntryContextMenu} getEntryMenuItems={entryMenuItems} disabled={isArchived} insertion={insertion?.date === key ? insertion : undefined} isToday={key === today} highlighted={key === selectedDate} onNewEntry={key !== UNDATED && !isArchived ? () => void createEntryForDate(key) : undefined} />
             ))}
           </div>
         ) : mode === "week" ? (
           <div className="nb-cal-agenda" aria-label="Week agenda">
             {weekDays.map(renderDay)}
-            {(byDate[UNDATED] || []).length > 0 && <DayColumn dateKey={UNDATED} label="Undated" ids={byDate[UNDATED]} cards={cards} onOpen={openEntry} onHover={handleHover} onEntryContextMenu={handleEntryContextMenu} getEntryMenuItems={entryMenuItems} disabled={isArchived} />}
+            {(byDate[UNDATED] || []).length > 0 && <DayColumn dateKey={UNDATED} label="Undated" ids={byDate[UNDATED]} cards={cards} onOpen={openEntry} onHover={handleHover} onEntryContextMenu={handleEntryContextMenu} getEntryMenuItems={entryMenuItems} disabled={isArchived} insertion={insertion?.date === UNDATED ? insertion : undefined} />}
           </div>
         ) : <>
           <div className="nb-cal-weekdays">

@@ -1784,8 +1784,15 @@ pre[class*="language-"],
 .nb-cal-day.is-highlighted { animation: nb-cal-highlight 2.5s ease-out; }
 @keyframes nb-cal-highlight { from { background: color-mix(in srgb, var(--color-nb-primary) 20%, var(--nb-surface-lowest)); } }
 @media (prefers-reduced-motion: reduce) { .nb-cal-day.is-highlighted { animation: none; outline: 2px solid var(--color-nb-primary); } }
-@media (min-width: 768px) { .nb-cal-agenda .nb-cal-day { flex-direction: row; gap: 1rem; } .nb-cal-agenda .nb-cal-day-label { width: 12rem; margin: 0; } }
 
 .nb-cal-today-label { margin-left: 0.5rem; color: var(--color-nb-primary); font-weight: 700; }
 .nb-cal-phase-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; color: var(--nb-on-surface-variant); font-size: 0.65rem; }
 .nb-cal-phase-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
+
+.nb-cal-insertion-row { position: relative; }
+.nb-cal-insertion-row.has-insertion-before::before,
+.nb-cal-insertion-row.has-insertion-after::after,
+.nb-cal-insertion-empty { content: ""; display: block; height: 3px; border-radius: 2px; background: var(--color-nb-primary); pointer-events: none; }
+.nb-cal-insertion-row.has-insertion-before::before, .nb-cal-insertion-row.has-insertion-after::after { position: absolute; left: 0; right: 0; z-index: 2; }
+.nb-cal-insertion-row.has-insertion-before::before { top: -3px; }
+.nb-cal-insertion-row.has-insertion-after::after { bottom: -3px; }

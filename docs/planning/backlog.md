@@ -28,7 +28,6 @@
 | [#26](https://github.com/msoe-vex/engen/issues/26) | Switch LaTeX engine to LuaLaTeX | [26-switch-to-lualatex.md](./issues/26-switch-to-lualatex.md) |
 | [#27](https://github.com/msoe-vex/engen/issues/27) | Entry Tagging & Conditional Notebook Generation | [27-entry-tagging.md](./issues/27-entry-tagging.md) |
 | [#49](https://github.com/msoe-vex/engen/issues/49) | Offline editing & collab desync support | [49-offline-editing-collab-desync-support.md](./issues/49-offline-editing-collab-desync-support.md) |
-| [#50](https://github.com/msoe-vex/engen/issues/50) | Calendar chronological list view | [50-calendar-chronological-list-view.md](./issues/50-calendar-chronological-list-view.md) |
 
 ## P5 — Integrations & New Services
 | Issue | Title | Details |

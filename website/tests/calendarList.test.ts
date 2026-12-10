@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { calendarListDates, calendarPhaseIndicators, createCalendarEntry } from "@/lib/notebook/calendarList";
+import { calendarListDates, calendarPhaseIndicators, calendarInsertionIndex, createCalendarEntry } from "@/lib/notebook/calendarList";
 
 describe("calendar list dates", () => {
   it("orders populated dates newest first and puts undated last", () => {
@@ -52,5 +52,15 @@ describe("calendar entry creation", () => {
     expect(setCreating.mock.calls).toEqual([[true], [false]]);
     expect(open).not.toHaveBeenCalled();
     expect(onError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("calendar insertion position", () => {
+  it("places the marker before, between, or after other rows", () => {
+    expect(calendarInsertionIndex([10, 30, 50], 5)).toBe(0);
+    expect(calendarInsertionIndex([10, 30, 50], 20)).toBe(1);
+    expect(calendarInsertionIndex([10, 30, 50], 60)).toBe(3);
+    expect(calendarInsertionIndex([], 5)).toBe(0);
+    expect(calendarInsertionIndex([10], null)).toBe(1);
   });
 });
