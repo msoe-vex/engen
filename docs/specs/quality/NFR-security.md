@@ -22,7 +22,7 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 - Accept expired invite → 400
 - Firestore client SDK write from browser → denied by rules
 - Org member cannot create notebook / PATCH settings → 403
-- Compile worker XeLaTeX runs with `-no-shell-escape`
+- Compile worker LuaLaTeX runs with `-no-shell-escape`
 
 ## Gaps
 
@@ -40,7 +40,7 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 - Rate limits on auth session, invites, secondary-email send, compile/judge enqueue
 - Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`
 - 5xx responses do not echo internal exception messages
-- XeLaTeX: `-no-shell-escape` (#47 S6)
+- LuaLaTeX: `-no-shell-escape` (#47 S6)
 - Per-service Cloud Run SAs (`infra/terraform/iam.tf`) — #47 S3
 - BYOK outbound `baseUrl` SSRF guard (`assertSafeOutboundUrl`) — #47 S7
 

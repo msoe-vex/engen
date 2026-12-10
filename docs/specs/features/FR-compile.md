@@ -5,7 +5,7 @@ Related: [api-contracts jobs](../../03-reference/api-contracts.md), [ADR-006](..
 
 ## Summary
 
-Per-entry LaTeX source preview and **server XeLaTeX jobs** produce the notebook PDF. Successful compile always mints a **new version** (`latestExportId` + `latest.pdf` alias). Up to **`MAX_COMPILE_EXPORTS` (10)** versions are retained; at the limit, compile returns **409** until the user deletes an older PDF — [FR-public-notebook](./FR-public-notebook.md).
+Per-entry LaTeX source preview and **server LuaLaTeX jobs** produce the notebook PDF. Successful compile always mints a **new version** (`latestExportId` + `latest.pdf` alias). Up to **`MAX_COMPILE_EXPORTS` (10)** versions are retained; at the limit, compile returns **409** until the user deletes an older PDF — [FR-public-notebook](./FR-public-notebook.md).
 
 ## Actors and permissions
 
@@ -26,7 +26,7 @@ Notebook accessors. Share-link publish/revoke: org admin/owner (from the Compile
 - [x] At most 10 versions retained; further compiles blocked until a version is deleted
 - [x] Compile uses the single compressed image assets (no quality/original picker)
 - [x] Split / LaTeX modes update live from editor content + metadata
-- [x] Server XeLaTeX only — no in-browser BusyTeX / WASM fallback
+- [x] Server LuaLaTeX only — no in-browser BusyTeX / WASM fallback
 - [x] Compile UI shows current-status-only progress (percent + single status line; no rolling stage log)
 
 ## Data and APIs
@@ -43,4 +43,4 @@ Notebook accessors. Share-link publish/revoke: org admin/owner (from the Compile
 ## Non-goals
 
 - Running full TeX inside a Core request (timeouts / memory)
-- In-browser BusyTeX / WASM TeX Live (removed; server XeLaTeX only)
+- In-browser BusyTeX / WASM TeX Live (removed; server LuaLaTeX only)

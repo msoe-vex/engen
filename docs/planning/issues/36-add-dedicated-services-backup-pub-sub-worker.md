@@ -4,4 +4,14 @@
 - **Status:** Open
 
 ## Details
-Lightweight Node/TS Pub/Sub worker (`min_instance_count = 0`) for large async ZIPs and GitHub/S3 backups behind `BackupTargetPort`.
+Add a dedicated async worker for notebook backup export and import. Core remains responsible for authorization, job state, and narrow storage access. Follow the [compile and backup modernization plan](../compile-modernization.md) and the [proposed backup and publication schema](../import-export-publication-schema.md).
+
+## Acceptance criteria
+
+- Keep saved versions as PDFs only. Generate portable LaTeX from the same current notebook snapshot as editable backup data; clearly distinguish it from historical saved PDFs.
+- Export a versioned, documented ZIP containing editable notebook metadata, entry content, referenced assets, saved PDFs, and the current-state LaTeX source. Share identical assets where practical and report incomplete or unavailable artifacts explicitly.
+- Import supported new and legacy backups into the chosen notebook using documented last-write-wins behavior, validating the entire archive before applying it; restore editable metadata, TipTap content, and referenced assets only. Never restore or execute source files, PDFs, share links, or access controls.
+- Use existing async job progress and permission patterns; implement bounded streaming, cancellation/failure cleanup, retention, and retries without duplicated publication or cross-tenant access.
+- Test migration, round trips, concurrent compile/save/export, malicious ZIPs, asset sharing, and offline rebuilding of current-state source. Document user behavior, contracts, deployment and operations before closure.
+
+GitHub/S3 targets from the original proposal are deferred; this issue does not require them to deliver local ZIP backup/import.

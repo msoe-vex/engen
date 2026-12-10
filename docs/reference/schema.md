@@ -82,7 +82,7 @@ createdAt, updatedAt
 | Axis | Fields | Controlled in | Used by |
 | --- | --- | --- | --- |
 | Explorer tree | `folderId`, `explorerOrder`; folders `parentId`+`order` | File explorer DnD | Sidebar listing only |
-| Compile / calendar | `date`, then `order` | Calendar DnD (same day) | Server XeLaTeX / calendar entry order |
+| Compile / calendar | `date`, then `order` | Calendar DnD (same day) | Server LuaLaTeX / calendar entry order |
 
 Compile sort: `date` ascending → `order` ascending → `id`. Folder nesting never affects compile order.
 

@@ -22,7 +22,7 @@
 | [`website/`](../../website/README.md) | App UI; ZIP backup; orchestrates compile/judge jobs via Core | 3000 | Core REST/SSE, Collab WSS, BYOK providers |
 | [`services/core/`](../../services/core/README.md) | Auth, tenancy, metadata, assets, jobs, Vertex, internal APIs — [ADR-005](./decisions/ADR-005-genai-in-core.md) | 8080 | Firestore, GCS, Auth, Vertex, workers |
 | [`services/collab/`](../../services/collab/README.md) | Yjs rooms; flush bodies to Core/GCS | 1234 | Core `/internal/collab/*` |
-| [`services/compile/`](../../services/compile/README.md) | XeLaTeX worker (`type=compile`) — [ADR-006](./decisions/ADR-006-compile-job.md) | 8090 | Core internal only |
+| [`services/compile/`](../../services/compile/README.md) | LuaLaTeX worker (`type=compile`) — [ADR-006](./decisions/ADR-006-compile-job.md) | 8090 | Core internal only |
 | [`services/judge/`](../../services/judge/README.md) | Python LangGraph judge (`type=judge`) — [ADR-007](./decisions/ADR-007-python-langgraph-judge.md) | 8091 | Core internal only |
 
 ```mermaid

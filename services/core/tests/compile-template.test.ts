@@ -20,7 +20,10 @@ describe("compile service template", () => {
           notebookId: "notebook",
           notebook: { id: "notebook", title: "Example notebook" },
           members: [],
-          entries: {},
+          entries: {
+            visible: { title: "Visible", tipTap: { type: "doc", content: [] } },
+            hidden: { title: "Hidden", hidden: true, tipTap: { type: "doc", content: [] } },
+          },
           assets: {},
         },
       });
@@ -28,8 +31,29 @@ describe("compile service template", () => {
       expect(readFileSync(path.join(workDir, "notebook.sty"))).toEqual(readFileSync(path.join(templateDir, "notebook.sty")));
       expect(readFileSync(path.join(workDir, "fonts/inter/Inter-Regular.otf"))).toEqual(readFileSync(path.join(templateDir, "fonts/inter/Inter-Regular.otf")));
       expect(readFileSync(path.join(workDir, "latex/team.tex"), "utf8")).toContain("Example notebook");
+      const entries = readFileSync(path.join(workDir, "latex/entries.tex"), "utf8");
+      expect(entries).toContain("visible.tex");
+      expect(entries).not.toContain("hidden.tex");
     } finally {
       rmSync(workDir, { recursive: true, force: true });
     }
   });
+});
+
+it("uses shared archive paths in generated source without writing outside the workspace", () => {
+  const workDir = mkdtempSync(path.join(os.tmpdir(), "engen-template-assets-"));
+  try {
+    buildWorkspace({
+      workDir,
+      templateDir: path.join(root, "services/compile/template"),
+      assetPaths: { image: "../assets/blobs/image.png" },
+      snapshot: {
+        orgId: "org", notebookId: "notebook", notebook: { id: "notebook" }, members: [],
+        assets: { image: { contentType: "image/png", bytes: Buffer.from("image") } },
+        entries: { entry: { tipTap: { type: "doc", content: [{ type: "image", attrs: { filePath: "cloud:image" } }] } } },
+      },
+    });
+    expect(readFileSync(path.join(workDir, "latex/entries/entry.tex"), "utf8")).toContain("../assets/blobs/image.png");
+    expect(readFileSync(path.join(workDir, "data/assets/image.png"), "utf8")).toBe("image");
+  } finally { rmSync(workDir, { recursive: true, force: true }); }
 });

@@ -138,7 +138,9 @@
 \ExplSyntaxOff
 
 % Load fonts from the /fonts/ path which will be mapped in the WASM engine
+\directlua{luaotfload.add_fallback("notebookemoji", {"Noto Color Emoji:mode=harf;"})}
 \setmainfont{Inter}[
+    RawFeature = {fallback=notebookemoji},
     Path = ./fonts/inter/,
     Extension = .otf,
     UprightFont = *-Regular,
@@ -148,6 +150,7 @@
 ]
 
 \setsansfont{Inter}[
+    RawFeature = {fallback=notebookemoji},
     Path = ./fonts/inter/,
     Extension = .otf,
     UprightFont = *-Regular,
@@ -157,6 +160,7 @@
 ]
 
 \setmonofont{Inconsolata}[
+    RawFeature = {fallback=notebookemoji},
     Path = ./fonts/inconsolata/,
     Extension = .otf,
     UprightFont = *-Regular,

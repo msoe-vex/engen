@@ -15,7 +15,7 @@ To keep idle hosting costs at **$0/month**, all 5 services run on **Cloud Run** 
 | `website` | `website/Dockerfile` | Next.js UI + Better Auth | Yes (`allUsers`) |
 | `core` | `services/core/Dockerfile` | Fastify API, RBAC, Metadata & Storage authority | Yes (`allUsers`) |
 | `collab` | `services/collab/Dockerfile` | Hocuspocus Yjs WebSocket server | Yes (`allUsers`) |
-| `compile` | `services/compile/Dockerfile` | LaTeX / XeLaTeX PDF compiler worker | No (Pub/Sub pull) |
+| `compile` | `services/compile/Dockerfile` | LaTeX / LuaLaTeX PDF compiler worker | No (Pub/Sub pull) |
 | `judge` | `services/judge/Dockerfile` | Python / LangGraph rubric & grading worker | No (Pub/Sub pull) |
 
 ### Supporting GCP Managed Resources
@@ -170,7 +170,7 @@ flowchart TD
         W1[website]
         W2[core]
         W3[collab]
-        W4[compile - XeLaTeX]
+        W4[compile - LuaLaTeX]
         W5[judge - LangGraph]
     end
     Build --> BuildWorkers

@@ -11,7 +11,7 @@ import {
   uploadCompileExport,
 } from "./coreClient.js";
 import { hydrateCompileSnapshot } from "./hydrateSnapshot.js";
-import { XELATEX_ARGS } from "./xelatexArgs.js";
+import { LATEX_ARGS } from "./latexArgs.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -38,20 +38,20 @@ function latexLogTail(workDir: string, maxChars = 2500): string {
   return slice.slice(-maxChars).trim();
 }
 
-function runXeLatex(workDir: string) {
-  const runs = Number(process.env.XELATEX_RUNS || 2);
+function runPdfCompiler(workDir: string) {
+  const runs = Number(process.env.LATEX_RUNS || 2);
   for (let i = 0; i < runs; i++) {
-    console.log(`[compile] xelatex pass ${i + 1}/${runs}…`);
+    console.log(`[compile] PDF pass ${i + 1}/${runs}…`);
     try {
       // #47 S6: never allow \write18 / shell-escape from notebook TeX
-      execFileSync("xelatex", [...XELATEX_ARGS], {
+      execFileSync("lualatex", [...LATEX_ARGS], {
         cwd: workDir,
         stdio: "inherit",
       });
     } catch (err) {
       const tail = latexLogTail(workDir);
-      const base = err instanceof Error ? err.message : String(err);
-      throw new Error(tail ? `${base}\n--- main.log ---\n${tail}` : base);
+      console.error("[compile] PDF compiler failed", err);
+      throw new Error(tail ? `PDF compilation failed\n--- main.log ---\n${tail}` : "PDF compilation failed");
     }
   }
   const pdfPath = path.join(workDir, "main.pdf");
@@ -99,7 +99,7 @@ async function runCompileJob(opts: {
   await reportCompileProgress(orgId, notebookId, jobId, "Building PDF…", 55, {
     stage: "build",
   });
-  const pdf = runXeLatex(workDir);
+  const pdf = runPdfCompiler(workDir);
   console.log(`[compile] pdf bytes=${pdf.byteLength}`);
 
   await reportCompileProgress(orgId, notebookId, jobId, "Saving version…", 90, {

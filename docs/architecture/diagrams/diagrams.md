@@ -25,7 +25,7 @@ flowchart LR
   subgraph Edge["Compose / Cloud Run"]
     Core["core<br/>Fastify :8080"]
     Collab["collab<br/>Hocuspocus :1234"]
-    Compile["compile<br/>XeLaTeX :8090"]
+    Compile["compile<br/>LuaLaTeX :8090"]
     Judge["judge<br/>Python LangGraph :8091"]
   end
 
@@ -122,7 +122,7 @@ sequenceDiagram
     Core->>GCS: Read TipTap / asset bytes
     Core-->>Compile: bytes
   end
-  Compile->>Compile: TipTap → LaTeX → XeLaTeX
+  Compile->>Compile: TipTap → LaTeX → LuaLaTeX
   Compile->>Core: POST /internal/compile/progress
   Core-->>B: SSE job.progress
   Compile->>Core: PUT /internal/compile/export

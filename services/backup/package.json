@@ -1,0 +1,15 @@
+{
+  "name": "engineering-notebook-backup-service",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@engineering-notebook/shared": "file:../../packages/shared",
+    "jszip": "^3.10.1",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/yauzl": "^3.4.0",
+    "typescript": "^5.9.3"
+  }
+}

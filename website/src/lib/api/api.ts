@@ -1072,7 +1072,7 @@ export const cloudApi = {
     ),
 
   /**
-   * Enqueue server XeLaTeX compile job.
+   * Enqueue a PDF compile job.
    * - 202 → new jobId
    * - 409 → job already in flight (same jobId; attach to SSE)
    * - 503 → worker not configured

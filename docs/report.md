@@ -24,7 +24,7 @@ ENGen is split into five containerized services:
 - **`website` (Next.js + Better Auth):** Server-rendered web UI, OAuth 2.0 / Passkey / 2FA authentication, and client-side TipTap + Yjs editor.
 - **`core` (Fastify REST + SSE API):** Central API for organizations, notebooks, entries, invites, RBAC, asset signed URLs, realtime SSE events, and `/internal/*` service endpoints.
 - **`collab` (Hocuspocus / Yjs WebSocket):** Real-time collaborative document synchronization over `wss://collab.engen.msoevex.com`.
-- **`compile` (Pub/Sub Worker):** Asynchronous XeLaTeX/TeX Live worker that compiles notebooks into PDFs.
+- **`compile` (Pub/Sub Worker):** Asynchronous LuaLaTeX/TeX Live worker that compiles notebooks into PDFs.
 - **`judge` (Pub/Sub Worker):** Asynchronous AI rubric evaluation worker.
 
 ### Containerized Cloud Deployment
@@ -86,7 +86,7 @@ Chronological calendar view of notebook entries by date.
 ![Calendar View](screenshots/calendar.png)
 
 ### Server-Side PDF Compile
-On-demand XeLaTeX compilation in the `compile` worker with live PDF preview and versioned exports.
+On-demand LuaLaTeX compilation in the `compile` worker with live PDF preview and versioned exports.
 
 ![Server-Side PDF Compile](screenshots/compile.png)
 

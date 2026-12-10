@@ -338,7 +338,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
   });
 
   /**
-   * Shortcut: enqueue type=compile (XeLaTeX worker).
+   * Shortcut: enqueue type=compile (LuaLaTeX worker).
    * Returns 202 + jobId; 409 if compile already in flight; 503 if no worker.
    */
   app.post("/org/:orgId/notebook/:notebookId/compile", async (request, reply) => {

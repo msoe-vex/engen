@@ -31,6 +31,7 @@ export type CompileSnapshotMeta = {
       date?: string;
       order?: number;
       isTemplate?: boolean;
+      hidden?: boolean;
       assetIds?: string[];
       deletedAt?: string | null;
       tipTapGcsPath: string;

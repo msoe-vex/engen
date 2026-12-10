@@ -264,7 +264,7 @@ export function CloudNotebookCompiler() {
       const displayMessage =
         process.env.NODE_ENV === "development" &&
         /compile_service_unavailable|503|not configured/i.test(message)
-          ? "Server compile unavailable. Start Compose `compile` (XeLaTeX worker) — there is no in-browser fallback."
+          ? "PDF compilation is unavailable. Please try again later."
           : message;
       if (toastStarted) {
         dismissNotebookJobToast({ kind: "compile", error: displayMessage });

@@ -220,7 +220,7 @@ services:
       collab:
         condition: service_started
 
-  # XeLaTeX worker — Pub/Sub pull. One-shot: COMPILE_MODE=job docker compose run --rm …
+  # LuaLaTeX worker — Pub/Sub pull. One-shot: COMPILE_MODE=job docker compose run --rm …
   compile:
     build:
       context: ..

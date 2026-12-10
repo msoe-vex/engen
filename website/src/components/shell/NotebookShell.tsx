@@ -41,7 +41,7 @@ import {
   remapIdList,
   remapTipTapAssetIds,
 } from "@/lib/export/zipAssets";
-import { exportNotebookZipV5, importNotebookZip, type ZipAssetBlob } from "@/lib/export/zipV5";
+import { exportNotebookZipV5, importNotebookZip, notebookImportPatch, type ZipAssetBlob } from "@/lib/export/zipV5";
 import {
   activateCloudWorkspaceBridge,
   deactivateCloudWorkspaceBridge,
@@ -564,7 +564,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
         members: membersMap,
         assets: assetBlobs,
       });
-      saveAs(blob, `${notebookName.replace(/\s+/g, "-").toLowerCase() || "notebook"}.v5.zip`);
+      saveAs(blob, `${notebookName.replace(/\s+/g, "-").toLowerCase() || "notebook"}.zip`);
       showNotification("Notebook exported", "success");
     } catch (err) {
       setError((err as Error).message);
@@ -606,15 +606,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
       const remapAsset = (id?: string | null) =>
         id ? assetIdMap.get(id) ?? id : undefined;
 
-      await cloudApi.patchNotebook(orgId, notebookId, {
-        name: summary.name || notebookName,
-        title: summary.title,
-        subtitle: summary.subtitle,
-        logoAssetId: remapAsset(summary.logoAssetId),
-        folders: summary.folders,
-        access: summary.access,
-        phases: summary.phases,
-      });
+      await cloudApi.patchNotebook(orgId, notebookId, notebookImportPatch(summary, notebookName, assetIdMap));
 
       for (const [, m] of Object.entries(importedMembers)) {
         try {

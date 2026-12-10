@@ -177,7 +177,7 @@ Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorer
 
 ### Static assets
 
-- Static BusyTeX / LaTeX package proxy routes were removed (#34); compile uses server XeLaTeX only
+- Static BusyTeX / LaTeX package proxy routes were removed (#34); compile uses server LuaLaTeX only
 
 ### Admin (`service_admin`)
 
@@ -216,7 +216,7 @@ Internal compile helpers:
 - `GET /internal/storage/object?orgId&notebookId&key=` — stream notebook-scoped GCS object (worker pull)
 - `GET /internal/compile/asset-ref?orgId&notebookId&assetId=` — resolve `{ contentType, gcsPath }` for TipTap-discovered ids
 - `PUT /internal/compile/export?orgId&notebookId&exportId=latest&jobId=` (also completes the job)
-- `POST /internal/compile/progress` | `/failed` — thin wrappers around job progress/fail; progress accepts `stage` (`fetch`|`tex`|`xelatex`|`upload`) and `detail`
+- `POST /internal/compile/progress` | `/failed` — thin wrappers around job progress/fail; progress accepts `stage` (`prepare`|`build`|`save`) and `detail`
 
 SSE: `job.progress` | `job.done` | `job.failed` (fields include `jobType`; progress may include `stage`, `detail`)
 

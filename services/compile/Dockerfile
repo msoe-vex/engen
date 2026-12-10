@@ -1,9 +1,9 @@
-# One-shot XeLaTeX compile job (scale-to-zero / `docker compose run --rm`).
+# One-shot PDF compile job (scale-to-zero / `docker compose run --rm`).
 FROM node:22-bookworm
 
 RUN apt-get update \
   && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-    texlive-xetex \
+    texlive-luatex \
     texlive-fonts-recommended \
     texlive-fonts-extra \
     texlive-latex-recommended \
@@ -12,6 +12,7 @@ RUN apt-get update \
     texlive-science \
     lmodern \
     fonts-liberation \
+    fonts-noto-color-emoji \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

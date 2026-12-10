@@ -12,6 +12,18 @@ export type ZipAssetBlob = {
   contentType?: string;
 };
 
+/** Select the editable notebook settings from a backup, never its access rules. */
+export function notebookImportPatch(summary: NotebookSummary, fallbackName: string, assetIdMap: Map<string, string>) {
+  return {
+    name: summary.name || fallbackName,
+    title: summary.title,
+    subtitle: summary.subtitle,
+    logoAssetId: summary.logoAssetId ? assetIdMap.get(summary.logoAssetId) ?? summary.logoAssetId : undefined,
+    folders: summary.folders,
+    phases: summary.phases,
+  };
+}
+
 export async function exportNotebookZipV5(args: {
   summary: NotebookSummary;
   entries: Record<string, EntryMetadata>;
@@ -21,7 +33,8 @@ export async function exportNotebookZipV5(args: {
 }): Promise<Blob> {
   const zip = new JSZip();
   const exportMeta = buildExportV5(args.summary, args.entries, args.members);
-  zip.file("notebook.v5.json", JSON.stringify(exportMeta, null, 2));
+  delete exportMeta.access;
+  zip.file("notebook.json", JSON.stringify(exportMeta, null, 2));
   zip.file(
     "manifest.json",
     JSON.stringify(
@@ -71,7 +84,7 @@ export async function importNotebookZip(
 }> {
   const zip = await JSZip.loadAsync(file);
   const indexFile =
-    zip.file("notebook.v5.json") || zip.file("notebook.json") || zip.file("data/notebook.json");
+    zip.file("notebook.json") || zip.file("notebook.v5.json") || zip.file("data/notebook.json");
   if (!indexFile) throw new Error("ZIP missing notebook.v5.json / notebook.json");
   const raw = JSON.parse(await indexFile.async("string")) as Record<string, unknown>;
   const { summary, entries, members } = normalizeImportNotebook(raw, orgId, fallbackName);
@@ -89,7 +102,7 @@ export async function importNotebookZip(
       content?: unknown;
       type?: string;
     };
-    tipTapByEntryId[id] = parsed.content ?? parsed;
+    tipTapByEntryId[id] = parsed.type === "doc" ? parsed : parsed.content ?? parsed;
   }
 
   const assets: Record<string, ZipAssetBlob> = {};

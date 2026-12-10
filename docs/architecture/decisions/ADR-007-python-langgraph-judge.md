@@ -7,7 +7,7 @@ Sequence diagrams: [normalize](../diagrams.md#sequence-judge--normalize-rubric) 
 
 ## Context
 
-The notebook Judge job (`type: judge`) needs real tool use: list/search/read entries while scoring a rubric, not only a one-shot prompt stuffed with entry samples. The Python ecosystem (LangGraph, pymupdf, search helpers) fits that better than extending the Node worker. Compile (XeLaTeX orchestration) and Collab (Hocuspocus/Yjs) should stay on Node/TypeScript.
+The notebook Judge job (`type: judge`) needs real tool use: list/search/read entries while scoring a rubric, not only a one-shot prompt stuffed with entry samples. The Python ecosystem (LangGraph, pymupdf, search helpers) fits that better than extending the Node worker. Compile (LuaLaTeX orchestration) and Collab (Hocuspocus/Yjs) should stay on Node/TypeScript.
 
 ## Decision
 

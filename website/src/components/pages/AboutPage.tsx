@@ -264,7 +264,7 @@ export default function AboutPage({
                 <FeatureCard
                   icon={<Play size={24} className="text-nb-primary" />}
                   title="Server PDF compile"
-                  description="Enqueue XeLaTeX jobs that produce competition-ready PDFs—no local TeX install required for the team."
+                  description="Create competition-ready PDFs without installing anything on your computer."
                 />
                 <FeatureCard
                   icon={<Terminal size={24} className="text-nb-tertiary" />}

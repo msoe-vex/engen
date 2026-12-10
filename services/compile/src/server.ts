@@ -1,6 +1,6 @@
 /**
  * Compile worker: health HTTP + Pub/Sub pull subscriber.
- * Core publishes to notebook-jobs-compile; we run XeLaTeX and report via Core.
+ * Core publishes to notebook-jobs-compile; we run LuaLaTeX and report via Core.
  */
 import http from "node:http";
 import { PubSub, type Message } from "@google-cloud/pubsub";

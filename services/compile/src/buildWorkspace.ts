@@ -84,6 +84,10 @@ export function buildWorkspace(opts: {
   workDir: string;
   templateDir: string;
   snapshot: CompileSnapshot;
+  /** Paths used in generated source when assets are packaged elsewhere. */
+  assetPaths?: Record<string, string>;
+  /** Backups reference shared blobs and do not need a second workspace copy. */
+  copyAssets?: boolean;
 }): { mainTex: string } {
   const { workDir, templateDir, snapshot } = opts;
   fs.rmSync(workDir, { recursive: true, force: true });
@@ -104,9 +108,11 @@ export function buildWorkspace(opts: {
   for (const [assetId, blob] of Object.entries(snapshot.assets || {})) {
     const vfsPath = cloudAssetPath(assetId, blob.contentType);
     const abs = path.join(workDir, vfsPath);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, blob.bytes);
-    pathByAsset.set(assetId, vfsPath);
+    if (opts.copyAssets !== false) {
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, blob.bytes);
+    }
+    pathByAsset.set(assetId, opts.assetPaths?.[assetId] || vfsPath);
   }
   const pathForId = (id: string) => pathByAsset.get(id);
 
@@ -155,6 +161,7 @@ export function buildWorkspace(opts: {
       filename: id,
       order: e.order ?? 0,
       isTemplate: e.isTemplate,
+      hidden: e.hidden,
       deletedAt: e.deletedAt,
       assets: (e.assetIds || [])
         .map((aid) => pathForId(aid))
