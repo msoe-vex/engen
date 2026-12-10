@@ -8,10 +8,11 @@ import { events, EventNames } from "@/lib/events";
 
 import { compressImageToJpeg, hashContent, getExtensionFromDataUrl, getMimeTypeFromExtension } from "@/lib/utils";
 import { ASSETS_COMPRESSED_DIR, ASSETS_ORIGINAL_DIR } from "@/lib/constants";
+import { workspaceState } from "@/lib/workspace/workspaceState";
 import { NodeViewInput } from "./NodeViewInput";
 import GenerateButton from "../ui/GenerateButton";
 import { patchNodeViewAttrs } from "./patchNodeViewAttrs";
-const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, dbName, editor, getPos }: NodeViewProps & { dbName: string }) => {
+const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, dbName, onImageUpload, editor, getPos }: NodeViewProps & { dbName: string; onImageUpload?: (path: string, base64: string) => void }) => {
   const isDataUrl = Boolean(node.attrs.src?.startsWith('data:'));
   const [resolvedSrc, setResolvedSrc] = useState(isDataUrl ? node.attrs.src : "");
   const [isVisible, setIsVisible] = useState(isDataUrl);
@@ -191,9 +192,14 @@ const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, dbName, e
                 const originalPath = `${ASSETS_ORIGINAL_DIR}/${originalHash}.${originalExt}`;
                 const newPath = `${ASSETS_COMPRESSED_DIR}/${compressedHash}.jpg`;
 
+                workspaceState.assetCache.set(originalPath, dataUrl);
+                workspaceState.assetCache.set(newPath, compressed.dataUrl);
+
                 updateAttributes({ src: compressed.dataUrl, originalSrc: dataUrl, filePath: newPath, originalFilePath: originalPath });
                 setResolvedSrc(compressed.dataUrl);
                 setIsLoading(false);
+
+                if (onImageUpload) onImageUpload(newPath, compressed.base64);
 
                 events.emit(EventNames.SHOW_NOTIFICATION, { message: 'Image replaced', type: 'success' });
               } catch (err) {
@@ -291,9 +297,9 @@ export const ImageWithCaption = TiptapImage.extend<ImageOptions & { dbName: stri
   },
   draggable: true,
   addNodeView() {
-    const dbName = (this.options as unknown as { dbName: string }).dbName;
+    const { dbName, onImageUpload } = this.options as unknown as { dbName: string; onImageUpload?: (path: string, base64: string) => void };
     const View = (props: NodeViewProps) => (
-      <ImageNodeView {...props} dbName={dbName} />
+      <ImageNodeView {...props} dbName={dbName} onImageUpload={onImageUpload} />
     );
     View.displayName = "ImageWithCaptionView";
     return ReactNodeViewRenderer(View, {
