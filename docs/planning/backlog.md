@@ -12,6 +12,7 @@
 | Issue | Title | Details |
 | --- | --- | --- |
 | [#93](https://github.com/msoe-vex/engen/issues/93) | Audit delayed callbacks and replace timing workarounds | [93-audit-delayed-callbacks.md](./issues/93-audit-delayed-callbacks.md) |
+| [#96](https://github.com/msoe-vex/engen/issues/96) | Migrate job delivery to Cloud Tasks and HTTP-only workers | [96-cloud-tasks-http-workers.md](./issues/96-cloud-tasks-http-workers.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
@@ -33,7 +34,7 @@
 | Issue | Title | Details |
 | --- | --- | --- |
 | [#54](https://github.com/msoe-vex/engen/issues/54) | Custom Report Issue modal | [54-custom-report-issue-modal.md](./issues/54-custom-report-issue-modal.md) |
-| [#36](https://github.com/msoe-vex/engen/issues/36) | Add dedicated services/backup Pub/Sub worker | [36-add-dedicated-services-backup-pub-sub-worker.md](./issues/36-add-dedicated-services-backup-pub-sub-worker.md) |
+| [#36](https://github.com/msoe-vex/engen/issues/36) | Add dedicated backup import/export worker | [36-add-dedicated-services-backup-pub-sub-worker.md](./issues/36-add-dedicated-services-backup-pub-sub-worker.md) |
 | [#51](https://github.com/msoe-vex/engen/issues/51) | Competition / Scouting tab | [51-competition-scouting-tab.md](./issues/51-competition-scouting-tab.md) |
 | [#52](https://github.com/msoe-vex/engen/issues/52) | Discord integration for automatic entries | [52-discord-integration-for-automatic-entries.md](./issues/52-discord-integration-for-automatic-entries.md) |
 | [#53](https://github.com/msoe-vex/engen/issues/53) | Main website integration (msoevex.com) | [53-main-website-integration-msoevex-com.md](./issues/53-main-website-integration-msoevex-com.md) |

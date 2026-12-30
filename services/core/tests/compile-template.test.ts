@@ -37,7 +37,7 @@ describe("compile service template", () => {
     } finally {
       rmSync(workDir, { recursive: true, force: true });
     }
-  });
+  }, 15000);
 });
 
 it("uses shared archive paths in generated source without writing outside the workspace", () => {

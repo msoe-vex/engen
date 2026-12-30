@@ -185,6 +185,8 @@ export type CloudNotebookSummary = {
   phases?: Record<string, unknown>;
   contributorUids?: string[];
   latestExportId?: string;
+  lastPreviewSettings?: import("@engineering-notebook/shared").CompileSettings;
+  lastPreviewFilter?: import("@engineering-notebook/shared").CompileTagFilter;
   publicExportId?: string;
   updatedAt?: string;
   createdAt?: string;
@@ -626,6 +628,7 @@ export const cloudApi = {
       phase?: string | null;
       authors?: string[];
       isTemplate?: boolean;
+      tags?: Array<{ key: string; name: string } | string>;
     }
   ) =>
     coreFetch<{ id: string }>(`/org/${orgId}/notebook/${notebookId}/entries`, {
@@ -1079,7 +1082,8 @@ export const cloudApi = {
    */
   async startCompile(
     orgId: string,
-    notebookId: string
+    notebookId: string,
+    body: { filter?: { include: string[]; exclude: string[] }; confirmEmpty?: boolean } = {}
   ): Promise<{ jobId: string; inFlight?: boolean }> {
     const url = `${coreBase()}/org/${orgId}/notebook/${notebookId}/compile`;
     let res: Response;
@@ -1087,7 +1091,7 @@ export const cloudApi = {
       res = await fetch(url, {
         method: "POST",
         headers: await authHeaders(true),
-        body: "{}",
+        body: JSON.stringify(body),
       });
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
@@ -1110,12 +1114,46 @@ export const cloudApi = {
           "Server compile is not configured. Start the Compose compile service."
       );
     }
+    if (res.status === 409 && data.error === "no_matching_entries") {
+      const err = new Error("no_matching_entries") as Error & { code?: string };
+      err.code = "no_matching_entries";
+      throw err;
+    }
     if (!res.ok) {
       throw new Error(`${res.status} ${bodyText || data.error || "compile failed"}`);
     }
     if (!data.jobId) throw new Error("compile response missing jobId");
     return { jobId: data.jobId };
   },
+
+  getCompileSettings: (orgId: string, notebookId: string) =>
+    coreFetch<{ settings: import("@engineering-notebook/shared").CompileSettings }>(
+      `/org/${orgId}/notebook/${notebookId}/compile/settings`
+    ),
+
+  saveCompileSettings: (orgId: string, notebookId: string, settings: unknown) =>
+    coreFetch<{ settings: import("@engineering-notebook/shared").CompileSettings }>(
+      `/org/${orgId}/notebook/${notebookId}/compile/settings`,
+      { method: "PUT", body: JSON.stringify(settings) }
+    ),
+
+  startBackupExport: (orgId: string, notebookId: string) =>
+    coreFetch<{ jobId: string }>(`/org/${orgId}/notebook/${notebookId}/backup/export`, {
+      method: "POST",
+      body: "{}",
+    }),
+
+  startBackupImport: (orgId: string, notebookId: string, file: Blob) =>
+    coreFetch<{ jobId: string }>(`/org/${orgId}/notebook/${notebookId}/backup/import`, {
+      method: "POST",
+      headers: { "content-type": "application/zip" },
+      body: file,
+    }),
+
+  getBackupExport: (orgId: string, notebookId: string, jobId: string) =>
+    coreFetch<{ url: string; expiresAt: string }>(
+      `/org/${orgId}/notebook/${notebookId}/backup/export/${jobId}`
+    ),
 
   getJob: (orgId: string, notebookId: string, jobId: string) =>
     coreFetch<{ job: Record<string, unknown> }>(

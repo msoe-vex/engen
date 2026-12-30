@@ -46,6 +46,6 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 
 ## Accepted risks (#47)
 
-- **`allUsers` `run.invoker` on website / core / collab** — intentional for public HTTP; security relies on app-layer bearer auth. Compile and judge services are **not** public invokers (Pub/Sub OIDC only). Documented in Terraform next to the IAM members.
+- **`allUsers` `run.invoker` on website / core / collab** — intentional for public HTTP; security relies on app-layer bearer auth. Compile, judge, and backup are **not** public invokers (Pub/Sub OIDC today; Cloud Tasks OIDC after cutover). Documented in Terraform next to the IAM members.
 - **TipTap / missing CSP** — schema allowlist + headers; CSP follow-up (S5 audit).
 - ~~Restricted notebook team N+1 (S10)~~ — optimized via denormalized `member.teamIds` in `requireNotebookAccess`.

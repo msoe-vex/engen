@@ -34,7 +34,7 @@ docker run --rm -v "$PWD":/repo -w /repo alpine chown -R "$(id -u):$(id -g)" ser
 
 ```bash
 cd infra
-docker compose -f docker-compose.yml up --build firebase gcs core collab compile judge mailpit
+docker compose -f docker-compose.yml up --build firebase gcs core collab compile judge backup mailpit
 ```
 
 First boot can take a few minutes (Firebase image build installs JDK + firebase-tools once; **compile** pulls TeX Live once). Leave this running. If the firebase container exits with `ENOTEMPTY` / `Permission denied` on `/usr/local/bin/firebase`, rebuild that service: `docker compose build --no-cache firebase && docker compose up -d firebase`.
@@ -108,15 +108,15 @@ cp .env.example .env.local
 | fake-gcs | http://localhost:4443 (host). Core uses `GCS_EMULATOR_ENDPOINT=http://gcs:4443` plus compose `-public-host`/`-external-url` for that Docker DNS name. Do not set `STORAGE_EMULATOR_HOST` — the Node client then omits `/storage/v1` on reads. |
 | Compile worker (health) | http://localhost:8090 |
 | Judge worker (health) | http://localhost:8091 |
-| Pub/Sub emulator | localhost:8085 |
+| Backup worker (health) | http://localhost:8092 |
 | Mailpit (local email UI) | http://localhost:8025 (SMTP on `mailpit:1025` for Core) |
 
-### Async jobs (Pub/Sub)
+### Async jobs (HTTP)
 
-Compose runs **`pubsub`** emulator, **`pubsub-init`** (topics/subs), and **`compile`** / **`judge`** pull workers. Core publishes via `JobDispatchPort` (`JOB_DISPATCH=pubsub`). Same topic names as GCP — [async-jobs.md](../02-architecture/async-jobs.md), [ADR-008](../02-architecture/decisions/ADR-008-job-dispatch-evolution.md).
+Compose runs **`compile`**, **`judge`**, and **`backup`** HTTP workers. Core uses `JOB_DISPATCH=http` and POSTs `{ version, jobId, orgId, notebookId, type }` to `POST /internal/jobs/run`. That path is not a durable queue. Core records an outbox row and retries while the job is queued or its lease has expired. Production still uses Pub/Sub until Cloud Tasks cutover — [async-jobs.md](../architecture/async-jobs.md), [ADR-008](../architecture/decisions/ADR-008-job-dispatch-evolution.md).
 
 ```bash
-cd infra && docker compose -f docker-compose.yml up --build firebase gcs pubsub core collab compile judge website
+cd infra && docker compose -f docker-compose.yml up --build firebase gcs core collab compile judge backup website
 ```
 
 Image builds use the **repo root** as Docker context. Root [`.dockerignore`](../../.dockerignore) excludes host `node_modules` / `.next` so `COPY website/ ./` cannot replace the image’s `@engineering-notebook/shared` directory with the local `file:` symlink (#57).
@@ -169,9 +169,9 @@ See [api-contracts.md](../03-reference/api-contracts.md) for routes.
 
 ## Compose smoke checklist
 
-With the full stack up (`firebase gcs pubsub core collab compile judge website`):
+With the full stack up (`firebase gcs core collab compile judge backup website`):
 
-1. **Pub/Sub jobs** — Compile a notebook; Core publishes; compile worker pull completes; SSE shows progress. Repeat for Judge normalize/score.
+1. **HTTP jobs** — Compile a notebook; Core POSTs the worker envelope; the compile worker claims a lease and SSE shows progress. Repeat for Judge normalize/score and backup export.
 2. **Password reset** — Forgot password on auth chrome; check Auth emulator for the reset link.
 3. **Public org** — Set org slug + visibility public in **Org Settings**; open `/o/<slug>`; edit donors/projects/events tabs + Settings chrome (legacy `/orgs/<id>/public` redirects to Settings).
 4. **Notebook share link** — Compile a PDF; on Compile → **Links**, create a share link bound to a version; copy `/o/<slug>/n/<key>`; opening the link should show the PDF (website → Core proxy, not a raw GCS URL).

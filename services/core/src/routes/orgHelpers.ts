@@ -242,6 +242,8 @@ export async function purgeNotebookStorage(
     if (pdfGcsPath) await safeDeleteObject(storage, pdfGcsPath);
   }
   await safeDeleteObject(storage, gcsKeys.exportPdf(orgId, notebookId, "latest"));
+  const jobs = await store.query(jobsCollection(orgId, notebookId));
+  for (const job of jobs) await safeDeleteObject(storage, gcsKeys.compileJobPdf(orgId, notebookId, String(job.id)));
   await deleteCollectionDocs(judgmentsCollection(orgId, notebookId));
   await deleteCollectionDocs(rubricsCollection(orgId, notebookId));
   await deleteCollectionDocs(compileExportsCollection(orgId, notebookId));

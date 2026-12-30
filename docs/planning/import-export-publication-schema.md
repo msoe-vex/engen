@@ -1,6 +1,8 @@
-# Proposed backup and publication schema — #36
+# Backup and publication schema — #36
 
-Planning proposal, not a current API or migration. This extends the [compile modernization plan](./compile-modernization.md); current behavior remains in [FR-zip](../specs/features/FR-zip.md) and [ADR-002](../architecture/decisions/ADR-002-zip-lww-backup.md) until implementation updates them.
+This extends the [compile modernization plan](./compile-modernization.md). Implemented export uses this archive layout. When dispatch supports `backup.import`, the backup worker validates a new-format archive and applies editable content last-write-wins. Website import remains the fallback, including legacy ZIPs. Current product behavior is in [FR-zip](../specs/features/FR-zip.md) and [ADR-002](../architecture/decisions/ADR-002-zip-lww-backup.md).
+
+The [handoff](./compile-modernization-handoff.md) records remaining Cloud Tasks cutover work. HTTP backup import is implemented. Compose uses HTTP dispatch; production Pub/Sub remains the default. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged.
 
 ## Direction and service boundaries
 
@@ -8,7 +10,7 @@ Saved versions and share links continue to reference PDFs only. Do not store his
 
 - **Compile worker / shared generation:** the existing template and renderer produce PDF workspaces; the backup workflow reuses the same source-generation logic for the exported snapshot. The implementation must decide the smallest practical way to share this logic without copying the template or rendering pipeline.
 - **Core:** enforces notebook permissions, creates and tracks jobs, and provides narrow tenant-scoped access to required data. Public share links continue to expose only their selected PDFs.
-- **Backup worker** (`services/backup`, proposed name): assembles backups and validates/imports editable content through authorized internal contracts. Use existing Pub/Sub job conventions and bounded streaming or a job workspace; avoid unrestricted cross-tenant bucket access.
+- **Backup worker** (`services/backup`, proposed name): assembles backups and validates/imports editable content through authorized internal contracts. Use the HTTP worker contract and Cloud Tasks dispatch planned in [#96](./issues/96-cloud-tasks-http-workers.md), with bounded streaming or a job workspace; avoid unrestricted cross-tenant bucket access. Current production still uses Pub/Sub until that migration is complete.
 - **Website:** requests jobs, reports progress and import scope, and downloads private, short-lived backup artifacts.
 
 ## Proposed ZIP layout
@@ -25,7 +27,7 @@ publications/<version-id>/publication.json
 publications/<version-id>/notebook.pdf
 latex/main.tex                  # generated from the current exported snapshot
 latex/notebook.sty
-latex/entries/...
+latex/latex/entries/...        # generated files referenced by main.tex
 latex/fonts/...                 # including permitted font licenses
 latex/README.txt
 ```
@@ -60,7 +62,7 @@ Export must use one captured notebook snapshot for both editable data and LaTeX 
 
 Import supported new and legacy ZIPs into the chosen authorized notebook under existing last-write-wins semantics, remapping asset IDs and references. Restore editable metadata, TipTap documents, and referenced assets. PDFs and generated LaTeX remain in the downloaded archive: do not import or execute them, recreate saved publications or shares, or overwrite permissions. Before implementation, define collision and absent-entry behavior so destination data is not silently deleted.
 
-Validate the manifest, editable metadata, content, required assets, hashes, counts, and schema versions before applying changes. Treat the ZIP as untrusted: reject path traversal, absolute or duplicate/conflicting paths, symlinks, unsupported encryption, invalid encodings, and excessive compressed/expanded sizes, file counts, per-file sizes, and nesting. Never execute LaTeX from an imported archive. Use a staged, retryable apply with an honestly documented atomicity boundary; enforce destination authorization throughout the job and clean up temporary artifacts on completion, failure, expiry, and cancellation.
+Validate the manifest, editable metadata, content, required assets, hashes, counts, and schema versions before applying changes. Treat the ZIP as untrusted: reject path traversal, absolute or duplicate/conflicting paths, symlinks, unsupported encryption, invalid encodings, and excessive compressed/expanded sizes, file counts, per-file sizes, and nesting. Never execute LaTeX from an imported archive. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged. Destination authorization is checked throughout the job, and temporary artifacts are cleaned up on completion, failure, expiry, and cancellation.
 
 ## Delivery and verification
 

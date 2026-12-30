@@ -13,6 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const entry: EntryMetadata = {
   title: "Entry", authors: [], phase: null, createdAt: "2026-01-01", updatedAt: "2026-01-01",
   date: "2026-01-01", folderId: null, order: 0, assetIds: ["one", "two"],
+  tags: [{ key: "design", name: "Design" }],
   tipTapGcsPath: "private/key", yjsGcsPath: "private/yjs",
 };
 const summary: NotebookSummary = {
@@ -46,6 +47,7 @@ describe("backup archive writer", () => {
       expect(manifest.publications).toEqual(["publications/version-1/publication.json"]);
       const notebook = JSON.parse(await zip.file("notebook.json")!.async("string"));
       expect(notebook).not.toHaveProperty("access");
+      expect(notebook.entries.entry.tags).toEqual([{ key: "design", name: "Design" }]);
       expect(notebook.entries.entry).not.toHaveProperty("tipTapGcsPath");
       expect(notebook.entries.entry).not.toHaveProperty("yjsGcsPath");
       expect(JSON.parse(await zip.file("entries/hidden.json")!.async("string")).type).toBe("doc");

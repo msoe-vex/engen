@@ -79,6 +79,7 @@ function Notification({ message, type, t, action }: NotificationProps) {
 
         <button
           type="button"
+          aria-label="Dismiss notification"
           onClick={(e) => {
             e.stopPropagation();
             toast.remove(t.id);

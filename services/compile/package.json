@@ -4,10 +4,13 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/index.ts",
-    "compile": "tsx src/index.ts"
+    "compile": "tsx src/index.ts",
+    "test:pdf": "tsx tests/pdfSmoke.ts",
+    "test": "tsx --test tests/httpJob.test.ts tests/workspace.test.ts"
   },
   "dependencies": {
-    "@google-cloud/pubsub": "^6.4.1",
+    "@engineering-notebook/shared": "file:../../packages/shared",
+    "google-auth-library": "^11.3.4",
     "tsx": "^4.23.15"
   },
   "devDependencies": {

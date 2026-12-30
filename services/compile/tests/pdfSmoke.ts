@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildWorkspace } from "./buildWorkspace.js";
-import { LATEX_ARGS } from "./latexArgs.js";
+import { buildWorkspace } from "../src/buildWorkspace.js";
+import { LATEX_ARGS } from "../src/latexArgs.js";
+import { runProcess } from "../src/runProcess.js";
 
 const workDir = mkdtempSync(path.join(os.tmpdir(), "pdf-smoke-"));
 try {
@@ -19,13 +19,26 @@ try {
         tipTap: { type: "doc", content: [
           { type: "paragraph", content: [{ type: "text", text: "Text, café, emoji 😀 🚀" }, { type: "inlineMath", attrs: { latex: "E=mc^2" } }] },
           { type: "image", attrs: { filePath: "cloud:image", title: "Image" } },
+          { type: "table", attrs: { title: "Loads", caption: "Cases" }, content: [
+            { type: "tableRow", content: [
+              { type: "tableHeader", attrs: { colspan: 2 }, content: [{ type: "paragraph", content: [{ type: "text", text: "Merged header" }] }] },
+            ] },
+            { type: "tableRow", content: [
+              { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "A long cell value that should wrap onto another line" }] }] },
+              { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Short" }] }] },
+            ] },
+            ...Array.from({ length: 13 }, (_, index) => ({ type: "tableRow", content: [
+              { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: `Row ${index + 1}` }] }] },
+              { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Value" }] }] },
+            ] })),
+          ] },
           { type: "rawLatex", content: [{ type: "text", text: "\\directlua{pcall(os.execute, 'touch shell-escape-succeeded')}" }] },
         ] },
       } },
     },
   });
   for (let pass = 0; pass < 2; pass++) {
-    execFileSync("lualatex", [...LATEX_ARGS], { cwd: workDir, stdio: "ignore" });
+    await runProcess("lualatex", LATEX_ARGS, workDir, 10 * 60_000);
   }
   const log = readFileSync(path.join(workDir, "main.log"), "utf8");
   if (existsSync(path.join(workDir, "shell-escape-succeeded"))) throw new Error("Shell escape was not blocked");

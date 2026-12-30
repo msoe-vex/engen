@@ -1,6 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { remainingMs, runProcess, withJobWorkspace } from "./runProcess.js";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildWorkspace } from "./buildWorkspace.js";
@@ -38,20 +37,23 @@ function latexLogTail(workDir: string, maxChars = 2500): string {
   return slice.slice(-maxChars).trim();
 }
 
-function runPdfCompiler(workDir: string) {
+// Leave a minute of the 600s delivery deadline to upload or record failure.
+const jobBudgetMs = 9 * 60_000;
+
+async function runPdfCompiler(workDir: string, deadline: number) {
   const runs = Number(process.env.LATEX_RUNS || 2);
+  if (!Number.isInteger(runs) || runs < 1 || runs > 2) throw new Error("Invalid PDF compilation pass count");
   for (let i = 0; i < runs; i++) {
     console.log(`[compile] PDF pass ${i + 1}/${runs}…`);
+    const timeoutMs = remainingMs(deadline);
     try {
       // #47 S6: never allow \write18 / shell-escape from notebook TeX
-      execFileSync("lualatex", [...LATEX_ARGS], {
-        cwd: workDir,
-        stdio: "inherit",
-      });
+      await runProcess("lualatex", LATEX_ARGS, workDir, timeoutMs);
     } catch (err) {
       const tail = latexLogTail(workDir);
       console.error("[compile] PDF compiler failed", err);
-      throw new Error(tail ? `PDF compilation failed\n--- main.log ---\n${tail}` : "PDF compilation failed");
+      const message = err instanceof Error && err.message === "PDF compilation timed out" ? err.message : "PDF compilation failed";
+      throw new Error(tail ? `${message}\n--- main.log ---\n${tail}` : message);
     }
   }
   const pdfPath = path.join(workDir, "main.pdf");
@@ -66,14 +68,18 @@ async function runCompileJob(opts: {
   orgId: string;
   notebookId: string;
   jobId: string;
+  leaseId?: string;
+  payload?: Record<string, unknown>;
 }): Promise<{ createdAt: string; exportId?: string }> {
-  const { orgId, notebookId, jobId } = opts;
+  const { orgId, notebookId, jobId, leaseId } = opts;
+  const deadline = Date.now() + jobBudgetMs;
   const templateDir = resolveTemplateDir();
 
   await reportCompileProgress(orgId, notebookId, jobId, "Loading notebook…", 12, {
     stage: "prepare",
+    leaseId,
   });
-  const meta = await fetchCompileSnapshotMeta(orgId, notebookId);
+  const meta = await fetchCompileSnapshotMeta(orgId, notebookId, jobId);
   console.log(
     `[compile] meta: ${Object.keys(meta.entries).length} entries, ${Object.keys(meta.assets).length} asset refs`
   );
@@ -82,6 +88,7 @@ async function runCompileJob(opts: {
     onProgress: (message, progress) => {
       void reportCompileProgress(orgId, notebookId, jobId, message, progress, {
         stage: "prepare",
+        leaseId,
       });
     },
   });
@@ -91,29 +98,40 @@ async function runCompileJob(opts: {
 
   await reportCompileProgress(orgId, notebookId, jobId, "Preparing pages…", 40, {
     stage: "prepare",
+    leaseId,
   });
-  const workDir = process.env.WORK_DIR || path.join(os.tmpdir(), `nb-compile-${jobId}`);
-  buildWorkspace({ workDir, templateDir, snapshot });
-  console.log(`[compile] workspace=${workDir}`);
+  return withJobWorkspace(async (workDir) => {
+    const { parseCompileSettings, parseCompileTagFilter } = await import("@engineering-notebook/shared");
+    buildWorkspace({
+      workDir, templateDir, snapshot,
+      settings: parseCompileSettings(opts.payload?.settings || meta.compile?.settings || snapshot.notebook.compileSettings),
+      filter: parseCompileTagFilter(opts.payload?.filter || meta.compile?.filter),
+    });
+    console.log(`[compile] workspace=${workDir}`);
 
-  await reportCompileProgress(orgId, notebookId, jobId, "Building PDF…", 55, {
-    stage: "build",
-  });
-  const pdf = runPdfCompiler(workDir);
-  console.log(`[compile] pdf bytes=${pdf.byteLength}`);
+    await reportCompileProgress(orgId, notebookId, jobId, "Building PDF…", 55, {
+      stage: "build",
+      leaseId,
+    });
+    const pdf = await runPdfCompiler(workDir, deadline);
+    console.log(`[compile] pdf bytes=${pdf.byteLength}`);
 
-  await reportCompileProgress(orgId, notebookId, jobId, "Saving version…", 90, {
-    stage: "save",
+    await reportCompileProgress(orgId, notebookId, jobId, "Saving version…", 90, {
+      stage: "save",
+      leaseId,
+    });
+    const uploaded = await uploadCompileExport(orgId, notebookId, pdf, jobId, leaseId);
+    console.log(`[compile] uploaded createdAt=${uploaded.createdAt}`);
+    return uploaded;
   });
-  const uploaded = await uploadCompileExport(orgId, notebookId, pdf, jobId);
-  console.log(`[compile] uploaded createdAt=${uploaded.createdAt}`);
-  return uploaded;
 }
 
 export async function runCompileJobSafe(opts: {
   orgId: string;
   notebookId: string;
   jobId: string;
+  leaseId?: string;
+  payload?: Record<string, unknown>;
 }): Promise<{ ok: true; createdAt: string } | { ok: false; error: string }> {
   try {
     const uploaded = await runCompileJob(opts);
@@ -121,7 +139,7 @@ export async function runCompileJobSafe(opts: {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[compile] failed: ${message}`);
-    await reportCompileFailed(opts.orgId, opts.notebookId, message, opts.jobId);
+    await reportCompileFailed(opts.orgId, opts.notebookId, message, opts.jobId, opts.leaseId);
     return { ok: false, error: message };
   }
 }

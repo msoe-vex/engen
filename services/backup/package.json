@@ -2,9 +2,15 @@
   "name": "engineering-notebook-backup-service",
   "private": true,
   "type": "module",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "test": "tsx --test tests/httpJob.test.ts tests/remap.test.ts"
+  },
   "dependencies": {
     "@engineering-notebook/shared": "file:../../packages/shared",
+    "google-auth-library": "^11.3.4",
     "jszip": "^3.10.1",
+    "tsx": "^4.23.15",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {

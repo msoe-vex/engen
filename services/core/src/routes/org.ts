@@ -6,6 +6,7 @@ import { registerNotebooksRoutes } from "./notebooks.js";
 import { registerEntriesRoutes } from "./entries.js";
 import { registerAssetsRoutes } from "./assets.js";
 import { registerExportsRoutes } from "./exports.js";
+import { registerBackupRoutes } from "./backup.js";
 
 export async function registerOrgRoutes(
   app: FastifyInstance,
@@ -17,4 +18,5 @@ export async function registerOrgRoutes(
   await registerEntriesRoutes(app, storage, notifications);
   await registerAssetsRoutes(app, storage, notifications);
   await registerExportsRoutes(app, storage, notifications);
+  await registerBackupRoutes(app, storage);
 }

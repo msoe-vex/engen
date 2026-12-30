@@ -27,6 +27,7 @@ flowchart LR
     Collab["collab<br/>Hocuspocus :1234"]
     Compile["compile<br/>LuaLaTeX :8090"]
     Judge["judge<br/>Python LangGraph :8091"]
+    Backup["backup<br/>:8092"]
   end
 
   subgraph GCP["Data & identity"]
@@ -41,11 +42,12 @@ flowchart LR
   Web -.->|"BYOK GenAI<br/>(browser → provider)"| ExtLLM["OpenAI / Anthropic / Gemini"]
 
   Collab -->|"/internal/collab/*"| Core
-  Core -->|"publish"| PubSub["Pub/Sub"]
-  PubSub -->|"pull"| Compile
-  PubSub -->|"pull"| Judge
+  Core -->|"Compose HTTP /internal/jobs/run<br/>Prod Pub/Sub until cutover"| Compile
+  Core -->|"Compose HTTP /internal/jobs/run<br/>Prod Pub/Sub until cutover"| Judge
+  Core -->|"HTTP/Tasks /internal/jobs/run"| Backup
   Compile -->|"snapshot, storage,<br/>export, progress"| Core
   Judge -->|"rubric, snapshot,<br/>storage, AI, progress"| Core
+  Backup -->|"snapshot, storage,<br/>import/export"| Core
 
   Core --> Auth
   Core --> FS
@@ -64,6 +66,7 @@ flowchart LR
 | collab | 1234 | yes (WSS) |
 | compile | 8090 | **no** (Core only) |
 | judge | 8091 | **no** (Core only) |
+| backup | 8092 | **no** (Core only) |
 | firebase emulators | 9099 / 8081 / 4000 | yes (dev) |
 | fake-gcs | 4443 | Core / workers (Docker DNS) |
 
@@ -113,7 +116,7 @@ sequenceDiagram
   B->>Core: GET …/events (SSE)
   B->>Core: POST …/compile
   Core->>FS: jobs/{jobId} queued + lock
-  Core->>Compile: POST /jobs {type:compile,…}
+  Core->>Compile: POST /internal/jobs/run
   Core-->>B: 202 { jobId }
   Compile->>Core: GET /internal/compile/snapshot
   Core-->>Compile: paths-v1 metadata
@@ -150,7 +153,7 @@ sequenceDiagram
   Core->>GCS: rubric source object
   Core-->>B: 201 rubric {status:uploaded}
   B->>Core: POST …/rubrics/:id/normalize {inference, byok?}
-  Core->>Judge: POST /jobs {phase:normalize, byok?}
+  Core->>Judge: POST /internal/jobs/run
   Core-->>B: 202 { jobId }
   Judge->>Core: GET /internal/judge/rubric
   Judge->>Core: GET /internal/storage/object (PDF)
@@ -183,7 +186,7 @@ sequenceDiagram
 
   B->>Core: POST …/judge {rubricId, inference, byok?}
   Core->>Core: Create judgments/{id} running
-  Core->>Judge: POST /jobs {phase:score, judgmentId, byok?}
+  Core->>Judge: POST /internal/jobs/run
   Core-->>B: 202 { jobId, judgmentId }
   Judge->>Core: GET rubric + snapshot
   Note over Judge: LangGraph gather_evidence
@@ -267,13 +270,22 @@ flowchart LR
   Core --> Lock["jobLocks single-flight"]
   Core --> Jobs["Firestore jobs/{id}"]
   Core --> Port["JobDispatchPort"]
-  Port -->|"JOB_DISPATCH=pubsub"| Pub["PubSubJobDispatch"]
-  Pub -->|"topics compile/judge"| Bus["Pub/Sub"]
-  Bus -->|"pull subs"| Compile
-  Bus -->|"pull subs"| Judge
+  Port -->|"Compose http"| HTTP["HttpJobDispatch"]
+  Port -->|"prod pubsub"| Pub["PubSubJobDispatch"]
+  Port -->|"cutover tasks"| Tasks["CloudTasksJobDispatch"]
+  HTTP -->|"POST /internal/jobs/run"| Compile
+  HTTP -->|"POST /internal/jobs/run"| Judge
+  HTTP -->|"POST /internal/jobs/run"| Backup
+  Pub -->|"push /pubsub"| Compile
+  Pub -->|"push /pubsub"| Judge
+  Tasks -->|"OIDC /internal/jobs/run"| Compile
+  Tasks -->|"OIDC /internal/jobs/run"| Judge
+  Tasks -->|"OIDC /internal/jobs/run"| Backup
   Compile --> Internal["/internal/compile/*"]
   Judge --> InternalJ["/internal/judge/* + /internal/ai/*"]
+  Backup --> InternalB["/internal/backup/*"]
   Internal --> Core
   InternalJ --> Core
+  InternalB --> Core
   Core --> SSE["SSE job.* to browser"]
 ```

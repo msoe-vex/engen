@@ -1,10 +1,12 @@
-# #36 — Add dedicated services/backup Pub/Sub worker
+# #36 — Add dedicated backup import/export worker
 
 - **GitHub Issue:** https://github.com/msoe-vex/engen/issues/36
 - **Status:** Open
 
 ## Details
-Add a dedicated async worker for notebook backup export and import. Core remains responsible for authorization, job state, and narrow storage access. Follow the [compile and backup modernization plan](../compile-modernization.md) and the [proposed backup and publication schema](../import-export-publication-schema.md).
+Add a dedicated async worker for notebook backup export and import. Core remains responsible for authorization, job state, and narrow storage access. Follow the [compile and backup modernization plan](../compile-modernization.md) and the [backup and publication schema](../import-export-publication-schema.md). Export and new-format import can run on the HTTP backup worker when dispatch supports them. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged. Production Pub/Sub still returns 503, and the website then uses the existing client ZIP path, including legacy archives. Compose HTTP dispatch can run the backup worker.
+
+Worker delivery follows the HTTP-only / Cloud Tasks migration in [#96](./96-cloud-tasks-http-workers.md); do not add another Pub/Sub-specific receiver.
 
 ## Acceptance criteria
 

@@ -38,6 +38,9 @@
 \RequirePackage{hyperref}
 \RequirePackage{xurl} % Allows line breaks anywhere in URLs
 \RequirePackage{booktabs}
+\RequirePackage{tabularx}
+\RequirePackage{longtable}
+\RequirePackage{multirow}
 \RequirePackage{titlesec}
 \RequirePackage{tocloft}
 \RequirePackage{ifthen}
@@ -607,21 +610,37 @@
 
 % Easy table insertion
 % Usage: \customtable{columns}{title}{content}{caption}{label}
+\newcommand{\notebooktablestretch}{1.25}
 \newcommand{\notebooktable}[5]{
     \begin{table}[H]
         \refstepcounter{table}
         \blockheader{Table \thetable}{#2}
         \label{#5}
         \centering
-        \begin{adjustbox}{max width=\linewidth}
+        \small
+        \renewcommand{\arraystretch}{\notebooktablestretch}
         \begin{tabular}{#1}
             \hline
             #3
             \hline
         \end{tabular}
-        \end{adjustbox}
         \caption*{#4}
     \end{table}
+}
+
+\newcommand{\notebooklongtable}[5]{
+    \refstepcounter{table}
+    \blockheader{Table \thetable}{#2}
+    \label{#5}
+    \small
+    \renewcommand{\arraystretch}{\notebooktablestretch}
+    \begin{longtable}{#1}
+        \hline
+        #3
+        \hline
+    \end{longtable}
+    {\centering\small #4\endgraf}
+    \addvspace{1em}
 }
 
 % \notebookequation{latex}{title}{caption}{label}

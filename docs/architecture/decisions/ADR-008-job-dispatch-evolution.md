@@ -4,6 +4,8 @@ Status: accepted
 Date: 2026-11  
 Does **not** replace [ADR-006](./ADR-006-compile-job.md) job protocol.
 
+> **Implementation and planned change:** Compose now uses HTTP dispatch to worker `/internal/jobs/run`. Production still uses Pub/Sub HTTP push. Cloud Tasks queues and worker OIDC are prepared; [#96](../../planning/issues/96-cloud-tasks-http-workers.md) will supersede this decision after verified cutover. Production Pub/Sub remains the default.
+
 ## Context
 
 Workers need a wake path that matches local and GCP. HTTP Core→worker POSTs diverged from how we want to operate on Cloud Run and made local testing a different shape.
@@ -18,9 +20,9 @@ Workers need a wake path that matches local and GCP. HTTP Core→worker POSTs di
 
 ## Consequences
 
-- Compose includes Pub/Sub emulator + init.  
+- Compose now uses HTTP dispatch and no longer starts the Pub/Sub emulator. Production still uses Pub/Sub push until cutover.  
 - [async-jobs.md](../async-jobs.md) is the living map.  
-- Issue [#93](https://github.com/msoe-vex/engen/issues/93) tracks remaining prod IAM/deploy polish.
+- Issue [#96](https://github.com/msoe-vex/engen/issues/96) tracks the planned replacement and deployment migration.
 
 ## Alternatives considered
 

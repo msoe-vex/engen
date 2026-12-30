@@ -544,6 +544,7 @@ export const NotebookFormatToolbar = React.memo(function NotebookFormatToolbar({
             >
               <TableGridSelector
                 onSelect={(rows, cols) => {
+                  if (rows < 1 || cols < 1) return;
                   const tableContent = {
                     type: 'table',
                     attrs: { id: generateUUID() },

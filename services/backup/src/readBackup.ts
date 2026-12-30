@@ -130,7 +130,7 @@ export async function readBackup(file: string): Promise<ValidatedBackup> {
         title: meta.title, authors: meta.authors, phase: meta.phase, createdAt: meta.createdAt,
         updatedAt: meta.updatedAt, date: meta.date, folderId: meta.folderId, order: meta.order,
       };
-      for (const key of ["explorerOrder", "isTemplate", "hidden", "resources", "isValid", "references", "assetIds", "validationErrors"]) {
+      for (const key of ["explorerOrder", "isTemplate", "hidden", "resources", "isValid", "references", "assetIds", "validationErrors", "tags"]) {
         if (meta[key] !== undefined) clean[key] = meta[key];
       }
       entryMeta[id] = clean;
@@ -199,6 +199,7 @@ export async function readBackup(file: string): Promise<ValidatedBackup> {
     const notebook: Record<string, unknown> = {
       schemaVersion: raw.schemaVersion, name: raw.name, title: raw.title, subtitle: raw.subtitle,
       logoAssetId: raw.logoAssetId, folders, phases, entries: entryMeta, members,
+      ...(raw.compileSettings !== undefined ? { compileSettings: raw.compileSettings } : {}),
     };
     return { manifest, notebook, documents, assets, stagingDir };
   } catch (error) {

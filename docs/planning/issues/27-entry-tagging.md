@@ -8,4 +8,4 @@ Add generic tags to entries (alongside the existing `hidden` attribute) so users
 
 ## Plan and acceptance criteria
 
-Follow the shared [compile modernization plan](../compile-modernization.md) for tag normalization, authorization, browsing, import/export, compile selection, and server-side filtering. An empty include filter matches all eligible entries; otherwise any include tag matches, and any exclude tag wins. Hidden, trashed and template entries remain excluded. Display the matching count and handle zero matches explicitly. Test old entries, permissions, duplicate/case variants, filter precedence, ordering and backup round trips; update the schema, API and user docs.
+Follow the shared [compile modernization plan](../compile-modernization.md) for tag normalization, authorization, browsing, import/export, compile selection, and server-side filtering. Implemented behavior: empty include matches all eligible entries; any include tag matches; exclude wins; hidden, trashed and template entries remain excluded; the compile page shows the matching count and confirms zero matches. Keep this issue open until the broader modernization branch is reviewed and merged.

@@ -15,6 +15,7 @@ import {
   type NotebookSummary,
   type EntryMetadata,
   type EntryComment,
+  parseEntryTags,
 } from "@engineering-notebook/shared";
 import { type DocumentBatchOp } from "../db/documentStore.js";
 import { omitUndefined } from "../db/sanitize.js";
@@ -112,6 +113,11 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     await assertNotebookWritable(user, orgId, notebookId);
     const body = request.body as Partial<EntryMetadata> & { id?: string };
+    let tags;
+    if (body.tags !== undefined) {
+      try { tags = parseEntryTags(body.tags); }
+      catch { return reply.code(400).send({ error: "invalid tags" }); }
+    }
     const id = (request.body as { id?: string } | undefined)?.id || randomUUID();
     const ts = nowIso();
     const tipTapGcsPath = gcsKeys.tipTap(orgId, notebookId, id);
@@ -127,6 +133,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
       order: body.order ?? 0,
       explorerOrder: body.explorerOrder ?? body.order ?? 0,
       isTemplate: body.isTemplate === true ? true : body.isTemplate === false ? false : undefined,
+      tags,
       tipTapGcsPath,
       tipTapRev: 0,
       yjsGcsPath,
@@ -195,6 +202,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
       "explorerOrder",
       "isTemplate",
       "hidden",
+      "tags",
       "resources",
       "references",
       "assetIds",
@@ -209,6 +217,10 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
     const patch: Record<string, unknown> = { updatedAt: nowIso() };
     for (const key of allowed) {
       if (body[key] !== undefined) patch[key] = body[key];
+    }
+    if (body.tags !== undefined) {
+      try { patch.tags = parseEntryTags(body.tags); }
+      catch { return reply.code(400).send({ error: "invalid tags" }); }
     }
 
     const metaTouched =

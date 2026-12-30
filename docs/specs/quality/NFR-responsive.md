@@ -19,7 +19,7 @@ Related: [NFR-accessibility](./NFR-accessibility.md), FR-notebooks, FR-explorer,
 - Entry editor: the title and entry-list button have their own row on mobile, above the view and entry actions; the format toolbar pans horizontally (`FORMAT_TOOLBAR_*`); comments overlay as a drawer on narrow (`entryCommentsAsideClass`) instead of a fixed `w-72` rail.
 - Layout class contracts live in `website/src/lib/notebook/mobileLayout.ts` (unit-tested).
 - Calendar month, week agenda, and list views adapt to narrow screens.
-- Compile / Share / Account shells tuned for narrow widths.
+- Compile / Share / Account shells tuned for narrow widths. Side rail collapse applies only on desktop, so a collapsed rail stays visible on narrow screens.
 - Home organization and recent notebook names, organization notebook names, and member names and titles wrap within their rows instead of truncating on narrow screens.
 - Notebook landing-page titles and subtitles wrap, including long unbroken names, within the space beside the entry sidebar.
 - Home and organization notebook rows also wrap long unbroken names and subtitles without shrinking their icons or hiding the action menu.

@@ -24,17 +24,24 @@ See [`website/.env.example`](../../website/.env.example).
 | `SERVICE_ADMIN_UID` | `service-admin` | Local platform admin |
 | `COLLAB_AUTH_DISABLED` | `true` local only | **false** in prod |
 | `CORE_API_URL` | Collab → Core | Flush / connections |
+| `WORK_DIR` | System temporary directory | Optional parent directory for isolated compile workspaces; each workspace is deleted when the job ends. |
+| `LATEX_RUNS` | `2` | Compile worker passes: `1` or `2`. Each pass has a 10-minute deadline. |
+| `JOB_CREDENTIAL_PROJECT` | unset | Optional Secret Manager project for short-lived judge job secrets. Local `http`/`tasks` dispatch uses an in-memory store when this is unset. |
 | `INVITE_TTL_DAYS` | `14` | Invite expiry default |
 | `BODY_LIMIT_BYTES` | `67108864` (64 MiB) | Positive integer maximum for Core request bodies, including streamed/chunked assets and PDF exports. Rubric uploads are additionally limited to 20 MiB. Defaults to `MAX_UPLOAD_BYTES` in shared. |
 | `VERTEX_STUB` | `true` local | When `true`, Core `POST /ai/complete` returns 503 (fail closed) |
 | `VERTEX_ACCESS_TOKEN` | optional | Vertex bearer; else ADC via `google-auth-library` |
 | `VERTEX_LOCATION` / `VERTEX_MODEL` | `us-central1` / `gemini-2.0-flash-001` | Vertex target |
 | `GCP_PROJECT_ID` | prod project | Vertex project (falls back to `FIREBASE_PROJECT_ID`) |
-| `JOB_DISPATCH` | `pubsub` | `pubsub` \| `none` — Core job wake ([ADR-008](../02-architecture/decisions/ADR-008-job-dispatch-evolution.md)) |
-| `PUBSUB_EMULATOR_HOST` | `pubsub:8085` local | Emulator host; omit in GCP |
+| `JOB_DISPATCH` | `pubsub` | `pubsub` \| `http` \| `tasks` \| `none` — Core job wake. Compose sets `http`; deploys take it from the `JOB_DISPATCH` GitHub variable. Production default remains Pub/Sub until Cloud Tasks cutover is verified ([ADR-008](../architecture/decisions/ADR-008-job-dispatch-evolution.md), [#96](../planning/issues/96-cloud-tasks-http-workers.md)) |
+| `COMPILE_WORKER_URL` / `JUDGE_WORKER_URL` / `BACKUP_WORKER_URL` | unset | Worker origins for `http`/`tasks` dispatch. Cloud Tasks worker URLs must be HTTPS origins with path `/`. |
+| `CLOUD_TASKS_PROJECT` / `CLOUD_TASKS_LOCATION` / `CLOUD_TASKS_SERVICE_ACCOUNT` | unset | Cloud Tasks project, location, and OIDC service account when `JOB_DISPATCH=tasks` |
+| `CLOUD_TASKS_OIDC_AUDIENCE` | worker URL | Audience on Cloud Tasks OIDC tokens. Production uses `engen-cloud-tasks`. |
+| `CLOUD_TASKS_QUEUE_COMPILE` / `CLOUD_TASKS_QUEUE_JUDGE` / `CLOUD_TASKS_QUEUE_BACKUP` | type name | Optional queue names |
+| `CLOUD_TASKS_DEADLINE_SECONDS` | `600` | Cloud Tasks HTTP deadline |
+| `SCHEDULER_SERVICE_ACCOUNT` / `SCHEDULER_OIDC_AUDIENCE` | unset | Cloud Scheduler identity for `POST /internal/jobs/reconcile-dispatch` |
 | `GOOGLE_CLOUD_PROJECT` / `GCP_PROJECT_ID` | `demo-engineering-notebook` local | Pub/Sub + Vertex project |
 | `PUBSUB_TOPIC_COMPILE` / `PUBSUB_TOPIC_JUDGE` | `notebook-jobs-compile` / `notebook-jobs-judge` | Topic overrides |
-| `PUBSUB_SUBSCRIPTION_COMPILE` / `PUBSUB_SUBSCRIPTION_JUDGE` | `…-worker` | Worker pull subscriptions |
 | `NOTIFICATION_PROVIDER` | `console` | `console` \| `none` \| `resend` |
 | `NOTIFICATION_LOG_BODY` | unset | Set to `1` only for local development to print console email bodies, which may contain verification links or codes. Ignored in production; unsubscribe tokens are always redacted. |
 | `RESEND_API_KEY` / `RESEND_FROM` | — | Required when provider=`resend` |

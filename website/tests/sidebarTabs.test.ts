@@ -37,7 +37,15 @@ describe("notebook sidebar controls", () => {
     expect(judge.indexOf('aria-label="New rubric"')).toBeGreaterThan(judge.indexOf("<SidebarTabs"));
     expect(judge).toContain('<h1 className="sr-only">Judge</h1>');
     const compile = read("src/components/notebook/CloudNotebookCompiler.tsx");
+    expect(compile).toContain("[...settings.sections, ...COMPILE_SECTIONS.filter(");
     expect(compile).toContain('<h1 className="sr-only">Compile</h1>');
+    expect(compile).toContain("Layout or filters changed. Compile to update the preview.");
+    expect(compile).toContain('disabled={isArchived} onClick={() => {\n                  void cloudApi.saveCompileSettings');
+    const shell = read("src/components/shell/NotebookShell.tsx");
+    expect(shell).toContain("lastPreviewSettings: nb.lastPreviewSettings");
+    expect(shell).toContain("lastPreviewFilter: nb.lastPreviewFilter");
     expect(compile.indexOf("<header className=")).toBeGreaterThan(compile.indexOf("</NotebookSideRail>"));
+    const tableGrid = read("src/components/editor/ui/TableGridSelector.tsx");
+    expect(tableGrid).toContain("if (hovered.r > 0 && hovered.c > 0) onSelect(hovered.r, hovered.c);");
   });
 });

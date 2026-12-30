@@ -1,7 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignore": [".agents/**", "scripts/**", "website/scripts/**"],
-  "ignoreBinaries": ["xelatex"],
   "workspaces": {
     "packages/shared": {},
     "services/core": {
@@ -9,6 +8,9 @@
     },
     "services/collab": {},
     "services/compile": {},
+    "services/backup": {
+      "entry": ["tests/**/*.ts"]
+    },
     "website": {
       "entry": [
         "src/app/**/{page,layout,route,not-found}.tsx",

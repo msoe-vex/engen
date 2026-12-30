@@ -330,6 +330,8 @@ export type EntryMetadata = {
    * Distinct from trash (`deletedAt`) and templates (`isTemplate`).
    */
   hidden?: boolean;
+  /** Notebook-scoped labels used for browsing and compile filters. */
+  tags?: Array<{ key: string; name: string }>;
   resources?: Record<string, { title: string; caption: string; type: string }>;
   isValid?: boolean;
   references?: string[];
@@ -379,6 +381,11 @@ export type NotebookSummary = {
   contributorUids?: string[];
   /** Most recent compile export id (PDF version). */
   latestExportId?: string;
+  compileSettings?: import("./compileSettings.js").CompileSettings;
+  /** Layout used for the current working-preview PDF. */
+  lastPreviewSettings?: import("./compileSettings.js").CompileSettings;
+  /** Tag filter used for the current working-preview PDF. */
+  lastPreviewFilter?: import("./tags.js").CompileTagFilter;
   /** Compile export id served on the public notebook link (PDF-only). */
   publicExportId?: string;
   updatedAt: string;
@@ -456,6 +463,7 @@ export type NotebookExport = {
   folders: Record<string, NotebookFolder>;
   access?: NotebookAccess;
   phases?: Record<string, ProjectPhase>;
+  compileSettings?: import("./compileSettings.js").CompileSettings;
   members?: Record<string, Omit<NotebookMember, "id">>;
   entries: Record<string, EntryMetadata>;
 };
@@ -553,7 +561,7 @@ export type Judgment = {
  * Async notebook job types.
  * `judge` payload.phase: `"normalize"` (rubric extract only) | `"score"` (notebook judgment).
  */
-export type NotebookJobType = "compile" | "judge" | "asset.process";
+export type NotebookJobType = "compile" | "judge" | "backup.export" | "backup.import" | "asset.process";
 
 export type NotebookJobStatus =
   | "queued"
@@ -570,6 +578,12 @@ export type NotebookJob = {
   /** Single-flight key within (notebook, type), e.g. `"notebook"` or `asset:${id}`. */
   resourceKey: string;
   payload: Record<string, unknown>;
+  /** Outbox jobs require a matching worker lease before any output or failure write. */
+  leaseRequired?: boolean;
+  leaseId?: string | null;
+  leaseExpiresAt?: number | null;
+  /** Expiry for an optional judge credential held outside the job document. */
+  credentialExpiresAtMs?: number;
   result?: Record<string, unknown>;
   error?: string;
   progress?: number;

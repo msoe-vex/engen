@@ -23,6 +23,7 @@ import { registerUserRoutes } from "./routes/user.js";
 import { registerUnsubscribeRoutes } from "./notifications/emailPreferences.js";
 import { registerAiRoutes, registerInternalAiRoutes } from "./routes/ai.js";
 import { registerInternalCompileRoutes } from "./routes/internalCompile.js";
+import { registerInternalBackupRoutes } from "./routes/internalBackup.js";
 import { registerInternalServiceRoutes } from "./routes/internalService.js";
 import { registerInternalJobRoutes } from "./routes/internalJobs.js";
 import { registerInternalMetadataRoutes } from "./routes/internalMetadata.js";
@@ -142,12 +143,21 @@ await registerPublicRoutes(app, storage);
 await registerInternalJobRoutes(app);
 await registerInternalMetadataRoutes(app);
 await registerInternalCompileRoutes(app, storage);
+await registerInternalBackupRoutes(app, storage);
 await registerJudgeInternalRoutes(app, storage);
 
 await registerInternalServiceRoutes(app, auth, storage, notifications);
 await registerInternalAiRoutes(app);
 
 startMetricsPersistence();
+
+const { jobDispatch } = await import("./routes/orgHelpers.js");
+if (jobDispatch.usesOutbox) {
+  const { reconcileDispatchOutbox } = await import("./jobs/dispatchOutbox.js");
+  setInterval(() => {
+    void reconcileDispatchOutbox(jobDispatch).catch((error) => app.log.warn(error));
+  }, 30_000).unref();
+}
 
 const port = Number(process.env.PORT || 8080);
 await app.listen({ port, host: "0.0.0.0" });

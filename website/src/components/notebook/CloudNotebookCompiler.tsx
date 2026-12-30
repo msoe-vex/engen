@@ -27,9 +27,32 @@ import {
   type CompileExportSummary,
   type NotebookShareLinkSummary,
 } from "@/lib/api/api";
+import { readCompileTagFilter } from "@/lib/notebook/entryFilters";
 import { subscribeNotebookEvents } from "@/lib/api/notebookEvents";
 import { trackNotebookJobToast, dismissNotebookJobToast } from "@/hooks/useNotebookJobToasts";
-import { MAX_COMPILE_EXPORTS } from "@engineering-notebook/shared";
+import {
+  COMPILE_SECTIONS,
+  MAX_ENTRY_TAGS,
+  MAX_TAG_NAME_LENGTH,
+  DEFAULT_COMPILE_SETTINGS,
+  MAX_COMPILE_EXPORTS,
+  compileSettingsEqual,
+  entryMatchesCompileFilter,
+  parseCompileSettings,
+  parseCompileTagFilter,
+  type CompileSection,
+  type CompileSettings,
+} from "@engineering-notebook/shared";
+
+const INVALID_TAG_FILTER = `Use up to ${MAX_ENTRY_TAGS} tags of ${MAX_TAG_NAME_LENGTH} characters each.`;
+
+const SECTION_LABELS: Record<CompileSection, string> = {
+  title: "Title page",
+  members: "Members",
+  phases: "Phase legend",
+  toc: "Table of contents",
+  entries: "Entries",
+};
 
 const LatexPreview = dynamic(() => import("@/components/editor/LatexPreview"), {
   ssr: false,
@@ -48,7 +71,7 @@ function formatExportLabel(exp: CompileExportSummary) {
   return exp.id.slice(0, 8);
 }
 
-type RailTab = "preview" | "saved" | "links";
+type RailTab = "setup" | "versions" | "share";
 
 export function CloudNotebookCompiler() {
   const {
@@ -61,6 +84,7 @@ export function CloudNotebookCompiler() {
     isArchived,
     canManage,
     showPrompt,
+    entries,
   } = useNotebookWorkspace();
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfProbeDone, setPdfProbeDone] = useState(false);
@@ -73,9 +97,16 @@ export function CloudNotebookCompiler() {
   const [selectedExportId, setSelectedExportId] = useState<string>("latest");
   const [latestExportId, setLatestExportId] = useState<string | null>(null);
   const [orgSlug, setOrgSlug] = useState<string | null>(null);
-  const [railTab, setRailTab] = useState<RailTab>("preview");
+  const [railTab, setRailTab] = useState<RailTab>("setup");
+  const [includeTags, setIncludeTags] = useState("");
+  const [excludeTags, setExcludeTags] = useState("");
+  const [settings, setSettings] = useState<CompileSettings>(DEFAULT_COMPILE_SETTINGS);
+  const [savedSettings, setSavedSettings] = useState<CompileSettings>(DEFAULT_COMPILE_SETTINGS);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [publishBusy, setPublishBusy] = useState(false);
   const [revokeLinkId, setRevokeLinkId] = useState<string | null>(null);
+  const [confirmEmptyCompile, setConfirmEmptyCompile] = useState(false);
+  const emptyCompileResolve = useRef<((ok: boolean) => void) | null>(null);
   const [renamingExportId, setRenamingExportId] = useState<string | null>(null);
   const [renamingLinkId, setRenamingLinkId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -140,7 +171,12 @@ export function CloudNotebookCompiler() {
       .getOrg(orgId)
       .then((o) => setOrgSlug(o.slug || null))
       .catch(() => setOrgSlug(null));
-  }, [orgId]);
+    void cloudApi.getCompileSettings(orgId, notebookId).then((res) => {
+      const next = parseCompileSettings(res.settings);
+      setSettings(next);
+      setSavedSettings(next);
+    }).catch(() => undefined);
+  }, [orgId, notebookId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -177,6 +213,16 @@ export function CloudNotebookCompiler() {
   if (!pdfProbeDone) {
     return <CompilePageSkeleton />;
   }
+
+  const currentFilter = readCompileTagFilter(includeTags, excludeTags);
+  const previewIsStale = Boolean(
+    pdfUrl &&
+    notebookSummary?.lastPreviewSettings &&
+    (
+      !compileSettingsEqual(savedSettings, parseCompileSettings(notebookSummary.lastPreviewSettings)) ||
+      JSON.stringify(parseCompileTagFilter(notebookSummary.lastPreviewFilter)) !== JSON.stringify(currentFilter)
+    )
+  );
 
   async function runServerCompile(jobId: string) {
     jobIdRef.current = jobId;
@@ -250,7 +296,23 @@ export function CloudNotebookCompiler() {
     jobIdRef.current = null;
     let toastStarted = false;
     try {
-      const enqueued = await cloudApi.startCompile(orgId, notebookId);
+      const filter = currentFilter;
+      if (!filter) throw new Error(INVALID_TAG_FILTER);
+      let enqueued;
+      try {
+        enqueued = await cloudApi.startCompile(orgId, notebookId, { filter });
+      } catch (err) {
+        if ((err as { code?: string }).code === "no_matching_entries") {
+          const proceed = await new Promise<boolean>((resolve) => {
+            emptyCompileResolve.current = resolve;
+            setConfirmEmptyCompile(true);
+          });
+          if (!proceed) return;
+          enqueued = await cloudApi.startCompile(orgId, notebookId, { filter, confirmEmpty: true });
+        } else {
+          throw err;
+        }
+      }
       trackNotebookJobToast({
         jobId: enqueued.jobId,
         label: "Compiling notebook…",
@@ -303,7 +365,7 @@ export function CloudNotebookCompiler() {
         .saveCompileExport(orgId, notebookId, { label: chosen })
         .then(async (res) => {
           showNotification("Saved version created", "success");
-          setRailTab("saved");
+          setRailTab("versions");
           setSelectedExportId(res.export.id);
           await loadExports(res.export.id);
           await loadPdf(res.export.id);
@@ -448,7 +510,7 @@ export function CloudNotebookCompiler() {
     return getPublicationActions(exp, {
       onOpen: selectedExportId === exp.id ? undefined : () => { setSelectedExportId(exp.id); void loadPdf(exp.id); },
       onRename: manageable ? () => { setRenamingExportId(exp.id); setRenameValue(exp.label || formatExportLabel(exp)); } : undefined,
-      onCreateLink: manageable ? () => { setNewLinkExportId(exp.id); setShowCreateLink(true); setRailTab("links"); } : undefined,
+      onCreateLink: manageable ? () => { setNewLinkExportId(exp.id); setShowCreateLink(true); setRailTab("share"); } : undefined,
       onTrash: manageable ? () => void trashVersion(exp) : undefined,
     });
   }
@@ -491,16 +553,17 @@ export function CloudNotebookCompiler() {
         <NotebookSideRail
           storageKey={`ene:rail:${notebookId}:compile`}
           maxWidthPx={520}
+          mobileMaxHeightClassName="max-h-[70vh]"
           title={
             <SidebarTabs
-              tabs={[{ id: "preview", label: "Preview" }, { id: "saved", label: "Saved", count: exportsList.length }, { id: "links", label: "Links", count: shareLinks.length }]}
+              tabs={[{ id: "setup", label: "Setup" }, { id: "versions", label: "Versions", count: exportsList.length }, { id: "share", label: "Share", count: shareLinks.length }]}
               value={railTab}
               onChange={(tab) => {
                 setRailTab(tab);
-                if (tab === "preview") {
+                if (tab === "setup") {
                   setSelectedExportId("latest");
                   void loadPdf("latest");
-                } else if (tab === "saved" && exportsList.length && selectedExportId === "latest") {
+                } else if (tab === "versions" && exportsList.length && selectedExportId === "latest") {
                   const target = latestExportId || exportsList[0].id;
                   setSelectedExportId(target);
                   void loadPdf(target);
@@ -511,8 +574,97 @@ export function CloudNotebookCompiler() {
           expandLabel="Expand panel"
           collapseLabel="Collapse panel"
         >
-          {railTab === "preview" && (
+          {railTab === "setup" && (
             <div className="space-y-2.5 p-2">
+              <div className="rounded-nb-lg border border-nb-outline-variant/30 bg-nb-surface p-2.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-nb-on-surface">Content</span>
+                </div>
+                <label className="block text-[11px] text-nb-on-surface-variant">
+                  Include tags
+                  <input value={includeTags} onChange={(e) => setIncludeTags(e.target.value)} placeholder="Any tag" className="mt-1 h-8 w-full rounded-md border border-nb-outline-variant/30 bg-nb-surface px-2 text-xs" />
+                </label>
+                <label className="block text-[11px] text-nb-on-surface-variant">
+                  Exclude tags
+                  <input value={excludeTags} onChange={(e) => setExcludeTags(e.target.value)} placeholder="None" className="mt-1 h-8 w-full rounded-md border border-nb-outline-variant/30 bg-nb-surface px-2 text-xs" />
+                </label>
+                <p role="status" className="text-[11px] text-nb-on-surface-variant">
+                  {(() => {
+                    if (!currentFilter) return INVALID_TAG_FILTER;
+                    const count = Object.values(entries).filter((entry) => entryMatchesCompileFilter(entry, currentFilter)).length;
+                    return count ? `${count} matching ${count === 1 ? "entry" : "entries"}` : "No matching entries";
+                  })()}
+                </p>
+              </div>
+              <div className="rounded-nb-lg border border-nb-outline-variant/30 bg-nb-surface p-2.5 space-y-2">
+                <span className="text-xs font-semibold text-nb-on-surface">Layout</span>
+                <label className="block text-[11px]">Page size
+                  <select aria-label="Page size" value={settings.pageSize} disabled={isArchived} onChange={(e) => setSettings((s) => ({ ...s, pageSize: e.target.value as CompileSettings["pageSize"] }))} className="mt-1 h-8 w-full rounded-md border border-nb-outline-variant/30 bg-nb-surface px-2 text-xs">
+                    <option value="a4">A4</option>
+                    <option value="letter">Letter</option>
+                  </select>
+                </label>
+                <label className="block text-[11px]">Margins
+                  <select aria-label="Margins" value={settings.margin} disabled={isArchived} onChange={(e) => setSettings((s) => ({ ...s, margin: e.target.value as CompileSettings["margin"] }))} className="mt-1 h-8 w-full rounded-md border border-nb-outline-variant/30 bg-nb-surface px-2 text-xs">
+                    <option value="narrow">Narrow</option>
+                    <option value="normal">Normal</option>
+                    <option value="wide">Wide</option>
+                  </select>
+                </label>
+                <label className="block text-[11px]">Font size
+                  <select aria-label="Font size" value={settings.fontSize} disabled={isArchived} onChange={(e) => setSettings((s) => ({ ...s, fontSize: Number(e.target.value) as CompileSettings["fontSize"] }))} className="mt-1 h-8 w-full rounded-md border border-nb-outline-variant/30 bg-nb-surface px-2 text-xs">
+                    <option value={11}>11 pt</option>
+                    <option value={12}>12 pt</option>
+                  </select>
+                </label>
+                <label className="block text-[11px]">Accent color
+                  <input type="color" value={`#${settings.accentColor}`} disabled={isArchived} onChange={(e) => setSettings((s) => ({ ...s, accentColor: e.target.value.replace("#", "").toUpperCase() }))} className="mt-1 h-8 w-full rounded-md border border-nb-outline-variant/30 bg-nb-surface px-1" />
+                </label>
+                <label className="block text-[11px]">Table style
+                  <select aria-label="Table style" value={settings.tableStyle} disabled={isArchived} onChange={(e) => setSettings((s) => ({ ...s, tableStyle: e.target.value as CompileSettings["tableStyle"] }))} className="mt-1 h-8 w-full rounded-md border border-nb-outline-variant/30 bg-nb-surface px-2 text-xs">
+                    <option value="lined">Lined</option>
+                    <option value="plain">Plain</option>
+                  </select>
+                </label>
+                <div className="space-y-1">
+                  {[...settings.sections, ...COMPILE_SECTIONS.filter((item) => !settings.sections.includes(item))].map((section) => {
+                    const index = settings.sections.indexOf(section);
+                    const enabled = index >= 0;
+                    return (
+                      <div key={section} className="flex items-center justify-between gap-1 text-[11px]">
+                        <label className="inline-flex items-center gap-1">
+                          <input type="checkbox" checked={enabled} disabled={section === "entries" || isArchived || (section === "phases" && !Object.keys(notebookSummary?.phases || {}).length)} onChange={(e) => setSettings((s) => ({
+                            ...s,
+                            sections: e.target.checked ? [...s.sections, section] : s.sections.filter((item) => item !== section),
+                          }))} />
+                          {SECTION_LABELS[section]}
+                        </label>
+                        <span className="inline-flex gap-1">
+                          <button type="button" className="h-6 w-6 rounded disabled:opacity-30" aria-label={`Move ${SECTION_LABELS[section]} up`} disabled={!enabled || index === 0 || isArchived} onClick={() => setSettings((s) => {
+                            const next = [...s.sections];
+                            [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                            return { ...s, sections: next };
+                          })}>↑</button>
+                          <button type="button" className="h-6 w-6 rounded disabled:opacity-30" aria-label={`Move ${SECTION_LABELS[section]} down`} disabled={!enabled || index === settings.sections.length - 1 || isArchived} onClick={() => setSettings((s) => {
+                            const next = [...s.sections];
+                            [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                            return { ...s, sections: next };
+                          })}>↓</button>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <Button size="sm" variant="ghost" className="w-full" disabled={isArchived} onClick={() => setSettings(DEFAULT_COMPILE_SETTINGS)}>Restore defaults</Button>
+                <Button size="sm" variant="secondary" className="w-full" disabled={isArchived} onClick={() => {
+                  void cloudApi.saveCompileSettings(orgId, notebookId, settings).then((res) => {
+                    const next = parseCompileSettings(res.settings);
+                    setSettings(next); setSavedSettings(next); setSettingsError(null);
+                  }).catch((err) => setSettingsError((err as Error).message));
+                }}>Save layout</Button>
+                {settingsError && <p role="alert" className="text-[11px] text-red-600">{settingsError}</p>}
+                {!compileSettingsEqual(settings, savedSettings) && <p className="text-[11px] text-nb-on-surface-variant">Save layout, then compile to preview it.</p>}
+              </div>
               <div className="rounded-nb-lg border border-nb-outline-variant/30 bg-nb-surface p-2.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-nb-on-surface">Working Draft</span>
@@ -557,13 +709,17 @@ export function CloudNotebookCompiler() {
               {pdfUrl && (
                 <div className="rounded-nb-lg border border-nb-outline-variant/20 bg-nb-surface/40 p-2 text-[11px] text-nb-on-surface-variant space-y-0.5">
                   <div className="font-semibold text-nb-on-surface text-[11px]">Preview Status</div>
-                  <div>Showing latest compiled draft.</div>
+                  {previewIsStale ? (
+                    <div>Layout or filters changed. Compile to update the preview.</div>
+                  ) : (
+                    <div>Showing latest compiled draft.</div>
+                  )}
                 </div>
               )}
             </div>
           )}
 
-          {railTab === "saved" && (
+          {railTab === "versions" && (
             <div className="p-1.5 space-y-1.5">
               <div className="flex items-center justify-between px-2 py-0.5 text-[10px] text-nb-on-surface-variant font-medium">
                 <span>Permanent snapshots</span>
@@ -580,7 +736,7 @@ export function CloudNotebookCompiler() {
                 <div className="px-2 py-4 text-center text-[11px] text-nb-on-surface-variant">
                   <p>No saved versions yet.</p>
                   <p className="mt-1 text-[10px] text-nb-on-surface-variant/70">
-                    Switch to the Preview tab and click &quot;Save as version&quot; to preserve a milestone.
+                    Compile a preview on Setup, then save it as a version.
                   </p>
                 </div>
               ) : (
@@ -640,7 +796,7 @@ export function CloudNotebookCompiler() {
             </div>
           )}
 
-          {railTab === "links" && (
+          {railTab === "share" && (
             <div className="space-y-2 p-1.5">
               {!orgSlug && (
                 <Alert variant="warning">Set an org slug in organization settings first.</Alert>
@@ -698,7 +854,7 @@ export function CloudNotebookCompiler() {
                               <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
                                 Target Version
                               </label>
-                              <select
+                              <select aria-label="Target Version"
                                 className="h-8 w-full rounded-lg border border-nb-outline-variant/30 bg-nb-surface-low px-2 text-xs font-medium text-nb-on-surface focus:border-nb-primary focus:outline-none"
                                 value={link.exportId}
                                 disabled={publishBusy}
@@ -718,7 +874,7 @@ export function CloudNotebookCompiler() {
                               <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-nb-on-surface-variant">
                                 Access Level
                               </label>
-                              <select
+                              <select aria-label="Access Level"
                                 className="h-8 w-full rounded-lg border border-nb-outline-variant/30 bg-nb-surface-low px-2 text-xs font-medium text-nb-on-surface focus:border-nb-primary focus:outline-none"
                                 value={isPublic ? "public" : "unlisted"}
                                 disabled={publishBusy}
@@ -782,7 +938,7 @@ export function CloudNotebookCompiler() {
                       <label className="mb-1 block text-nb-caption font-medium text-nb-on-surface-variant">
                         Version
                       </label>
-                      <select
+                      <select aria-label="Version"
                         className="h-9 w-full rounded-lg border border-nb-outline-variant/30 bg-nb-surface px-2.5 text-sm text-nb-on-surface focus:border-nb-primary focus:outline-none"
                         value={newLinkExportId}
                         onChange={(e) => setNewLinkExportId(e.target.value)}
@@ -799,7 +955,7 @@ export function CloudNotebookCompiler() {
                       <label className="mb-1 block text-nb-caption font-medium text-nb-on-surface-variant">
                         Visibility
                       </label>
-                      <select
+                      <select aria-label="Visibility"
                         className="h-9 w-full rounded-lg border border-nb-outline-variant/30 bg-nb-surface px-2.5 text-sm text-nb-on-surface focus:border-nb-primary focus:outline-none"
                         value={newLinkVisibility}
                         onChange={(e) =>
@@ -948,6 +1104,23 @@ export function CloudNotebookCompiler() {
         confirmLabel="Revoke"
         onConfirm={() => void confirmRevokeLink()}
         onCancel={() => setRevokeLinkId(null)}
+      />
+      <ConfirmationDialog
+        isOpen={confirmEmptyCompile}
+        title="No matching entries"
+        message="No entries match the current filters. Compile a notebook with no entries?"
+        variant="warning"
+        confirmLabel="Compile anyway"
+        onConfirm={() => {
+          setConfirmEmptyCompile(false);
+          emptyCompileResolve.current?.(true);
+          emptyCompileResolve.current = null;
+        }}
+        onCancel={() => {
+          setConfirmEmptyCompile(false);
+          emptyCompileResolve.current?.(false);
+          emptyCompileResolve.current = null;
+        }}
       />
     </div>
   );

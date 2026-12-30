@@ -11,6 +11,7 @@ interface TextPromptDialogProps {
   initialValue?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  allowEmpty?: boolean;
   onConfirm: (value: string) => void;
   onCancel: () => void;
 }
@@ -23,6 +24,7 @@ export default function TextPromptDialog({
   initialValue = "",
   confirmLabel = "Save",
   cancelLabel = "Cancel",
+  allowEmpty = false,
   onConfirm,
   onCancel,
 }: TextPromptDialogProps) {
@@ -34,10 +36,13 @@ export default function TextPromptDialog({
     }
   }, [isOpen, initialValue]);
 
+  const canConfirm = allowEmpty || Boolean(value.trim());
+
   return (
     <Dialog isOpen={isOpen} onClose={onCancel} title={title}>
       <TextField
         label={label}
+        aria-label={label ? undefined : title}
         placeholder={placeholder}
         autoFocus
         value={value}
@@ -45,9 +50,8 @@ export default function TextPromptDialog({
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            if (value.trim()) onConfirm(value.trim());
+            if (canConfirm) onConfirm(value.trim());
           }
-          if (e.key === "Escape") onCancel();
         }}
         className="mb-6"
       />
@@ -58,7 +62,7 @@ export default function TextPromptDialog({
         <Button
           variant="primary"
           className="flex-1"
-          disabled={!value.trim()}
+          disabled={!canConfirm}
           onClick={() => onConfirm(value.trim())}
         >
           {confirmLabel}

@@ -33,14 +33,15 @@ All Firestore collections and document paths are **strictly singular** across th
 | `asset/{assetId}` | Org-scoped media | `contentType`, `byteSize`, `gcsPath`, `createdBy`, `usedBy[]` — GCS `org/{orgId}/asset/{id}/compressed` |
 | `team/{teamId}` | Org ACL groups | `name`, `createdBy`, timestamps |
 | `team/{teamId}/member/{uid}` | Team membership | `joinedAt` |
-| `notebook/{notebookId}` | Notebook summary | Name, folders tree, phases, contributor UIDs, latest export |
+| `notebook/{notebookId}` | Notebook summary | Name, folders tree, phases, contributor UIDs, latest export, `compileSettings?` |
 | `notebook/{id}/member/{memberId}` | Legacy credits docs | `name`, `role`, `order`, `imageAssetId?`, `orgMemberUid?`, `deletedAt?` |
 | `notebook/{id}/entry/{entryId}` | Entry metadata only | See below |
 | `notebook/{id}/entry/{entryId}/comment/{commentId}` | Comment thread body | `body`, `createdBy`, `createdAt`, `resolvedAt?`, `anchorQuote?`, `mentionedUids?` |
 | `notebook/{id}/asset/{assetId}` | Notebook asset metadata | `contentType`, `byteSize`, `gcsPath`, `createdBy`, `usedBy[]` |
 | `notebook/{id}/rubric/{rubricId}` | Competition rubrics | `name`, `matrix?`, `status`, `sourceGcsPath?`, `deletedAt?` |
 | `notebook/{id}/judgment/{judgmentId}` | Judge grades | `rubricId`, `matrix`, `categories[]`, `totalPoints`, `totalMaxPoints`, `summary`, `status`, `deletedAt?` |
-| `notebook/{id}/job/{jobId}` | Async jobs | `type` (`compile`\|`judge`), `status`, `payload`, `result?` |
+| `notebook/{id}/job/{jobId}` | Async jobs | `type` (`compile`\|`judge`\|`backup.export`\|`backup.import`), `status`, `payload`, `result?`, `leaseRequired?`, `leaseId?`, `leaseExpiresAt?` |
+| `jobDispatchOutbox/{jobId}` | HTTP/Tasks dispatch intent until the job is terminal | Envelope fields, `attempts`, `nextAttemptAt`, `claimId?` |
 | `notebook/{id}/compileExport/{exportId}` | Compiled export metadata | Export status, format, GCS PDF path, `deletedAt?` |
 | `notebook/{id}/shareLink/{linkId}` | Public share links | `token`, `role`, `accessMode`, `expiresAt` |
 
@@ -56,6 +57,9 @@ access?: { mode: "org" | "restricted", teamIds[], userIds[] }
 phases?: Record<phaseId, { name, description, iconName, color, order, deletedAt? }>
 contributorUids?: string[]   // ordered org member uids for credits
 latestExportId?              // most recent compile export id
+compileSettings?             // versioned compile layout; omitted notebooks use current defaults
+lastPreviewSettings?         // layout used for the current working-preview PDF
+lastPreviewFilter?           // tag filter used for the current working-preview PDF
 publicKey? / publicExportId? // legacy single-link fields; prefer shareLinks/
 createdAt?, createdBy?, updatedAt
 ```
@@ -68,6 +72,7 @@ folderId, explorerOrder   // file explorer (sibling order within folder)
 order                     // calendar + compile same-day tiebreaker
 isTemplate?
 hidden?                   // omit from PDF compile; still listed in explorer
+tags?                     // [{ key, name }]; keys are NFKC, trimmed, case-insensitive
 resources?, references?, assetIds?
 isValid?, validationErrors?
 tipTapGcsPath, tipTapRev, yjsGcsPath, yjsRev
@@ -98,11 +103,12 @@ Keys are plain strings built by [`gcsKeys`](../../packages/shared/src/paths.ts) 
 
 | Blob | Key pattern (`gcsKeys.*`) |
 | --- | --- |
-| TipTap JSON | `org/{orgId}/notebook/{notebookId}/entry/{entryId}.json` |
+| TipTap JSON | `org/{orgId}/notebook/{notebookId}/entry/{entryId}.json`, or `…/entry/{entryId}/{leaseId}.json` after a backup import. Always follow `tipTapGcsPath`. |
 | Yjs binary | Legacy: `org/{orgId}/notebook/{notebookId}/yjs/{entryId}.ydoc`; current: the same path followed by `.snapshot-{uuid}`, selected by `yjsGcsPath` |
 | Notebook asset | `org/{orgId}/notebook/{notebookId}/asset/{assetId}/compressed` (and optionally `original`) |
 | Org asset | `org/{orgId}/asset/{assetId}/compressed` |
 | Export PDF | `org/{orgId}/notebook/{notebookId}/export/{exportId}.pdf` (compile worker writes `latest` via Core) |
+| Compile staging PDF | `job-artifacts/compile/{orgId}/{notebookId}/{jobId}.pdf` (unpublished; deleted after promotion, failure, or notebook purge) |
 | Rubric source | `org/{orgId}/notebook/{notebookId}/rubric/{rubricId}/source{ext}` |
 
 Collab room name: `org:{orgId}:notebook:{notebookId}:entry:{entryId}`.

@@ -167,68 +167,68 @@ export function NotebookSideRail({
     dragRef.current = null;
   }, []);
 
-  if (collapsed) {
-    return (
-      <NotebookSideRailCollapsedStrip
-        label={expandLabel}
-        onExpand={() => setCollapsed(false)}
-        className={className}
-      />
-    );
-  }
-
   return (
-    <aside
-      ref={railRef}
-      className={cn(
-        // Mobile: full width stacked. Desktop: fixed rail width so the sibling main pane keeps flex-1 space.
-        "relative flex w-full shrink-0 flex-col border-b border-nb-outline-variant/30 bg-nb-surface-low md:max-h-none md:border-b-0 md:border-r",
-        mobileMaxHeightClassName,
-        resizable ? "md:w-[var(--rail-w)]" : widthClassName,
-        className
-      )}
-      style={
-        resizable
-          ? ({ ["--rail-w" as string]: `${widthPx}px` } as React.CSSProperties)
-          : undefined
-      }
-    >
-      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
-        <div className="flex shrink-0 items-center gap-1 border-b border-nb-outline-variant/20 px-2 py-2">
-          {title != null ? (
-            <div className="min-w-0 flex-1 truncate text-nb-label font-semibold text-nb-on-surface">
-              {title}
-            </div>
-          ) : (
-            <div className="min-w-0 flex-1" />
-          )}
-          <IconButton
-            className="inline-flex"
-            aria-label={collapseLabel}
-            title={collapseLabel}
-            onClick={() => setCollapsed(true)}
-          >
-            <PanelLeftClose size={16} />
-          </IconButton>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">{children}</div>
-        {footer ? (
-          <div className="shrink-0 border-t border-nb-outline-variant/20">{footer}</div>
-        ) : null}
-      </div>
-      {resizable && (
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize sidebar"
-          title="Drag to resize"
-          className="absolute inset-y-0 right-0 z-10 hidden w-1.5 cursor-col-resize md:block hover:bg-nb-primary/30 active:bg-nb-primary/40"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
+    <>
+      {collapsed && (
+        <NotebookSideRailCollapsedStrip
+          label={expandLabel}
+          onExpand={() => setCollapsed(false)}
+          className={className}
         />
       )}
-    </aside>
+      <aside
+        ref={railRef}
+        className={cn(
+          // Mobile: full width stacked. Desktop: fixed rail width so the sibling main pane keeps flex-1 space.
+          "relative flex w-full shrink-0 flex-col border-b border-nb-outline-variant/30 bg-nb-surface-low md:max-h-none md:border-b-0 md:border-r",
+          mobileMaxHeightClassName,
+          resizable ? "md:w-[var(--rail-w)]" : widthClassName,
+          className,
+          collapsed && "md:hidden"
+        )}
+        style={
+          resizable
+            ? ({ ["--rail-w" as string]: `${widthPx}px` } as React.CSSProperties)
+            : undefined
+        }
+      >
+        <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center gap-1 border-b border-nb-outline-variant/20 px-2 py-2">
+            {title != null ? (
+              <div className="min-w-0 flex-1 truncate text-nb-label font-semibold text-nb-on-surface">
+                {title}
+              </div>
+            ) : (
+              <div className="min-w-0 flex-1" />
+            )}
+            <IconButton
+              className="max-md:hidden"
+              aria-label={collapseLabel}
+              title={collapseLabel}
+              onClick={() => setCollapsed(true)}
+            >
+              <PanelLeftClose size={16} />
+            </IconButton>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">{children}</div>
+          {footer ? (
+            <div className="shrink-0 border-t border-nb-outline-variant/20">{footer}</div>
+          ) : null}
+        </div>
+        {resizable && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            title="Drag to resize"
+            className="absolute inset-y-0 right-0 z-10 hidden w-1.5 cursor-col-resize md:block hover:bg-nb-primary/30 active:bg-nb-primary/40"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+          />
+        )}
+      </aside>
+    </>
   );
 }

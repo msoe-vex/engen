@@ -10,7 +10,7 @@ Status: partial
 
 ## Current implementation
 
-Shared `IconButton` / dialogs; AppChrome nav labels; not fully audited.
+Shared `IconButton` / dialogs; the shared `Dialog` takes focus on open, is named by its title, closes on Escape, and returns focus on close; AppChrome nav labels; not fully audited.
 
 ## Verification
 

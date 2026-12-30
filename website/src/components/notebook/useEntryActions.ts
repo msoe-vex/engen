@@ -27,6 +27,10 @@ export function useEntryActions() {
       onRename: () => showPrompt("Rename entry", title, (next) => patch({ title: next })),
       onToggleOmitFromCompile: entry?.isTemplate ? undefined : () => patch({ hidden: !entry?.hidden }),
       onToggleTemplate: () => patch({ isTemplate: !entry?.isTemplate }),
+      onEditTags: () => showPrompt("Entry tags", (entry?.tags || []).map((tag) => tag.name).join(", "), (next) => {
+        const tags = next.split(",").map((name) => name.trim()).filter(Boolean);
+        patch({ tags });
+      }, "Tags (comma-separated)", true),
       onDuplicate: () => {
         void (async () => {
           if (!entry) return;

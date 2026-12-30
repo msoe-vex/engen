@@ -12,9 +12,12 @@ import {
   type NotebookSummary,
   type OrgMember,
 } from "@engineering-notebook/shared";
-import { recordCompilePreview } from "../compile/recordCompileExport.js";
+import { deleteCompileJobPdf, publishCompileJob } from "../compile/publishCompileJob.js";
 import { getDocumentStore } from "../db/documentStore.js";
-import { completeJob, failJob, updateJobProgress } from "../jobs/jobStore.js";
+import { failJob, getJob, updateJobProgress } from "../jobs/jobStore.js";
+import { assertJobWriteBoundary, assertLegacyCallbackAllowed, loadJobForWrite } from "../jobs/jobWriteFence.js";
+import { failLeasedWorkerJob } from "../jobs/leasedOutcomes.js";
+import { jobRequiresLease } from "../jobs/workerLease.js";
 import { publishNotebookEvent } from "../realtime/notebookEvents.js";
 import { assertInternalSecret, requireInternalPreValidation } from "../http/internalAuth.js";
 import { workerSchema } from "../http/validate.js";
@@ -80,14 +83,14 @@ export async function registerInternalCompileRoutes(
    * Metadata snapshot — no TipTap bodies or asset bytes (scales to many assets).
    * Entries include tipTapGcsPath; assets map is contentType + gcsPath only.
    */
-  app.get("/internal/compile/snapshot", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId"]) } }, async (request, reply) => {
+  app.get("/internal/compile/snapshot", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "jobId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
     );
     if (denied) return denied;
 
-    const q = request.query as { orgId?: string; notebookId?: string };
+    const q = request.query as { orgId?: string; notebookId?: string; jobId?: string };
     const orgId = q.orgId?.trim();
     const notebookId = q.notebookId?.trim();
     if (!orgId || !notebookId) {
@@ -191,6 +194,7 @@ export async function registerInternalCompileRoutes(
       }
     }
 
+    const job = q.jobId ? await getJob(orgId, notebookId, q.jobId) : null;
     return {
       orgId,
       notebookId,
@@ -198,6 +202,7 @@ export async function registerInternalCompileRoutes(
       members,
       entries,
       assets,
+      compile: job?.type === "compile" ? job.payload || {} : {},
       schema: "paths-v1",
     };
   });
@@ -269,7 +274,7 @@ export async function registerInternalCompileRoutes(
     return { assetId, ...ref };
   });
 
-  app.put("/internal/compile/export", { config: { rawBody: true }, preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "exportId", "jobId"]) } }, async (request, reply) => {
+  app.put("/internal/compile/export", { config: { rawBody: true }, preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "exportId", "jobId", "leaseId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -281,12 +286,13 @@ export async function registerInternalCompileRoutes(
       notebookId?: string;
       exportId?: string;
       jobId?: string;
+      leaseId?: string;
     };
     const orgId = q.orgId?.trim();
     const notebookId = q.notebookId?.trim();
-    const jobId = q.jobId || `job-${Date.now()}`;
-    if (!orgId || !notebookId) {
-      return reply.code(400).send({ error: "orgId and notebookId required" });
+    const jobId = q.jobId?.trim();
+    if (!orgId || !notebookId || !jobId) {
+      return reply.code(400).send({ error: "orgId, notebookId, and jobId required" });
     }
 
     const nbPath = notebookPath(orgId, notebookId);
@@ -307,14 +313,14 @@ export async function registerInternalCompileRoutes(
       return reply.code(400).send({ error: "expected binary PDF body" });
     }
 
-    let recorded: Awaited<ReturnType<typeof recordCompilePreview>>;
     try {
-      recorded = await recordCompilePreview({
-        orgId,
-        notebookId,
-        storage,
-        pdf,
+      const recorded = await publishCompileJob({ orgId, notebookId, jobId, leaseId: q.leaseId, pdf, storage });
+      publishNotebookEvent(orgId, notebookId, {
+        type: "notebook.updated",
+        notebook: { id: notebookId, updatedAt: recorded.createdAt },
+        at: recorded.createdAt,
       });
+      return { ok: true, ...recorded, jobId };
     } catch (err) {
       const status = (err as { statusCode?: number }).statusCode || 500;
       const message = err instanceof Error ? err.message : String(err);
@@ -323,48 +329,9 @@ export async function registerInternalCompileRoutes(
         code: (err as { code?: string }).code,
       });
     }
-    const key = gcsKeys.exportPdf(orgId, notebookId, recorded.exportId);
-
-    publishNotebookEvent(orgId, notebookId, {
-      type: "notebook.updated",
-      notebook: {
-        id: notebookId,
-        updatedAt: recorded.createdAt,
-      },
-      at: recorded.createdAt,
-    });
-
-    const result = {
-      createdAt: recorded.createdAt,
-      exportId: recorded.exportId,
-      gcsPath: key,
-      byteSize: recorded.byteSize,
-    };
-
-    const completed = await completeJob({
-      orgId,
-      notebookId,
-      jobId,
-      result,
-    });
-    if (!completed) {
-      publishNotebookEvent(orgId, notebookId, {
-        type: "job.done",
-        jobId,
-        jobType: "compile",
-        result,
-        at: recorded.createdAt,
-      });
-    }
-
-    return {
-      ok: true,
-      ...result,
-      jobId,
-    };
   });
 
-  app.post("/internal/compile/failed", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "jobId", "error"]) } }, async (request, reply) => {
+  app.post("/internal/compile/failed", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "jobId", "error", "leaseId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -375,20 +342,32 @@ export async function registerInternalCompileRoutes(
       notebookId?: string;
       error?: string;
       jobId?: string;
+      leaseId?: string;
     };
-    if (!body.orgId || !body.notebookId) {
-      return reply.code(400).send({ error: "orgId and notebookId required" });
+    if (!body.orgId || !body.notebookId || !body.jobId) {
+      return reply.code(400).send({ error: "orgId, notebookId, and jobId required" });
     }
-    await failJob({
+    const job = await getJob(body.orgId, body.notebookId, body.jobId);
+    if (!job) return reply.code(404).send({ error: "job not found" });
+    if (jobRequiresLease(job)) {
+      const state = await failLeasedWorkerJob(body as { orgId: string; notebookId: string; jobId: string }, "compile", body.leaseId || "", body.error || "");
+      await deleteCompileJobPdf(storage, body.orgId, body.notebookId, body.jobId);
+      if (state === "missing") return reply.code(404).send({ error: "job not found" });
+      if (state === "conflict") return reply.code(409).send({ error: "lease expired" });
+      return { ok: true, state };
+    }
+    const failed = await failJob({
       orgId: body.orgId,
       notebookId: body.notebookId,
-      jobId: body.jobId || "unknown",
+      jobId: body.jobId,
       error: body.error || "compile failed",
     });
+    await deleteCompileJobPdf(storage, body.orgId, body.notebookId, body.jobId);
+    if (!failed) return reply.code(404).send({ error: "job not found" });
     return { ok: true };
   });
 
-  app.post("/internal/compile/progress", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "jobId", "status", "progress", "stage", "detail"]) } }, async (request, reply) => {
+  app.post("/internal/compile/progress", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "jobId", "status", "progress", "stage", "detail", "leaseId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -402,18 +381,25 @@ export async function registerInternalCompileRoutes(
       progress?: number;
       stage?: string;
       detail?: string;
+      leaseId?: string;
     };
-    if (!body.orgId || !body.notebookId) {
-      return reply.code(400).send({ error: "orgId and notebookId required" });
+    if (!body.orgId || !body.notebookId || !body.jobId) {
+      return reply.code(400).send({ error: "orgId, notebookId, and jobId required" });
+    }
+    const job = await loadJobForWrite({ orgId: body.orgId, notebookId: body.notebookId, jobId: body.jobId });
+    assertLegacyCallbackAllowed(job, body.leaseId);
+    if (jobRequiresLease(job)) {
+      await assertJobWriteBoundary({ orgId: body.orgId, notebookId: body.notebookId, jobId: body.jobId }, { type: "compile", leaseId: body.leaseId, requireLock: false });
     }
     await updateJobProgress({
       orgId: body.orgId,
       notebookId: body.notebookId,
-      jobId: body.jobId || "unknown",
+      jobId: body.jobId,
       statusMessage: body.status || "Working…",
       progress: Math.min(100, Math.max(0, Number(body.progress) || 0)),
       stage: body.stage,
       detail: body.detail,
+      leaseId: body.leaseId,
     });
     return { ok: true };
   });

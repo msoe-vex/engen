@@ -14,6 +14,7 @@ export interface EntryMetadata {
   isTemplate?: boolean;
   /** Omit from competition PDF while remaining in the explorer. */
   hidden?: boolean;
+  tags?: Array<{ key: string; name: string }>;
   assets?: string[];
   deletedAt?: string | null;
 }

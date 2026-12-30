@@ -14,10 +14,15 @@ jobs:
         with:
           node-version: "22"
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install dependencies
         run: |
           npm ci
           npm --prefix website ci
+          python3 -m pip install -r services/judge/requirements.txt
 
       - name: Run checks
         run: npm run ci
@@ -34,6 +39,6 @@ jobs:
       - name: Build PDF worker
         run: docker build -f services/compile/Dockerfile -t engen-compile-smoke .
       - name: Verify PDF output and sandbox
-        run: docker run --rm --entrypoint npx engen-compile-smoke tsx src/pdfSmoke.ts
+        run: docker run --rm --mount "type=bind,source=${{ github.workspace }}/services/compile/tests,target=/app/tests,readonly" --entrypoint npm engen-compile-smoke run test:pdf
       - name: Verify exported LaTeX builds offline
         run: RUN_BACKUP_PDF_SMOKE=1 npm --prefix services/core test -- tests/backup-writer.test.ts

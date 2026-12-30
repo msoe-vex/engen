@@ -59,3 +59,13 @@ variable "linkedin_client_id" {
   type        = string
   default     = ""
 }
+
+variable "job_dispatch" {
+  description = "Production job wake path. Passed by deploy.yml from GitHub Variable JOB_DISPATCH."
+  type        = string
+  default     = "pubsub"
+  validation {
+    condition     = contains(["pubsub", "tasks"], var.job_dispatch)
+    error_message = "job_dispatch must be pubsub or tasks."
+  }
+}

@@ -83,7 +83,7 @@ export async function writeBackup(snapshot: BackupSnapshot, opts: {
     updatedAt: entry.updatedAt, date: entry.date, folderId: entry.folderId, order: entry.order,
     explorerOrder: entry.explorerOrder, isTemplate: entry.isTemplate, hidden: entry.hidden,
     resources: entry.resources, isValid: entry.isValid, references: entry.references,
-    assetIds: entry.assetIds, validationErrors: entry.validationErrors,
+    assetIds: entry.assetIds, validationErrors: entry.validationErrors, tags: entry.tags,
   }]));
   const entryIds = Object.keys(entries).sort();
   if (entryIds.length > 10_000 || Object.keys(assets).length > 50_000 || publications.length > 1_000) throw new Error("Backup exceeds item limits");

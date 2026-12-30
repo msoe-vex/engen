@@ -906,6 +906,7 @@ export function NotebookEntryList({
   const filtersActive = Boolean(
     filters.phaseId ||
       filters.author ||
+      filters.tag ||
       filters.dateFrom ||
       filters.dateTo ||
       filters.hasOpenComments
@@ -1816,6 +1817,18 @@ export function NotebookEntryList({
                   <option key={name} value={name} />
                 ))}
               </datalist>
+            </label>
+
+            <label className="block">
+              <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-nb-on-surface-variant/70">
+                Tag
+              </span>
+              <input
+                value={filters.tag ?? ""}
+                onChange={(e) => setFilters((f) => ({ ...f, tag: e.target.value || null }))}
+                placeholder="Any tag"
+                className="h-9 w-full rounded-nb-lg border border-nb-outline-variant/30 bg-nb-surface px-2.5 text-nb-label outline-none focus:border-nb-primary"
+              />
             </label>
 
             <Checkbox
