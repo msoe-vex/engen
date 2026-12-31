@@ -8,12 +8,13 @@ Server-side rubric normalize + LangGraph scoring (`job type: judge`). See [ADR-0
 - **LLM:** via Core only — BYOK (`/internal/ai/byok`) or Vertex (`/internal/ai/complete`).
 - Feedback cites entries via `[[entry:<uuid>]]` markers (bare UUIDs still parsed for older judgments); UI shows entry titles, never raw IDs.
 
-## Contract (unchanged)
+## Contract
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/health` | `{ status, service, runtime, busy, queued }` |
-| `POST` | `/jobs` | `{ jobId, type: "judge", orgId, notebookId, payload }` → `202` |
+| `GET` | `/health` | `{ status, service, runtime }` |
+| `POST` | `/internal/jobs/run` | `{ version, jobId, orgId, notebookId, type }` — claim lease, fetch payload from Core |
+| `POST` | `/pubsub` | Production Pub/Sub push until Cloud Tasks cutover |
 
 ## Env
 
@@ -26,10 +27,12 @@ Server-side rubric normalize + LangGraph scoring (`job type: judge`). See [ADR-0
 ## Local
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build firebase gcs core collab compile judge
+docker compose -f docker-compose.yml up --build firebase gcs core collab compile judge backup
 ```
 
-Core: `JUDGE_SERVICE_URL=http://judge:8091`.
+Core uses `JOB_DISPATCH=http` and `JUDGE_WORKER_URL=http://judge:8091`.
+
+Host judge unit tests in `npm run ci` need the `uv` Python 3.12 environment from [local development](../../docs/guides/local-development.md).
 
 ## Score graph
 

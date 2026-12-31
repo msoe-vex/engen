@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_ENTRY_FILTERS,
   entryMatchesFilters,
+  readCompileTagFilter,
 } from "@/lib/notebook/entryFilters";
 import type { EntryMeta } from "@/components/notebook/notebook-types";
 
@@ -40,5 +41,12 @@ describe("entryMatchesFilters", () => {
     expect(
       entryMatchesFilters(base, "", { ...EMPTY_ENTRY_FILTERS, author: "Nobody" }, phases)
     ).toBe(false);
+  });
+});
+
+describe("readCompileTagFilter", () => {
+  it("reads comma-separated tags and rejects input over the limits", () => {
+    expect(readCompileTagFilter(" Design, ,build ", "")).toEqual({ include: ["design", "build"], exclude: [] });
+    expect(readCompileTagFilter("x".repeat(41), "")).toBeNull();
   });
 });

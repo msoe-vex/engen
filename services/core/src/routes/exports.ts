@@ -10,6 +10,11 @@ import {
   type NotebookSummary,
   compileExportPath,
   compileExportsCollection,
+  entriesCollection,
+  entryMatchesCompileFilter,
+  parseCompileSettings,
+  parseCompileTagFilter,
+  type EntryMetadata,
 } from "@engineering-notebook/shared";
 import {
   deleteCompileExport,
@@ -34,7 +39,7 @@ import {
 } from "../rbac.js";
 
 import { getUser } from "../http/authPlugin.js";
-import { catalogItemSchema, exportLabelSchema, jobCreateSchema, shareLinkQuerySchema, shareLinkSchema, trashedQuerySchema } from "../http/validate.js";
+import { catalogItemSchema, compileSettingsSchema, compileStartSchema, exportLabelSchema, jobCreateSchema, shareLinkQuerySchema, shareLinkSchema, trashedQuerySchema } from "../http/validate.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { publishNotebookEvent } from "../realtime/notebookEvents.js";
 import { enqueueNotebookJob } from "../jobs/enqueueJob.js";
@@ -278,6 +283,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     };
     const type = body.type?.trim();
     if (!type) return reply.code(400).send({ error: "type required" });
+    if (type === "judge") return reply.code(400).send({ error: "Use the judgment or rubric endpoints to start judge jobs." });
 
     if (type === "compile" || type === "judge") {
       const limited = limitCompileOrJudgeJob(user.uid, {
@@ -338,13 +344,24 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
   });
 
   /**
-   * Shortcut: enqueue type=compile (XeLaTeX worker).
+   * Shortcut: enqueue type=compile (LuaLaTeX worker).
    * Returns 202 + jobId; 409 if compile already in flight; 503 if no worker.
    */
-  app.post("/org/:orgId/notebook/:notebookId/compile", async (request, reply) => {
+  app.post("/org/:orgId/notebook/:notebookId/compile", { schema: { body: compileStartSchema }, preValidation: async (request) => { request.body ??= {}; } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
     const { role } = await assertNotebookWritable(user, orgId, notebookId);
+    const body = (request.body || {}) as { filter?: unknown; confirmEmpty?: boolean };
+    let filter;
+    try { filter = parseCompileTagFilter(body.filter); }
+    catch { return reply.code(400).send({ error: "invalid compile filter" }); }
+    const notebook = await store().get(notebookPath(orgId, notebookId)) as NotebookSummary | null;
+    const settings = parseCompileSettings(notebook?.compileSettings);
+    const rows = await store().query(entriesCollection(orgId, notebookId));
+    const entryIds = rows.filter((row) => entryMatchesCompileFilter(row as unknown as EntryMetadata, filter)).map((row) => String(row.id));
+    if (!entryIds.length && body.confirmEmpty !== true) {
+      return reply.code(409).send({ error: "no_matching_entries", matchCount: 0 });
+    }
     const limited = limitCompileOrJudgeJob(user.uid, {
       adminPlus: isOrgAdminPlus(role, user),
     });
@@ -355,7 +372,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
       notebookId,
       type: "compile",
       resourceKey: "notebook",
-      payload: {},
+      payload: { filter, settings, entryIds },
       createdBy: user.uid,
       dispatch: jobDispatch,
     });
@@ -381,6 +398,25 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
       message: result.error,
       detail: result.detail,
     });
+  });
+
+  app.get("/org/:orgId/notebook/:notebookId/compile/settings", async (request) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
+    await assertNotebookAccess(user, orgId, notebookId);
+    const notebook = await store().get(notebookPath(orgId, notebookId)) as NotebookSummary | null;
+    return { settings: parseCompileSettings(notebook?.compileSettings) };
+  });
+
+  app.put("/org/:orgId/notebook/:notebookId/compile/settings", { schema: { body: compileSettingsSchema } }, async (request, reply) => {
+    const user = getUser(request);
+    const { orgId, notebookId } = request.params as { orgId: string; notebookId: string };
+    await assertNotebookWritable(user, orgId, notebookId);
+    let settings;
+    try { settings = parseCompileSettings(request.body); }
+    catch { return reply.code(400).send({ error: "invalid compile settings" }); }
+    await store().update(notebookPath(orgId, notebookId), { compileSettings: settings, updatedAt: nowIso() });
+    return { settings };
   });
 
   // ── Compile export labels ───────────────────────────────────────────────

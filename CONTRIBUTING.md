@@ -42,5 +42,5 @@ Before removing any completed item from `docs/planning/backlog.md` (and before c
 2. **Create a new branch** for every feature, bug fix, or refactor (`git checkout -b feat/...` or `fix/...`) — avoid committing directly to `main`.
 3. **Add or update test cases** to verify every new feature and bug fix.
 4. **Document your changes** in the appropriate `docs/` section, and remove the item from `docs/planning/backlog.md` right before closing the GitHub issue.
-5. **Verify locally** (`npm run ci` / lint, typecheck, and tests pass).
+5. **Verify locally** (`npm run ci` / lint, typecheck, and tests pass). Judge tests need the `uv` setup in [local development](docs/guides/local-development.md).
 6. **Open a Pull Request** referencing the issue with a clear summary of the changes and test results.

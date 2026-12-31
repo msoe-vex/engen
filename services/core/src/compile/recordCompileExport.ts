@@ -5,7 +5,11 @@ import {
   compileExportsCollection,
   gcsKeys,
   notebookPath,
+  parseCompileSettings,
+  parseCompileTagFilter,
   type CompileExport,
+  type CompileSettings,
+  type CompileTagFilter,
   type NotebookSummary,
 } from "@engineering-notebook/shared";
 import { getDocumentStore } from "../db/documentStore.js";
@@ -45,6 +49,8 @@ export async function recordCompilePreview(opts: {
   storage: StoragePort;
   pdf: Buffer;
   createdBy?: string;
+  settings?: CompileSettings;
+  filter?: CompileTagFilter;
 }): Promise<{
   exportId: string;
   createdAt: string;
@@ -66,6 +72,8 @@ export async function recordCompilePreview(opts: {
     lastPreviewAt: ts,
     updatedAt: ts,
     lastCompiled: null,
+    ...(opts.settings ? { lastPreviewSettings: parseCompileSettings(opts.settings) } : {}),
+    ...(opts.filter ? { lastPreviewFilter: parseCompileTagFilter(opts.filter) } : {}),
   });
 
   return { exportId: "latest", createdAt: ts, byteSize };

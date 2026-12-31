@@ -15,18 +15,18 @@ Full-notebook PDF compile is too heavy for Core request timeouts and for in-brow
 2. **Single-flight** per `(notebookId, type, resourceKey)` via `jobLocks/…` — duplicate enqueue returns `409` with the in-flight `jobId`.
 3. **UI → Core only** — `POST …/jobs` or shortcut `POST …/compile` (`type: "compile"`). Never browser → worker.
 4. **SSE** `job.progress` | `job.done` | `job.failed` (include `jobType`).
-5. **`JobDispatchPort`** — wake path evolved to **Pub/Sub-only** ([ADR-008](./ADR-008-job-dispatch-evolution.md)). Core routes never hardcode transport details.
-6. **Compile worker** (`services/compile`) runs XeLaTeX; reports via `/internal/compile/*` which update job docs + SSE.
+5. **`JobDispatchPort`** — Core routes never hardcode transport details. Compose uses HTTP dispatch; production remains Pub/Sub until Cloud Tasks cutover ([ADR-008](./ADR-008-job-dispatch-evolution.md)).
+6. **Compile worker** (`services/compile`) runs LuaLaTeX; reports via `/internal/compile/*` which update job docs + SSE.
 7. **Snapshot is metadata-only** — TipTap GCS keys + asset paths; worker pulls bytes via `/internal/storage/object` (avoids multi‑MiB JSON / Core body limits as asset counts grow).
-8. **Compile path is server XeLaTeX only** (Compose / Cloud Run `compile` worker). In-browser BusyTeX / WASM TeX Live was removed (#34); do not reintroduce without a new ADR.
+8. **Compile path is server LuaLaTeX only** (Compose / Cloud Run `compile` worker). In-browser BusyTeX / WASM TeX Live was removed (#34); do not reintroduce without a new ADR.
 
 Job types: `compile` (shipped), `judge` (shipped — Python LangGraph worker via `services/judge`, [ADR-007](./ADR-007-python-langgraph-judge.md)). Reserved: `asset.process`.
 
 ## Consequences
 
-- Local: include `pubsub` + `compile` / `judge` pull workers in Compose; Compile button uses the server job path only (no browser fallback).
-- Prod: same topics/subs; workers pull (see ADR-008). Same UI and job docs.
-- Template source: repo-root `notebook/` submodule, bundled into the compile worker image (and `website` `bundle:template` for editor default templates only).
+- Local: include `compile` / `judge` HTTP workers in Compose; Compile button uses the server job path only (no browser fallback).
+- Prod: Pub/Sub push to worker `/pubsub` until Cloud Tasks cutover. Same UI and job docs.
+- Template source: `services/compile/template`, bundled into the compile worker image. The website retains its own bundled fonts.
 
 ## Alternatives considered
 

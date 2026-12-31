@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { IconButton } from "./IconButton";
 import { cn } from "./cn";
 
@@ -25,6 +25,15 @@ export function Dialog({
   wide?: boolean;
   size?: "sm" | "md" | "xl";
 }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
+    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const sizeClass =
@@ -36,10 +45,18 @@ export function Dialog({
       onClick={onClose}
     >
       <div
+        ref={panel}
         role="dialog"
         aria-modal
+        aria-labelledby={title ? titleId : undefined}
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || e.defaultPrevented || !panel.current?.contains(e.target as Node)) return;
+          e.stopPropagation();
+          onClose();
+        }}
         className={cn(
-          "relative flex max-h-[min(90vh,56rem)] w-full flex-col overflow-hidden rounded-nb-2xl border border-nb-outline-variant/30 bg-nb-surface shadow-nb-2xl animate-in zoom-in-95 fade-in duration-200",
+          "relative flex outline-none max-h-[min(90vh,56rem)] w-full flex-col overflow-hidden rounded-nb-2xl border border-nb-outline-variant/30 bg-nb-surface shadow-nb-2xl animate-in zoom-in-95 fade-in duration-200",
           sizeClass,
           className
         )}
@@ -47,7 +64,7 @@ export function Dialog({
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-nb-outline-variant/20 px-6 pt-5 pb-3">
           {title ? (
-            <h3 className="min-w-0 break-words text-nb-body font-semibold text-nb-on-surface">{title}</h3>
+            <h3 id={titleId} className="min-w-0 break-words text-nb-body font-semibold text-nb-on-surface">{title}</h3>
           ) : (
             <span />
           )}

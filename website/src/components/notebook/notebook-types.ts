@@ -15,6 +15,7 @@ export type EntryMeta = {
   isTemplate?: boolean;
   /** Omit from competition PDF compile while keeping in explorer. */
   hidden?: boolean;
+  tags?: Array<{ key: string; name: string }>;
   isValid?: boolean;
   validationErrors?: string[];
   createdAt?: string;
@@ -64,7 +65,8 @@ export type NotebookWorkspaceState = {
     title: string,
     initialValue: string,
     onConfirm: (value: string) => void,
-    label?: string
+    label?: string,
+    allowEmpty?: boolean
   ) => void;
   showMoveEntry: (entryId: string) => void;
   /** Viewport below `md` — mobile shell (drawer explorer, no split). */

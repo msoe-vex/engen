@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Awaitable, Callable
 
 from app import core_client
 from app.graph import run_score_graph
 from app.llm import set_llm_context
+from app.llm_context import redact_credential
 from app.normalize import (
     extract_text_from_source,
     matrix_grounded_in_source,
@@ -29,6 +31,8 @@ async def ensure_matrix(
     *,
     force: bool,
     progress: ProgressFn,
+    job_id: str | None = None,
+    lease_id: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     await progress("Loading rubric…", 12, stage="load", detail="Opening rubric")
     rubric = await core_client.fetch_rubric(org_id, notebook_id, rubric_id)
@@ -83,7 +87,7 @@ async def ensure_matrix(
             detail="Asking the model to structure criteria",
         )
         await core_client.patch_rubric(
-            org_id, notebook_id, rubric_id, {"status": "normalizing"}
+            org_id, notebook_id, rubric_id, {"status": "normalizing"}, job_id, lease_id
         )
         matrix = await normalize_rubric_text(raw_text, str(rubric.get("name") or "Rubric"))
         cats = len((matrix or {}).get("categories") or [])
@@ -102,6 +106,8 @@ async def ensure_matrix(
                 "matrix": matrix,
                 "error": "",
             },
+            job_id,
+            lease_id,
         )
     return rubric, matrix  # type: ignore[return-value]
 
@@ -112,6 +118,22 @@ async def run_judge_job(
     notebook_id: str,
     job_id: str,
     payload: dict[str, Any],
+    lease_id: str | None = None,
+) -> None:
+    token = core_client.payload_lease.set(lease_id)
+    try:
+        await _run_judge_job(org_id=org_id, notebook_id=notebook_id, job_id=job_id, payload=payload, lease_id=lease_id)
+    finally:
+        core_client.payload_lease.reset(token)
+
+
+async def _run_judge_job(
+    *,
+    org_id: str,
+    notebook_id: str,
+    job_id: str,
+    payload: dict[str, Any],
+    lease_id: str | None = None,
 ) -> None:
     rubric_id = (payload.get("rubricId") or "").strip()
     if not rubric_id:
@@ -141,7 +163,9 @@ async def run_judge_job(
     phase = resolve_phase(payload)
 
     if phase == "normalize":
-        await ensure_matrix(org_id, notebook_id, rubric_id, force=True, progress=progress)
+        await ensure_matrix(
+            org_id, notebook_id, rubric_id, force=True, progress=progress, job_id=job_id, lease_id=lease_id
+        )
         await progress("Finishing…", 95, stage="save", detail="Marking rubric ready")
         await core_client.complete_normalize(org_id, notebook_id, job_id, rubric_id)
         return
@@ -151,7 +175,7 @@ async def run_judge_job(
         raise RuntimeError("payload.judgmentId required for score phase")
 
     _, matrix = await ensure_matrix(
-        org_id, notebook_id, rubric_id, force=False, progress=progress
+        org_id, notebook_id, rubric_id, force=False, progress=progress, job_id=job_id, lease_id=lease_id
     )
     if not (matrix.get("categories") or []):
         raise RuntimeError("Rubric matrix is empty — extract or edit the rubric first")
@@ -234,28 +258,41 @@ async def run_judge_job(
     )
 
 
+BUDGET_S = 540
+
+
 async def run_judge_job_safe(
     *,
     org_id: str,
     notebook_id: str,
     job_id: str,
     payload: dict[str, Any],
+    lease_id: str | None = None,
 ) -> dict[str, Any]:
+    # Leave a minute of the 600s delivery deadline to record the outcome.
+    budget = asyncio.timeout(BUDGET_S)
     try:
-        await run_judge_job(
-            org_id=org_id, notebook_id=notebook_id, job_id=job_id, payload=payload
-        )
+        async with budget:
+            await run_judge_job(
+                org_id=org_id, notebook_id=notebook_id, job_id=job_id, payload=payload, lease_id=lease_id
+            )
         return {"ok": True}
     except Exception as err:
-        message = str(err)
+        message = "Judging took too long. Please try again." if budget.expired() else redact_credential(str(err), payload)
         print(f"[judge] failed: {message}")
         rubric_id = (payload.get("rubricId") or "").strip()
-        await core_client.fail_judgment(
-            org_id,
-            notebook_id,
-            job_id,
-            message,
-            judgment_id=(payload.get("judgmentId") or None),
-            rubric_id=rubric_id if resolve_phase(payload) == "normalize" else None,
-        )
+        token = core_client.payload_lease.set(lease_id)
+        try:
+            await core_client.fail_judgment(
+                org_id,
+                notebook_id,
+                job_id,
+                message,
+                judgment_id=(payload.get("judgmentId") or None),
+                rubric_id=rubric_id if resolve_phase(payload) == "normalize" else None,
+            )
+        finally:
+            core_client.payload_lease.reset(token)
         return {"ok": False, "error": message}
+    finally:
+        set_llm_context("byok", None)

@@ -28,7 +28,11 @@ import { limitCompileOrJudgeJob, rateLimitReply } from "../http/rateLimit.js";
 import type { StoragePort } from "../storage/storagePort.js";
 import { createJobDispatch } from "../jobs/createJobDispatch.js";
 import { enqueueNotebookJob } from "../jobs/enqueueJob.js";
-import { completeJob, failJob, updateJobProgress } from "../jobs/jobStore.js";
+import { jobCredentialStore } from "../jobs/createJobCredentialStore.js";
+import { completeJob, failJob, getJob, updateJobProgress } from "../jobs/jobStore.js";
+import { assertJudgeRubricWrite, assertLegacyCallbackAllowed } from "../jobs/jobWriteFence.js";
+import { completeLeasedJudgment, completeLeasedNormalize, failLeasedWorkerJob } from "../jobs/leasedOutcomes.js";
+import { jobRequiresLease } from "../jobs/workerLease.js";
 import { publishNotebookEvent } from "../realtime/notebookEvents.js";
 
 const jobDispatch = createJobDispatch();
@@ -481,6 +485,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
           inference: parsed.inference,
         },
         dispatchPayload: parsed.dispatchPayload,
+        credentialStore: jobCredentialStore || undefined,
         createdBy: user.uid,
         dispatch: jobDispatch,
       });
@@ -683,6 +688,7 @@ export async function registerJudgeUserRoutes(app: FastifyInstance, storage: Sto
         inference: parsed.inference,
       },
       dispatchPayload: parsed.dispatchPayload,
+      credentialStore: jobCredentialStore || undefined,
       createdBy: user.uid,
       dispatch: jobDispatch,
     });
@@ -773,8 +779,8 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
   });
 
   app.patch("/internal/judge/rubric", { preValidation: validateJudgeWorker, schema: { body: {
-    ...workerSchema(["orgId", "notebookId", "rubricId"], ["orgId", "notebookId", "rubricId", "error"]),
-    properties: { ...workerSchema([], ["orgId", "notebookId", "rubricId", "error"]).properties,
+    ...workerSchema(["orgId", "notebookId", "rubricId"], ["orgId", "notebookId", "rubricId", "error", "jobId", "leaseId"]),
+    properties: { ...workerSchema([], ["orgId", "notebookId", "rubricId", "error", "jobId", "leaseId"]).properties,
       status: { enum: ["uploaded", "normalizing", "ready", "failed"] }, matrix: rubricEditSchema.properties.matrix },
   } } }, async (request, reply) => {
     const denied = assertInternalSecret(
@@ -786,6 +792,8 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
       orgId?: string;
       notebookId?: string;
       rubricId?: string;
+      jobId?: string;
+      leaseId?: string;
       status?: NotebookRubric["status"];
       matrix?: RubricMatrix;
       error?: string;
@@ -793,9 +801,11 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
     if (!body.orgId || !body.notebookId || !body.rubricId) {
       return reply.code(400).send({ error: "orgId, notebookId, rubricId required" });
     }
+    await assertJudgeRubricWrite(body.orgId, body.notebookId, body.rubricId, body.jobId, body.leaseId);
     const path = rubricPath(body.orgId, body.notebookId, body.rubricId);
     const existing = await store().get(path);
     if (!existing) return reply.code(404).send({ error: "rubric not found" });
+    await assertJudgeRubricWrite(body.orgId, body.notebookId, body.rubricId, body.jobId, body.leaseId);
     const patch = omitUndefined({
       status: body.status,
       matrix: body.matrix,
@@ -808,7 +818,7 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
   });
 
   /** Mark a normalize-only job succeeded; discard temp source file. */
-  app.post("/internal/judge/normalize-complete", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "jobId", "rubricId"]) } }, async (request, reply) => {
+  app.post("/internal/judge/normalize-complete", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "jobId", "rubricId", "leaseId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -819,27 +829,34 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
       notebookId?: string;
       jobId?: string;
       rubricId?: string;
+      leaseId?: string;
     };
     if (!body.orgId || !body.notebookId || !body.jobId) {
       return reply.code(400).send({ error: "orgId, notebookId, jobId required" });
     }
-
-    if (body.rubricId) {
-      await discardRubricSource(body.orgId, body.notebookId, body.rubricId);
+    const job = await getJob(body.orgId, body.notebookId, body.jobId);
+    if (!job) return reply.code(404).send({ error: "job not found" });
+    if (jobRequiresLease(job)) {
+      if (!body.rubricId) return reply.code(400).send({ error: "rubricId required" });
+      const outcome = await completeLeasedNormalize(body as { orgId: string; notebookId: string; jobId: string }, body.leaseId || "", body.rubricId);
+      if (outcome.state === "missing") return reply.code(404).send({ error: "job not found" });
+      if (outcome.state === "conflict") return reply.code(409).send({ error: "lease expired or job does not match" });
+    } else {
+      assertLegacyCallbackAllowed(job, body.leaseId);
+      await completeJob({
+        orgId: body.orgId,
+        notebookId: body.notebookId,
+        jobId: body.jobId,
+        result: { rubricId: body.rubricId, phase: "normalize" },
+      });
     }
-
-    await completeJob({
-      orgId: body.orgId,
-      notebookId: body.notebookId,
-      jobId: body.jobId,
-      result: { rubricId: body.rubricId, phase: "normalize" },
-    });
+    if (body.rubricId) await discardRubricSource(body.orgId, body.notebookId, body.rubricId);
     return { ok: true };
   });
 
   app.post("/internal/judge/complete", { preValidation: validateJudgeWorker, schema: { body: {
-    ...workerSchema(["orgId", "notebookId", "judgmentId", "result"], ["orgId", "notebookId", "judgmentId", "jobId", "result"]),
-    properties: { ...workerSchema([], ["orgId", "notebookId", "judgmentId", "jobId"]).properties, result: judgeResultSchema },
+    ...workerSchema(["orgId", "notebookId", "judgmentId", "jobId", "result"], ["orgId", "notebookId", "judgmentId", "jobId", "leaseId", "result"]),
+    properties: { ...workerSchema([], ["orgId", "notebookId", "judgmentId", "jobId", "leaseId"]).properties, result: judgeResultSchema },
   } } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
@@ -851,11 +868,21 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
       notebookId?: string;
       judgmentId?: string;
       jobId?: string;
+      leaseId?: string;
       result?: Omit<Judgment, "id" | "orgId" | "notebookId" | "createdBy" | "createdAt">;
     };
-    if (!body.orgId || !body.notebookId || !body.judgmentId || !body.result) {
-      return reply.code(400).send({ error: "orgId, notebookId, judgmentId, result required" });
+    if (!body.orgId || !body.notebookId || !body.judgmentId || !body.jobId || !body.result) {
+      return reply.code(400).send({ error: "orgId, notebookId, judgmentId, jobId, result required" });
     }
+    const job = await getJob(body.orgId, body.notebookId, body.jobId);
+    if (!job) return reply.code(404).send({ error: "job not found" });
+    if (jobRequiresLease(job)) {
+      const outcome = await completeLeasedJudgment(body as { orgId: string; notebookId: string; jobId: string }, body.leaseId || "", body.judgmentId, body.result as Record<string, unknown>);
+      if (outcome.state === "missing") return reply.code(404).send({ error: "judgment not found" });
+      if (outcome.state === "conflict") return reply.code(409).send({ error: "lease expired or job does not match" });
+      return { ok: true, judgment: outcome.state === "completed" ? outcome.judgment : await store().get(judgmentPath(body.orgId, body.notebookId, body.judgmentId)) };
+    }
+    assertLegacyCallbackAllowed(job, body.leaseId);
     const path = judgmentPath(body.orgId, body.notebookId, body.judgmentId);
     const existing = await store().get(path);
     if (!existing) return reply.code(404).send({ error: "judgment not found" });
@@ -873,18 +900,16 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
     };
     await store().set(path, omitUndefined(merged) as unknown as Record<string, unknown>);
 
-    if (body.jobId) {
-      await completeJob({
-        orgId: body.orgId,
-        notebookId: body.notebookId,
-        jobId: body.jobId,
-        result: {
-          judgmentId: body.judgmentId,
-          totalPoints: merged.totalPoints,
-          totalMaxPoints: merged.totalMaxPoints,
-        },
-      });
-    }
+    await completeJob({
+      orgId: body.orgId,
+      notebookId: body.notebookId,
+      jobId: body.jobId,
+      result: {
+        judgmentId: body.judgmentId,
+        totalPoints: merged.totalPoints,
+        totalMaxPoints: merged.totalMaxPoints,
+      },
+    });
 
     publishNotebookEvent(body.orgId, body.notebookId, {
       type: "notebook.updated",
@@ -895,7 +920,7 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
     return { ok: true, judgment: merged };
   });
 
-  app.post("/internal/judge/failed", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "judgmentId", "jobId", "rubricId", "error"]) } }, async (request, reply) => {
+  app.post("/internal/judge/failed", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "judgmentId", "jobId", "rubricId", "error", "leaseId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -908,10 +933,25 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
       jobId?: string;
       rubricId?: string;
       error?: string;
+      leaseId?: string;
     };
-    if (!body.orgId || !body.notebookId) {
-      return reply.code(400).send({ error: "orgId and notebookId required" });
+    if (!body.orgId || !body.notebookId || !body.jobId) {
+      return reply.code(400).send({ error: "orgId, notebookId, and jobId required" });
     }
+    const job = await getJob(body.orgId, body.notebookId, body.jobId);
+    if (!job) return reply.code(404).send({ error: "job not found" });
+    if (["succeeded", "failed", "cancelled"].includes(job.status)) return { ok: true };
+    if (jobRequiresLease(job)) {
+      const state = await failLeasedWorkerJob({ orgId: body.orgId, notebookId: body.notebookId, jobId: body.jobId }, "judge", body.leaseId || "", body.error || "");
+      if (state === "conflict") return reply.code(409).send({ error: "lease expired" });
+      if (state === "unsupported") return reply.code(400).send({ error: "unsupported job failure" });
+      if (body.rubricId && !body.judgmentId) {
+        const lockBusy = await getJob(body.orgId, body.notebookId, body.jobId);
+        if (lockBusy?.status === "failed") await deleteDraftRubric(body.orgId, body.notebookId, body.rubricId);
+      }
+      return { ok: true, state };
+    }
+    assertLegacyCallbackAllowed(job, body.leaseId);
     const ts = nowIso();
     if (body.judgmentId) {
       const path = judgmentPath(body.orgId, body.notebookId, body.judgmentId);
@@ -939,7 +979,7 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
     return { ok: true };
   });
 
-  app.post("/internal/judge/progress", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "jobId", "status", "progress", "stage", "detail"]) } }, async (request, reply) => {
+  app.post("/internal/judge/progress", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId", "jobId"], ["orgId", "notebookId", "jobId", "status", "progress", "stage", "detail", "leaseId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },
       reply
@@ -953,10 +993,14 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
       progress?: number;
       stage?: string;
       detail?: string;
+      leaseId?: string;
     };
     if (!body.orgId || !body.notebookId || !body.jobId) {
       return reply.code(400).send({ error: "orgId, notebookId, jobId required" });
     }
+    const job = await getJob(body.orgId, body.notebookId, body.jobId);
+    if (!job) return reply.code(404).send({ error: "job not found" });
+    assertLegacyCallbackAllowed(job, body.leaseId);
     await updateJobProgress({
       orgId: body.orgId,
       notebookId: body.notebookId,
@@ -965,6 +1009,7 @@ export async function registerJudgeInternalRoutes(app: FastifyInstance, storage:
       progress: body.progress,
       stage: body.stage,
       detail: body.detail,
+      leaseId: body.leaseId,
     });
     return { ok: true };
   });

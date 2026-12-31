@@ -41,7 +41,7 @@ import {
   remapIdList,
   remapTipTapAssetIds,
 } from "@/lib/export/zipAssets";
-import { exportNotebookZipV5, importNotebookZip, type ZipAssetBlob } from "@/lib/export/zipV5";
+import { exportNotebookZipV5, importNotebookZip, isNewBackupArchive, notebookImportPatch, type ZipAssetBlob } from "@/lib/export/zipV5";
 import {
   activateCloudWorkspaceBridge,
   deactivateCloudWorkspaceBridge,
@@ -78,6 +78,7 @@ function entryFromApi(raw: Record<string, unknown>): EntryMeta {
     assetIds: Array.isArray(raw.assetIds) ? (raw.assetIds as string[]) : undefined,
     isTemplate: Boolean(raw.isTemplate),
     hidden: Boolean(raw.hidden),
+    tags: Array.isArray(raw.tags) ? (raw.tags as EntryMeta["tags"]) : undefined,
     isValid: raw.isValid as boolean | undefined,
     validationErrors: Array.isArray(raw.validationErrors)
       ? (raw.validationErrors as string[])
@@ -114,6 +115,7 @@ type PromptState = {
   label?: string;
   initialValue: string;
   onConfirm: (value: string) => void;
+  allowEmpty?: boolean;
 } | null;
 
 const SUBNAV = [
@@ -227,8 +229,8 @@ export function NotebookShell({ children }: { children: ReactNode }) {
   );
 
   const showPrompt = useCallback(
-    (title: string, initialValue: string, onConfirm: (value: string) => void, label?: string) => {
-      setPrompt({ title, initialValue, onConfirm, label });
+    (title: string, initialValue: string, onConfirm: (value: string) => void, label?: string, allowEmpty?: boolean) => {
+      setPrompt({ title, initialValue, onConfirm, label, allowEmpty });
     },
     []
   );
@@ -286,6 +288,8 @@ export function NotebookShell({ children }: { children: ReactNode }) {
             phases: nb.phases as NotebookSummary["phases"],
             contributorUids: nb.contributorUids,
             latestExportId: nb.latestExportId,
+            lastPreviewSettings: nb.lastPreviewSettings,
+            lastPreviewFilter: nb.lastPreviewFilter,
             publicExportId: nb.publicExportId,
             archivedAt: nb.archivedAt,
             createdAt: nb.createdAt,
@@ -362,6 +366,12 @@ export function NotebookShell({ children }: { children: ReactNode }) {
           }
           if (nb.latestExportId !== undefined) {
             next.latestExportId = nb.latestExportId as string | undefined;
+          }
+          if (nb.lastPreviewSettings !== undefined) {
+            next.lastPreviewSettings = nb.lastPreviewSettings as NotebookSummary["lastPreviewSettings"];
+          }
+          if (nb.lastPreviewFilter !== undefined) {
+            next.lastPreviewFilter = nb.lastPreviewFilter as NotebookSummary["lastPreviewFilter"];
           }
           if (nb.publicExportId !== undefined) {
             next.publicExportId =
@@ -476,6 +486,25 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     setBusy(true);
     setError(null);
     try {
+      try {
+        const started = await cloudApi.startBackupExport(orgId, notebookId);
+        for (let i = 0; i < 60; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          const job = await cloudApi.getJob(orgId, notebookId, started.jobId);
+          const status = String((job.job as { status?: string }).status || "");
+          if (status === "failed") throw new Error(String((job.job as { error?: string }).error || "Backup failed"));
+          if (status === "succeeded") {
+            const artifact = await cloudApi.getBackupExport(orgId, notebookId, started.jobId);
+            const file = await fetch(artifact.url);
+            saveAs(await file.blob(), `${notebookName.replace(/\s+/g, "-").toLowerCase() || "notebook"}.zip`);
+            showNotification("Notebook backup exported", "success");
+            return;
+          }
+        }
+        throw new Error("Backup timed out");
+      } catch (err) {
+        if (!/503|not configured|unavailable/i.test((err as Error).message)) throw err;
+      }
       const tipTapByEntryId: Record<string, unknown> = {};
       const entryMeta: Record<string, EntryMetadata> = {};
       const assetIds = new Set<string>();
@@ -493,6 +522,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
           order: meta.order,
           explorerOrder: meta.explorerOrder,
           isTemplate: meta.isTemplate,
+          tags: meta.tags,
           assetIds: meta.assetIds,
           resources: undefined,
           references: undefined,
@@ -564,7 +594,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
         members: membersMap,
         assets: assetBlobs,
       });
-      saveAs(blob, `${notebookName.replace(/\s+/g, "-").toLowerCase() || "notebook"}.v5.zip`);
+      saveAs(blob, `${notebookName.replace(/\s+/g, "-").toLowerCase() || "notebook"}.zip`);
       showNotification("Notebook exported", "success");
     } catch (err) {
       setError((err as Error).message);
@@ -578,6 +608,25 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const buf = await file.arrayBuffer();
+      if (await isNewBackupArchive(buf)) {
+        try {
+          const started = await cloudApi.startBackupImport(orgId, notebookId, file);
+          for (let i = 0; i < 60; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            const job = await cloudApi.getJob(orgId, notebookId, started.jobId);
+            const status = String((job.job as { status?: string }).status || "");
+            if (status === "failed") throw new Error(String((job.job as { error?: string }).error || "Backup import failed"));
+            if (status === "succeeded") {
+              refresh();
+              showNotification("Notebook imported", "success");
+              return;
+            }
+          }
+          throw new Error("Backup import timed out");
+        } catch (err) {
+          if (!/503|not configured|unavailable/i.test((err as Error).message)) throw err;
+        }
+      }
       const {
         summary,
         entries: imported,
@@ -606,15 +655,10 @@ export function NotebookShell({ children }: { children: ReactNode }) {
       const remapAsset = (id?: string | null) =>
         id ? assetIdMap.get(id) ?? id : undefined;
 
-      await cloudApi.patchNotebook(orgId, notebookId, {
-        name: summary.name || notebookName,
-        title: summary.title,
-        subtitle: summary.subtitle,
-        logoAssetId: remapAsset(summary.logoAssetId),
-        folders: summary.folders,
-        access: summary.access,
-        phases: summary.phases,
-      });
+      await cloudApi.patchNotebook(orgId, notebookId, notebookImportPatch(summary, notebookName, assetIdMap));
+      if (summary.compileSettings) {
+        await cloudApi.saveCompileSettings(orgId, notebookId, summary.compileSettings);
+      }
 
       for (const [, m] of Object.entries(importedMembers)) {
         try {
@@ -641,6 +685,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
             order: meta.order,
             explorerOrder: meta.explorerOrder,
             isTemplate: meta.isTemplate,
+            tags: meta.tags,
             assetIds,
             resources: meta.resources,
             references: meta.references,
@@ -656,9 +701,10 @@ export function NotebookShell({ children }: { children: ReactNode }) {
             phase: meta.phase,
             authors: meta.authors,
             isTemplate: meta.isTemplate,
+            tags: meta.tags,
           });
-          if (assetIds?.length) {
-            await cloudApi.patchEntry(orgId, notebookId, id, { assetIds }).catch(() => undefined);
+          if (assetIds?.length || meta.tags?.length) {
+            await cloudApi.patchEntry(orgId, notebookId, id, { assetIds, tags: meta.tags }).catch(() => undefined);
           }
         }
         const rawDoc = tipTapByEntryId[id];
@@ -1139,6 +1185,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
           isOpen={Boolean(prompt)}
           title={prompt?.title || ""}
           label={prompt?.label}
+          allowEmpty={prompt?.allowEmpty}
           initialValue={prompt?.initialValue || ""}
           onConfirm={(value) => {
             const fn = prompt?.onConfirm;

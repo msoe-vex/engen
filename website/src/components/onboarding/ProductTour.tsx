@@ -36,7 +36,7 @@ const NOTEBOOK_STEPS: Step[] = [
   {
     id: "compile",
     title: "Compile to PDF",
-    body: "Open Compile to run a server XeLaTeX job.",
+    body: "Open Compile to create a PDF.",
     target: "nav-compile",
   },
   {

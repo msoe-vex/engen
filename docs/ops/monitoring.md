@@ -21,7 +21,8 @@ Core `GET /admin/metrics` is restricted to service administrators. It returns ag
 - Collab flush errors / backlog (Core `/internal/collab/flush`)
 - GCS signed URL / upload failures
 - Compile job failures / worker health (Compose/Cloud Run `compile`; Core job docs + SSE)
+- HTTP/Tasks outbox rows that stay due, exhausted delivery failures, and worker `/internal/jobs/run` 409/503 responses
 
 ## Runbooks
 
-[runbooks/](./runbooks/)
+[runbooks/](./runbooks/), including [job dispatch cutover](./runbooks/job-dispatch-cutover.md)

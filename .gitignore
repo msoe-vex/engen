@@ -14,3 +14,6 @@ infra/emulator-data/
 website/.data/
 # Build outputs
 **/dist/
+
+# Local Terraform provider cache
+**/.terraform/

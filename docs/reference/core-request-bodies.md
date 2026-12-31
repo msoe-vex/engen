@@ -88,7 +88,9 @@ This inventory describes Core mutating routes. Exact fields and limits live in t
 | `POST /org/:orgId/members` | JSON required | [routes/orgs.ts](../../services/core/src/routes/orgs.ts) |
 | `POST /org/:orgId/notebook/:notebookId/archive` | No options | [routes/notebooks.ts](../../services/core/src/routes/notebooks.ts) |
 | `POST /org/:orgId/notebook/:notebookId/assets` | JSON required | [routes/assets.ts](../../services/core/src/routes/assets.ts) |
-| `POST /org/:orgId/notebook/:notebookId/compile` | No options | [routes/exports.ts](../../services/core/src/routes/exports.ts) |
+| `POST /org/:orgId/notebook/:notebookId/backup/export` | No options | [routes/backup.ts](../../services/core/src/routes/backup.ts) |
+| `POST /org/:orgId/notebook/:notebookId/backup/import` | ZIP body (`application/zip`) | [routes/backup.ts](../../services/core/src/routes/backup.ts) |
+| `POST /org/:orgId/notebook/:notebookId/compile` | Optional JSON | [routes/exports.ts](../../services/core/src/routes/exports.ts) |
 | `POST /org/:orgId/notebook/:notebookId/entries` | Optional JSON | [routes/entries.ts](../../services/core/src/routes/entries.ts) |
 | `POST /org/:orgId/notebook/:notebookId/entry/:entryId/comments` | JSON required | [routes/entries.ts](../../services/core/src/routes/entries.ts) |
 | `POST /org/:orgId/notebook/:notebookId/entry/:entryId/restore` | No options | [routes/entries.ts](../../services/core/src/routes/entries.ts) |
@@ -120,6 +122,7 @@ This inventory describes Core mutating routes. Exact fields and limits live in t
 | `PUT /org/:orgId/${section}/:itemId` | Optional JSON | [routes/exports.ts](../../services/core/src/routes/exports.ts) |
 | `PUT /org/:orgId/assets/:assetId/content` | Binary stream | [routes/assets.ts](../../services/core/src/routes/assets.ts) |
 | `PUT /org/:orgId/notebook/:notebookId/assets/:assetId/content` | Binary stream | [routes/assets.ts](../../services/core/src/routes/assets.ts) |
+| `PUT /org/:orgId/notebook/:notebookId/compile/settings` | JSON required | [routes/exports.ts](../../services/core/src/routes/exports.ts) |
 | `PUT /org/:orgId/notebook/:notebookId/entry/:entryId/content` | JSON required | [routes/entries.ts](../../services/core/src/routes/entries.ts) |
 | `PUT /org/:orgId/notebook/:notebookId/exports/:exportId/content` | Binary stream | [routes/exports.ts](../../services/core/src/routes/exports.ts) |
 | `PUT /org/:orgId/teams/:teamId/members/:uid` | No options | [routes/orgs.ts](../../services/core/src/routes/orgs.ts) |

@@ -1,16 +1,69 @@
 import JSZip from "jszip";
 import {
+  BACKUP_FORMAT,
   NOTEBOOK_SCHEMA_VERSION,
   buildExportV5,
   normalizeImportNotebook,
+  parseBackupManifest,
+  parseCompileSettings,
   type EntryMetadata,
   type NotebookSummary,
 } from "@engineering-notebook/shared";
+
+export async function isNewBackupArchive(file: ArrayBuffer): Promise<boolean> {
+  const zip = await JSZip.loadAsync(file);
+  const manifestFile = zip.file("manifest.json");
+  if (!manifestFile) return false;
+  try {
+    const raw = JSON.parse(await manifestFile.async("string")) as { format?: unknown };
+    return raw.format === BACKUP_FORMAT;
+  } catch {
+    return false;
+  }
+}
 
 export type ZipAssetBlob = {
   bytes: Uint8Array;
   contentType?: string;
 };
+
+/** Select the editable notebook settings from a backup, never its access rules. */
+export function notebookImportPatch(summary: NotebookSummary, fallbackName: string, assetIdMap: Map<string, string>) {
+  return {
+    name: summary.name || fallbackName,
+    title: summary.title,
+    subtitle: summary.subtitle,
+    logoAssetId: summary.logoAssetId ? assetIdMap.get(summary.logoAssetId) ?? summary.logoAssetId : undefined,
+    folders: summary.folders,
+    phases: summary.phases,
+  };
+}
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", copy);
+  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function validateNewBackup(zip: JSZip): Promise<void> {
+  const manifestFile = zip.file("manifest.json");
+  if (!manifestFile) return;
+  const raw = JSON.parse(await manifestFile.async("string")) as { format?: unknown };
+  if (raw.format !== BACKUP_FORMAT) return;
+  parseBackupManifest(raw);
+  const indexFile = zip.file("assets/index.json");
+  if (!indexFile) throw new Error("Backup is missing assets/index.json");
+  const index = JSON.parse(await indexFile.async("string")) as Record<string, { path?: string; sha256?: string; byteSize?: number }>;
+  for (const [assetId, item] of Object.entries(index)) {
+    if (!item.path?.startsWith("assets/blobs/") || typeof item.sha256 !== "string") throw new Error(`Invalid backup asset ${assetId}`);
+    const file = zip.file(item.path);
+    if (!file) throw new Error(`Backup is missing asset ${assetId}`);
+    const bytes = await file.async("uint8array");
+    if (item.byteSize !== undefined && item.byteSize !== bytes.byteLength) throw new Error(`Backup asset size mismatch for ${assetId}`);
+    if (await sha256Hex(bytes) !== item.sha256) throw new Error(`Backup asset checksum mismatch for ${assetId}`);
+  }
+}
 
 export async function exportNotebookZipV5(args: {
   summary: NotebookSummary;
@@ -21,7 +74,8 @@ export async function exportNotebookZipV5(args: {
 }): Promise<Blob> {
   const zip = new JSZip();
   const exportMeta = buildExportV5(args.summary, args.entries, args.members);
-  zip.file("notebook.v5.json", JSON.stringify(exportMeta, null, 2));
+  delete exportMeta.access;
+  zip.file("notebook.json", JSON.stringify(exportMeta, null, 2));
   zip.file(
     "manifest.json",
     JSON.stringify(
@@ -70,11 +124,17 @@ export async function importNotebookZip(
   assets: Record<string, ZipAssetBlob>;
 }> {
   const zip = await JSZip.loadAsync(file);
+  await validateNewBackup(zip);
   const indexFile =
-    zip.file("notebook.v5.json") || zip.file("notebook.json") || zip.file("data/notebook.json");
+    zip.file("notebook.json") || zip.file("notebook.v5.json") || zip.file("data/notebook.json");
   if (!indexFile) throw new Error("ZIP missing notebook.v5.json / notebook.json");
   const raw = JSON.parse(await indexFile.async("string")) as Record<string, unknown>;
-  const { summary, entries, members } = normalizeImportNotebook(raw, orgId, fallbackName);
+  const imported = normalizeImportNotebook(raw, orgId, fallbackName);
+  const summary = {
+    ...imported.summary,
+    compileSettings: imported.summary.compileSettings ? parseCompileSettings(imported.summary.compileSettings) : imported.summary.compileSettings,
+  };
+  const { entries, members } = imported;
 
   const tipTapByEntryId: Record<string, unknown> = {};
   const entryFiles = Object.keys(zip.files).filter(
@@ -89,11 +149,11 @@ export async function importNotebookZip(
       content?: unknown;
       type?: string;
     };
-    tipTapByEntryId[id] = parsed.content ?? parsed;
+    tipTapByEntryId[id] = parsed.type === "doc" ? parsed : parsed.content ?? parsed;
   }
 
   const assets: Record<string, ZipAssetBlob> = {};
-  let assetIndex: Record<string, { contentType?: string }> = {};
+  let assetIndex: Record<string, { contentType?: string; path?: string }> = {};
   const indexPath = zip.file("assets/index.json");
   if (indexPath) {
     try {
@@ -103,9 +163,18 @@ export async function importNotebookZip(
     }
   }
 
+  for (const [assetId, item] of Object.entries(assetIndex)) {
+    if (!item.path?.startsWith("assets/blobs/")) continue;
+    const file = zip.file(item.path);
+    if (!file) continue;
+    const bytes = await file.async("uint8array");
+    assets[assetId] = { bytes, contentType: item.contentType || guessContentType(item.path, bytes) };
+  }
+
   const assetFiles = Object.keys(zip.files).filter(
     (p) =>
       (p.startsWith("assets/") || p.startsWith("data/assets/")) &&
+      !p.startsWith("assets/blobs/") &&
       !p.endsWith("/") &&
       !p.endsWith("index.json")
   );

@@ -59,35 +59,6 @@ services:
       timeout: 3s
       retries: 10
 
-  # Pub/Sub emulator — same topics/subs as GCP (ADR-008).
-  pubsub:
-    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
-    command:
-      [
-        "gcloud",
-        "beta",
-        "emulators",
-        "pubsub",
-        "start",
-        "--host-port=0.0.0.0:8085",
-        "--project=demo-engineering-notebook",
-      ]
-    ports:
-      - "8085:8085"
-
-  pubsub-init:
-    image: curlimages/curl:8.5.0
-    depends_on:
-      pubsub:
-        condition: service_started
-    restart: "no"
-    environment:
-      PUBSUB_EMULATOR_HOST: pubsub:8085
-      GOOGLE_CLOUD_PROJECT: demo-engineering-notebook
-    volumes:
-      - ./pubsub-init.sh:/pubsub-init.sh:ro
-    entrypoint: ["/bin/sh", "/pubsub-init.sh"]
-
   # Ensure the notebook bucket exists (fake-gcs starts empty even with a volume).
   gcs-init:
     image: curlimages/curl:8.5.0
@@ -132,12 +103,12 @@ services:
       GCS_PUBLIC_BASE_URL: http://localhost:4443/storage/v1/b/engineering-notebook/o
       SERVICE_ADMIN_UID: service-admin
       INTERNAL_SERVICE_SECRET: local-dev-secret
-      # Pub/Sub-only job wake (JobDispatchPort=pubsub).
-      JOB_DISPATCH: pubsub
-      PUBSUB_EMULATOR_HOST: pubsub:8085
+      # Local delivery is HTTP. Production stays on Pub/Sub until Cloud Tasks cutover.
+      JOB_DISPATCH: http
+      COMPILE_WORKER_URL: http://compile:8090
+      JUDGE_WORKER_URL: http://judge:8091
+      BACKUP_WORKER_URL: http://backup:8092
       GOOGLE_CLOUD_PROJECT: demo-engineering-notebook
-      PUBSUB_TOPIC_COMPILE: notebook-jobs-compile
-      PUBSUB_TOPIC_JUDGE: notebook-jobs-judge
       # Local: Vertex /ai/complete stays fail-closed until ADC/token configured.
       VERTEX_STUB: "true"
       NOTIFICATION_PROVIDER: smtp
@@ -155,8 +126,6 @@ services:
       gcs:
         condition: service_started
       gcs-init:
-        condition: service_completed_successfully
-      pubsub-init:
         condition: service_completed_successfully
     healthcheck:
       test:
@@ -220,7 +189,7 @@ services:
       collab:
         condition: service_started
 
-  # XeLaTeX worker — Pub/Sub pull. One-shot: COMPILE_MODE=job docker compose run --rm …
+  # LuaLaTeX HTTP worker. One-shot: COMPILE_MODE=job docker compose run --rm …
   compile:
     build:
       context: ..
@@ -233,14 +202,10 @@ services:
       CORE_API_URL: http://core:8080
       INTERNAL_SERVICE_SECRET: local-dev-secret
       TEMPLATE_DIR: /app/template
-      PUBSUB_EMULATOR_HOST: pubsub:8085
       GOOGLE_CLOUD_PROJECT: demo-engineering-notebook
-      PUBSUB_SUBSCRIPTION_COMPILE: notebook-jobs-compile-worker
     depends_on:
       core:
         condition: service_healthy
-      pubsub-init:
-        condition: service_completed_successfully
     healthcheck:
       test:
         [
@@ -252,7 +217,7 @@ services:
       retries: 12
       start_period: 40s
 
-  # Rubric normalize + LangGraph judge — Pub/Sub pull (ADR-007).
+  # Rubric normalize + LangGraph judge HTTP worker (ADR-007).
   judge:
     build:
       context: ..
@@ -271,14 +236,10 @@ services:
       PORT: "8091"
       CORE_API_URL: http://core:8080
       INTERNAL_SERVICE_SECRET: local-dev-secret
-      PUBSUB_EMULATOR_HOST: pubsub:8085
       GOOGLE_CLOUD_PROJECT: demo-engineering-notebook
-      PUBSUB_SUBSCRIPTION_JUDGE: notebook-jobs-judge-worker
     depends_on:
       core:
         condition: service_healthy
-      pubsub-init:
-        condition: service_completed_successfully
     healthcheck:
       test:
         [
@@ -289,6 +250,32 @@ services:
       timeout: 5s
       retries: 12
       start_period: 40s
+
+  # HTTP backup worker. Export and new-format import use /internal/jobs/run.
+  backup:
+    build:
+      context: ..
+      dockerfile: services/backup/Dockerfile
+    ports:
+      - "8092:8092"
+    environment:
+      PORT: "8092"
+      CORE_API_URL: http://core:8080
+      INTERNAL_SERVICE_SECRET: local-dev-secret
+      TEMPLATE_DIR: /app/template
+    depends_on:
+      core:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:8092/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
 
   mailpit:
     image: axllent/mailpit:latest

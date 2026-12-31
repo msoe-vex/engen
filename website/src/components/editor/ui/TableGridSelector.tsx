@@ -25,7 +25,9 @@ export const TableGridSelector = ({ onSelect, initialRows = 0, initialCols = 0 }
         className="grid grid-cols-10 w-[160px] h-[160px] relative cursor-pointer"
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHovered({ r: initialRows, c: initialCols })}
-        onClick={() => onSelect(hovered.r, hovered.c)}
+        onClick={() => {
+          if (hovered.r > 0 && hovered.c > 0) onSelect(hovered.r, hovered.c);
+        }}
       >
         {Array.from({ length: 10 }).map((_, r) => (
           Array.from({ length: 10 }).map((_, c) => (

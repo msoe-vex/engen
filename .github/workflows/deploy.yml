@@ -26,6 +26,20 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
+      - name: Check deploy permissions
+        env:
+          DEPLOY_SA: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+        run: |
+          granted=$(gcloud projects get-iam-policy "$GCP_PROJECT_ID" \
+            --flatten="bindings[].members" --filter="bindings.members:serviceAccount:$DEPLOY_SA" \
+            --format="value(bindings.role)")
+          for role in roles/cloudtasks.admin roles/cloudscheduler.admin roles/iam.roleAdmin; do
+            if ! grep -qxE "$role|roles/owner" <<<"$granted"; then
+              echo "::error::Deploy account lacks $role. Rerun infra/terraform/bootstrap-gcp.sh $GCP_PROJECT_ID ${{ github.repository }}"
+              exit 1
+            fi
+          done
+
       - uses: hashicorp/setup-terraform@v3
 
       - name: Ensure Artifact Registry exists
@@ -61,13 +75,13 @@ jobs:
             dockerfile: services/compile/Dockerfile
           - name: judge
             dockerfile: services/judge/Dockerfile
+          - name: backup
+            dockerfile: services/backup/Dockerfile
     env:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - id: auth
         uses: google-github-actions/auth@v2
@@ -145,6 +159,7 @@ jobs:
             -var="project_id=${{ env.GCP_PROJECT_ID }}" \
             -var="region=${{ env.GCP_REGION }}" \
             -var="image_tag=${{ github.sha }}" \
+            -var="job_dispatch=${{ vars.JOB_DISPATCH || 'pubsub' }}" \
             -var="app_domain=${{ vars.APP_DOMAIN }}" \
             -var="core_domain=${{ vars.CORE_DOMAIN }}" \
             -var="collab_domain=${{ vars.COLLAB_DOMAIN }}" \

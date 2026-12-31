@@ -1,3 +1,4 @@
+import { parseCompileTagFilter, type CompileTagFilter } from "@engineering-notebook/shared";
 import type { EntryMeta } from "@/components/notebook/notebook-types";
 
 export type EntryFilters = {
@@ -9,6 +10,7 @@ export type EntryFilters = {
   kind: "all" | "entries" | "templates";
   /** Only entries with unresolved comment threads. */
   hasOpenComments: boolean;
+  tag: string | null;
 };
 
 export const EMPTY_ENTRY_FILTERS: EntryFilters = {
@@ -18,6 +20,7 @@ export const EMPTY_ENTRY_FILTERS: EntryFilters = {
   dateTo: "",
   kind: "all",
   hasOpenComments: false,
+  tag: null,
 };
 
 /**
@@ -37,6 +40,10 @@ export function entryMatchesFilters(
     const authors = e.authors || [];
     if (!authors.includes(filters.author)) return false;
   }
+  if (filters.tag) {
+    const tags = e.tags || [];
+    if (!tags.some((tag) => tag.key === filters.tag || tag.name.toLowerCase() === filters.tag!.toLowerCase())) return false;
+  }
   if (filters.hasOpenComments) {
     if (!(e.openCommentCount && e.openCommentCount > 0)) return false;
   }
@@ -55,4 +62,14 @@ export function entryMatchesFilters(
     e.phase ? phaseNames[e.phase] || e.phase : "",
   ];
   return haystacks.some((h) => h.toLowerCase().includes(q));
+}
+
+/** Comma-separated compile filter inputs; null when they exceed the tag limits. */
+export function readCompileTagFilter(include: string, exclude: string): CompileTagFilter | null {
+  const split = (value: string) => value.split(",").map((item) => item.trim()).filter(Boolean);
+  try {
+    return parseCompileTagFilter({ include: split(include), exclude: split(exclude) });
+  } catch {
+    return null;
+  }
 }

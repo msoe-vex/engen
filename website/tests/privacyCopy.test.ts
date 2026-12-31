@@ -6,8 +6,13 @@ describe("privacy disclosures and local fonts", () => {
     const layout = readFileSync("src/app/layout.tsx", "utf8");
     expect(layout).toContain("next/font/local");
     expect(layout).not.toContain("next/font/google");
-    expect(existsSync("public/notebook-template/fonts/inter/Inter-Regular.otf")).toBe(true);
-    expect(existsSync("public/notebook-template/fonts/inconsolata/Inconsolata-Regular.otf")).toBe(true);
+    for (const font of [
+      "inter/InterVariable.woff2", "inter/InterVariable-Italic.woff2",
+      "inconsolata/Inconsolata-Variable.ttf",
+    ]) {
+      expect(layout).toContain(`./fonts/${font}`);
+      expect(existsSync(`src/app/fonts/${font}`)).toBe(true);
+    }
     const terms = readFileSync("public/content/legal/terms-of-service.md", "utf8");
     const privacy = readFileSync("public/content/legal/privacy-policy.md", "utf8");
     expect(terms).toContain("at least 13 years old");

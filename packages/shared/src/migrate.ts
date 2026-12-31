@@ -167,6 +167,7 @@ export function buildExportV5(
     folders: summary.folders,
     access: summary.access ?? defaultNotebookAccess(),
     phases: summary.phases,
+    compileSettings: summary.compileSettings,
     members,
     entries,
   };

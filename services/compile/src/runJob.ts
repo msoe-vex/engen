@@ -1,6 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { remainingMs, runProcess, withJobWorkspace } from "./runProcess.js";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildWorkspace } from "./buildWorkspace.js";
@@ -11,7 +10,7 @@ import {
   uploadCompileExport,
 } from "./coreClient.js";
 import { hydrateCompileSnapshot } from "./hydrateSnapshot.js";
-import { XELATEX_ARGS } from "./xelatexArgs.js";
+import { LATEX_ARGS } from "./latexArgs.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -20,8 +19,6 @@ function resolveTemplateDir(): string {
   if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
   const candidates = [
     path.resolve(__dirname, "../template"),
-    path.resolve(__dirname, "../../../notebook"),
-    path.resolve(__dirname, "../../../website/public/notebook-template"),
   ];
   for (const c of candidates) {
     if (fs.existsSync(path.join(c, "main.tex")) && fs.existsSync(path.join(c, "notebook.sty"))) {
@@ -40,20 +37,23 @@ function latexLogTail(workDir: string, maxChars = 2500): string {
   return slice.slice(-maxChars).trim();
 }
 
-function runXeLatex(workDir: string) {
-  const runs = Number(process.env.XELATEX_RUNS || 2);
+// Leave a minute of the 600s delivery deadline to upload or record failure.
+const jobBudgetMs = 9 * 60_000;
+
+async function runPdfCompiler(workDir: string, deadline: number) {
+  const runs = Number(process.env.LATEX_RUNS || 2);
+  if (!Number.isInteger(runs) || runs < 1 || runs > 2) throw new Error("Invalid PDF compilation pass count");
   for (let i = 0; i < runs; i++) {
-    console.log(`[compile] xelatex pass ${i + 1}/${runs}…`);
+    console.log(`[compile] PDF pass ${i + 1}/${runs}…`);
+    const timeoutMs = remainingMs(deadline);
     try {
       // #47 S6: never allow \write18 / shell-escape from notebook TeX
-      execFileSync("xelatex", [...XELATEX_ARGS], {
-        cwd: workDir,
-        stdio: "inherit",
-      });
+      await runProcess("lualatex", LATEX_ARGS, workDir, timeoutMs);
     } catch (err) {
       const tail = latexLogTail(workDir);
-      const base = err instanceof Error ? err.message : String(err);
-      throw new Error(tail ? `${base}\n--- main.log ---\n${tail}` : base);
+      console.error("[compile] PDF compiler failed", err);
+      const message = err instanceof Error && err.message === "PDF compilation timed out" ? err.message : "PDF compilation failed";
+      throw new Error(tail ? `${message}\n--- main.log ---\n${tail}` : message);
     }
   }
   const pdfPath = path.join(workDir, "main.pdf");
@@ -68,14 +68,18 @@ async function runCompileJob(opts: {
   orgId: string;
   notebookId: string;
   jobId: string;
+  leaseId?: string;
+  payload?: Record<string, unknown>;
 }): Promise<{ createdAt: string; exportId?: string }> {
-  const { orgId, notebookId, jobId } = opts;
+  const { orgId, notebookId, jobId, leaseId } = opts;
+  const deadline = Date.now() + jobBudgetMs;
   const templateDir = resolveTemplateDir();
 
   await reportCompileProgress(orgId, notebookId, jobId, "Loading notebook…", 12, {
     stage: "prepare",
+    leaseId,
   });
-  const meta = await fetchCompileSnapshotMeta(orgId, notebookId);
+  const meta = await fetchCompileSnapshotMeta(orgId, notebookId, jobId);
   console.log(
     `[compile] meta: ${Object.keys(meta.entries).length} entries, ${Object.keys(meta.assets).length} asset refs`
   );
@@ -84,6 +88,7 @@ async function runCompileJob(opts: {
     onProgress: (message, progress) => {
       void reportCompileProgress(orgId, notebookId, jobId, message, progress, {
         stage: "prepare",
+        leaseId,
       });
     },
   });
@@ -93,29 +98,40 @@ async function runCompileJob(opts: {
 
   await reportCompileProgress(orgId, notebookId, jobId, "Preparing pages…", 40, {
     stage: "prepare",
+    leaseId,
   });
-  const workDir = process.env.WORK_DIR || path.join(os.tmpdir(), `nb-compile-${jobId}`);
-  buildWorkspace({ workDir, templateDir, snapshot });
-  console.log(`[compile] workspace=${workDir}`);
+  return withJobWorkspace(async (workDir) => {
+    const { parseCompileSettings, parseCompileTagFilter } = await import("@engineering-notebook/shared");
+    buildWorkspace({
+      workDir, templateDir, snapshot,
+      settings: parseCompileSettings(opts.payload?.settings || meta.compile?.settings || snapshot.notebook.compileSettings),
+      filter: parseCompileTagFilter(opts.payload?.filter || meta.compile?.filter),
+    });
+    console.log(`[compile] workspace=${workDir}`);
 
-  await reportCompileProgress(orgId, notebookId, jobId, "Building PDF…", 55, {
-    stage: "build",
-  });
-  const pdf = runXeLatex(workDir);
-  console.log(`[compile] pdf bytes=${pdf.byteLength}`);
+    await reportCompileProgress(orgId, notebookId, jobId, "Building PDF…", 55, {
+      stage: "build",
+      leaseId,
+    });
+    const pdf = await runPdfCompiler(workDir, deadline);
+    console.log(`[compile] pdf bytes=${pdf.byteLength}`);
 
-  await reportCompileProgress(orgId, notebookId, jobId, "Saving version…", 90, {
-    stage: "save",
+    await reportCompileProgress(orgId, notebookId, jobId, "Saving version…", 90, {
+      stage: "save",
+      leaseId,
+    });
+    const uploaded = await uploadCompileExport(orgId, notebookId, pdf, jobId, leaseId);
+    console.log(`[compile] uploaded createdAt=${uploaded.createdAt}`);
+    return uploaded;
   });
-  const uploaded = await uploadCompileExport(orgId, notebookId, pdf, jobId);
-  console.log(`[compile] uploaded createdAt=${uploaded.createdAt}`);
-  return uploaded;
 }
 
 export async function runCompileJobSafe(opts: {
   orgId: string;
   notebookId: string;
   jobId: string;
+  leaseId?: string;
+  payload?: Record<string, unknown>;
 }): Promise<{ ok: true; createdAt: string } | { ok: false; error: string }> {
   try {
     const uploaded = await runCompileJob(opts);
@@ -123,7 +139,7 @@ export async function runCompileJobSafe(opts: {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[compile] failed: ${message}`);
-    await reportCompileFailed(opts.orgId, opts.notebookId, message, opts.jobId);
+    await reportCompileFailed(opts.orgId, opts.notebookId, message, opts.jobId, opts.leaseId);
     return { ok: false, error: message };
   }
 }

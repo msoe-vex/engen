@@ -27,6 +27,8 @@ resource "google_project_service" "apis" {
     "firestore.googleapis.com",
     "storage.googleapis.com",
     "pubsub.googleapis.com",
+    "cloudtasks.googleapis.com",
+    "cloudscheduler.googleapis.com",
     "secretmanager.googleapis.com",
   ])
   service            = each.key
@@ -281,6 +283,58 @@ resource "google_cloud_run_v2_service" "core" {
         value = "engen-core-dead-letter"
       }
       env {
+        name  = "CLOUD_TASKS_PROJECT"
+        value = var.project_id
+      }
+      env {
+        name  = "CLOUD_TASKS_LOCATION"
+        value = var.region
+      }
+      env {
+        name  = "CLOUD_TASKS_SERVICE_ACCOUNT"
+        value = google_service_account.run["tasks"].email
+      }
+      env {
+        name  = "CLOUD_TASKS_OIDC_AUDIENCE"
+        value = "engen-cloud-tasks"
+      }
+      env {
+        name  = "CLOUD_TASKS_QUEUE_COMPILE"
+        value = google_cloud_tasks_queue.compile.name
+      }
+      env {
+        name  = "CLOUD_TASKS_QUEUE_JUDGE"
+        value = google_cloud_tasks_queue.judge.name
+      }
+      env {
+        name  = "CLOUD_TASKS_QUEUE_BACKUP"
+        value = google_cloud_tasks_queue.backup.name
+      }
+      env {
+        name  = "JOB_CREDENTIAL_PROJECT"
+        value = var.project_id
+      }
+      env {
+        name  = "SCHEDULER_SERVICE_ACCOUNT"
+        value = google_service_account.run["scheduler"].email
+      }
+      env {
+        name  = "SCHEDULER_OIDC_AUDIENCE"
+        value = "engen-core-scheduler"
+      }
+      env {
+        name  = "JOB_DISPATCH"
+        value = var.job_dispatch
+      }
+      # Deterministic URLs avoid a dependency cycle with the workers' CORE_API_URL.
+      dynamic "env" {
+        for_each = toset(["compile", "judge", "backup"])
+        content {
+          name  = "${upper(env.value)}_WORKER_URL"
+          value = "https://${env.value}-${data.google_project.project.number}.${var.region}.run.app"
+        }
+      }
+      env {
         name = "APP_SECRETS_JSON"
         value_source {
           secret_key_ref {
@@ -349,6 +403,7 @@ resource "google_cloud_run_v2_service" "compile" {
   name                = "compile"
   location            = var.region
   deletion_protection = false
+  custom_audiences    = ["engen-cloud-tasks"]
   template {
     service_account = google_service_account.run["compile"].email
     scaling {
@@ -374,12 +429,16 @@ resource "google_cloud_run_v2_service" "compile" {
         value = var.project_id
       }
       env {
-        name  = "PUBSUB_SUBSCRIPTION_COMPILE"
-        value = "notebook-jobs-compile-worker"
-      }
-      env {
         name  = "COMPILE_MODE"
         value = "server"
+      }
+      env {
+        name  = "CLOUD_TASKS_SERVICE_ACCOUNT"
+        value = google_service_account.run["tasks"].email
+      }
+      env {
+        name  = "CLOUD_TASKS_OIDC_AUDIENCE"
+        value = "engen-cloud-tasks"
       }
       env {
         name = "APP_SECRETS_JSON"
@@ -399,6 +458,7 @@ resource "google_cloud_run_v2_service" "judge" {
   name                = "judge"
   location            = var.region
   deletion_protection = false
+  custom_audiences    = ["engen-cloud-tasks"]
   template {
     service_account = google_service_account.run["judge"].email
     scaling {
@@ -424,8 +484,12 @@ resource "google_cloud_run_v2_service" "judge" {
         value = var.project_id
       }
       env {
-        name  = "PUBSUB_SUBSCRIPTION_JUDGE"
-        value = "notebook-jobs-judge-worker"
+        name  = "CLOUD_TASKS_SERVICE_ACCOUNT"
+        value = google_service_account.run["tasks"].email
+      }
+      env {
+        name  = "CLOUD_TASKS_OIDC_AUDIENCE"
+        value = "engen-cloud-tasks"
       }
       env {
         name = "APP_SECRETS_JSON"

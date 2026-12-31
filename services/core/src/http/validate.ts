@@ -9,6 +9,7 @@ const entryProperties = {
   phase: stringOrNull(120), date: { type: "string", maxLength: 32 },
   folderId: stringOrNull(128), order: { type: "number" }, explorerOrder: { type: "number" },
   isTemplate: { type: "boolean" }, tipTapJson: {},
+  tags: { type: "array", maxItems: 20, items: { anyOf: [{ type: "string", maxLength: 40 }, { type: "object", properties: { key: { type: "string", maxLength: 40 }, name: { type: "string", maxLength: 40 } }, additionalProperties: false }] } },
 };
 
 export const entryCreateSchema = { type: "object", properties: { ...entryProperties, id: { type: "string", minLength: 1, maxLength: 128, pattern: "^(?!\\.{1,2}$)[^/]+$" } }, additionalProperties: false };
@@ -143,6 +144,20 @@ export const takedownSchema = { type: "object", required: ["reason"], properties
   reason: { type: "string", minLength: 1, maxLength: 500 },
 }, additionalProperties: false };
 export const exportLabelSchema = { type: "object", properties: { label: stringOrNull(500) }, additionalProperties: false };
+const compileTagList = { type: "array", maxItems: 20, items: { type: "string", maxLength: 40 } };
+export const compileStartSchema = { type: "object", properties: {
+  filter: { type: "object", properties: { include: compileTagList, exclude: compileTagList }, additionalProperties: false },
+  confirmEmpty: { type: "boolean" },
+}, additionalProperties: false };
+export const compileSettingsSchema = { type: "object", properties: {
+  version: { type: "number" },
+  sections: { type: "array", maxItems: 5, items: { enum: ["title", "members", "phases", "toc", "entries"] } },
+  pageSize: { enum: ["a4", "letter"] },
+  margin: { enum: ["narrow", "normal", "wide"] },
+  fontSize: { enum: [11, 12] },
+  accentColor: { type: "string", maxLength: 7 },
+  tableStyle: { enum: ["lined", "plain"] },
+}, additionalProperties: false };
 export const jobCreateSchema = { type: "object", required: ["type"], properties: {
   type: { type: "string", minLength: 1, maxLength: 128 }, resourceKey: { type: "string", maxLength: 500 }, payload: { type: "object" },
 }, additionalProperties: false };
@@ -167,7 +182,8 @@ export const entryContentSchema = { type: "object", properties: {
 const internalId = { type: "string", minLength: 1, maxLength: 512, pattern: "^(?!\\.{1,2}$)[^/]+$" };
 const workerProperties = {
   orgId: internalId, notebookId: internalId, entryId: internalId, jobId: internalId, rubricId: internalId, judgmentId: internalId,
-  assetId: internalId, exportId: internalId, key: { type: "string", minLength: 1, maxLength: 2048 },
+  assetId: internalId, exportId: internalId, leaseId: internalId, key: { type: "string", minLength: 1, maxLength: 2048 },
+  type: { enum: ["compile", "judge", "backup.export", "backup.import"] },
   status: { type: "string", maxLength: 4000 }, stage: { type: "string", maxLength: 500 },
   detail: { type: "string", maxLength: 20000 }, error: { type: "string", maxLength: 20000 },
   progress: { type: "number" }, result: { type: "object" },

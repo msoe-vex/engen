@@ -38,6 +38,9 @@ for role in \
   roles/secretmanager.admin \
   roles/storage.admin \
   roles/pubsub.admin \
+  roles/cloudtasks.admin \
+  roles/cloudscheduler.admin \
+  roles/iam.roleAdmin \
   roles/datastore.owner \
   roles/serviceusage.serviceUsageAdmin; do
   gcloud projects add-iam-policy-binding "${PROJECT_ID}" \

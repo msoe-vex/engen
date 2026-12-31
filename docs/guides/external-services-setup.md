@@ -8,22 +8,24 @@ This guide covers setting up the Google Cloud Platform (GCP) infrastructure, cus
 
 ## 1. Overview & Architecture
 
-To keep idle hosting costs at **$0/month**, all 5 services run on **Cloud Run** with automatic scale-to-zero (`min-instances: 0`):
+To keep idle hosting costs at **$0/month**, all 6 services run on **Cloud Run** with automatic scale-to-zero (`min-instances: 0`):
 
 | Service | Source | Role | Public Access |
 | :--- | :--- | :--- | :--- |
 | `website` | `website/Dockerfile` | Next.js UI + Better Auth | Yes (`allUsers`) |
 | `core` | `services/core/Dockerfile` | Fastify API, RBAC, Metadata & Storage authority | Yes (`allUsers`) |
 | `collab` | `services/collab/Dockerfile` | Hocuspocus Yjs WebSocket server | Yes (`allUsers`) |
-| `compile` | `services/compile/Dockerfile` | LaTeX / XeLaTeX PDF compiler worker | No (Pub/Sub pull) |
-| `judge` | `services/judge/Dockerfile` | Python / LangGraph rubric & grading worker | No (Pub/Sub pull) |
+| `compile` | `services/compile/Dockerfile` | LaTeX / LuaLaTeX PDF compiler worker | No (Pub/Sub OIDC today; Cloud Tasks OIDC after cutover) |
+| `judge` | `services/judge/Dockerfile` | Python / LangGraph rubric & grading worker | No (Pub/Sub OIDC today; Cloud Tasks OIDC after cutover) |
+| `backup` | `services/backup/Dockerfile` | Backup export/import worker | No (Cloud Tasks OIDC after cutover) |
 
 ### Supporting GCP Managed Resources
-1. **Artifact Registry:** Docker repository storing container images for all 5 services.
+1. **Artifact Registry:** Docker repository storing container images for all 6 services.
 2. **Firestore (Native mode):** Primary metadata store (`user`, `session`, `account`, `org`, `notebook`, `entry`, etc.).
 3. **Cloud Storage (GCS):** Private bucket for TipTap JSON documents, Yjs snapshots, image assets, compiled PDFs, and rubric sources.
-4. **Pub/Sub:** Topics and pull subscriptions (`notebook-jobs-compile` and `notebook-jobs-judge`) for background compile and evaluation tasks.
-5. **Secret Manager:** One app secret (`engen-app-secrets`) holding a JSON object of discrete env keys. CI assembles it from separate GitHub Environment secrets via `scripts/cd/sync-engen-app-secrets.sh` (no manual GCP console entry).
+4. **Pub/Sub:** Topics and push subscriptions (`notebook-jobs-compile` and `notebook-jobs-judge`) remain the production wake path until Cloud Tasks cutover.
+5. **Cloud Tasks / Scheduler:** Queues `compile`, `judge`, and `backup`, plus a minutely outbox reconcile job that exists only when `JOB_DISPATCH=tasks`. Core still defaults to Pub/Sub.
+6. **Secret Manager:** One app secret (`engen-app-secrets`) holding a JSON object of discrete env keys. CI assembles it from separate GitHub Environment secrets via `scripts/cd/sync-engen-app-secrets.sh` (no manual GCP console entry). Core also creates short-lived `judge-job-*` secrets for BYOK on the HTTP/Tasks path. An IAM condition limits Core to that prefix.
 
 ---
 
@@ -37,8 +39,8 @@ Run the bootstrap script once per GCP project (`dev` and `prod`):
 ```
 
 This script:
-1. Enables required GCP APIs (`iam`, `sts`, `run`, `firestore`, `storage`, `pubsub`, `secretmanager`, `artifactregistry`).
-2. Creates the `github-deploy` service account with required IAM roles (`run.admin`, `artifactregistry.admin`, `secretmanager.admin`, etc.).
+1. Enables required GCP APIs (`iam`, `sts`, `run`, `firestore`, `storage`, `pubsub`, `secretmanager`, `artifactregistry`). Terraform also enables `cloudtasks` and `cloudscheduler`.
+2. Creates the `github-deploy` service account with required IAM roles (`run.admin`, `artifactregistry.admin`, `secretmanager.admin`, `cloudtasks.admin`, `cloudscheduler.admin`, `iam.roleAdmin`, etc.). Rerun it on existing projects; deploy stops early if the Cloud Tasks roles are missing.
 3. Creates the Workload Identity Pool and Provider mapped to your GitHub repository.
 4. Outputs the exact `GCP_SERVICE_ACCOUNT` and `GCP_WORKLOAD_IDENTITY_PROVIDER` values to paste into your GitHub Environment Secrets.
 
@@ -153,6 +155,7 @@ We use **GitHub Environments (`dev` and `prod`)** as the single source of truth 
 | `OAUTH_GITHUB_CLIENT_ID` | `...` | GitHub OAuth Client ID |
 | `DISCORD_CLIENT_ID` | `...` | Discord OAuth Client ID |
 | `LINKEDIN_CLIENT_ID` | `...` | LinkedIn OAuth Client ID |
+| `JOB_DISPATCH` | `pubsub` | Job wake path, `pubsub` (default) or `tasks`. See the [cutover runbook](../ops/runbooks/job-dispatch-cutover.md) |
 
 ---
 
@@ -170,7 +173,7 @@ flowchart TD
         W1[website]
         W2[core]
         W3[collab]
-        W4[compile - XeLaTeX]
+        W4[compile - LuaLaTeX]
         W5[judge - LangGraph]
     end
     Build --> BuildWorkers

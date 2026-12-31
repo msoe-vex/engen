@@ -1,6 +1,6 @@
 # Engineering Notebook Editor (ENGen)
 
-Cloud-native collaborative engineering notebook built with a microservices architecture on **Google Cloud Run**: **Next.js + Better Auth** (`website`), **Fastify REST/SSE API** (`core`), **Hocuspocus/Yjs WebSocket** (`collab`), **XeLaTeX PDF worker** (`compile`), and **AI Rubric Judge worker** (`judge`), backed by **Firestore**, **Cloud Storage**, **Cloud Pub/Sub**, and **Resend**.
+Cloud-native collaborative engineering notebook built with a microservices architecture on **Google Cloud Run**: **Next.js + Better Auth** (`website`), **Fastify REST/SSE API** (`core`), **Hocuspocus/Yjs WebSocket** (`collab`), **LuaLaTeX PDF worker** (`compile`), **AI Rubric Judge worker** (`judge`), and **backup worker** (`backup`), backed by **Firestore**, **Cloud Storage**, and **Resend**. Production job wake still uses Cloud Pub/Sub until Cloud Tasks cutover.
 
 Live deployment: **https://engen.msoevex.com** · **[Final Project Report](docs/report.md)**
 
@@ -29,8 +29,9 @@ Full index: **[docs/README.md](docs/README.md)** · Agent & contributing guide: 
 website/           # Next.js SSR + Better Auth UI
 services/core/     # Fastify API, RBAC, usage stats, /internal/*
 services/collab/   # Hocuspocus / Yjs realtime collaboration (WSS)
-services/compile/  # Pub/Sub-triggered XeLaTeX PDF worker
-services/judge/    # Pub/Sub-triggered AI rubric judge worker
+services/compile/  # LuaLaTeX PDF worker
+services/judge/    # AI rubric judge worker
+services/backup/   # Notebook backup export/import worker
 packages/shared/   # Shared types, schemas, and LaTeX generators
 infra/             # Docker Compose + Terraform Cloud Run config
 scripts/           # ci/ deploy helpers; load/ k6 tests & report generator

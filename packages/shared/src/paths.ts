@@ -222,6 +222,9 @@ export const gcsKeys = {
     `org/${orgId}/notebook/${notebookId}/entry/${entryId}.json`,
   exportPdf: (orgId: string, notebookId: string, exportId: string) =>
     `org/${orgId}/notebook/${notebookId}/export/${exportId}.pdf`,
+  /** Unpublished compile output. Never served by user-facing signed URLs. */
+  compileJobPdf: (orgId: string, notebookId: string, jobId: string) =>
+    `job-artifacts/compile/${orgId}/${notebookId}/${jobId}.pdf`,
   rubricSource: (orgId: string, notebookId: string, rubricId: string, ext: string) =>
     `org/${orgId}/notebook/${notebookId}/rubric/${rubricId}/source${ext.startsWith(".") ? ext : `.${ext}`}`,
 };

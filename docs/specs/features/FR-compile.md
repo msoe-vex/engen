@@ -5,7 +5,7 @@ Related: [api-contracts jobs](../../03-reference/api-contracts.md), [ADR-006](..
 
 ## Summary
 
-Per-entry LaTeX source preview and **server XeLaTeX jobs** produce the notebook PDF. Successful compile always mints a **new version** (`latestExportId` + `latest.pdf` alias). Up to **`MAX_COMPILE_EXPORTS` (10)** versions are retained; at the limit, compile returns **409** until the user deletes an older PDF — [FR-public-notebook](./FR-public-notebook.md).
+Per-entry LaTeX source preview and **server LuaLaTeX jobs** produce the notebook PDF. A successful compile updates the working draft preview. Saving a version copies that PDF into retained history (`latestExportId` + `latest.pdf` alias). Up to **`MAX_COMPILE_EXPORTS` (10)** versions are retained; at the limit, saving another version is blocked until an older PDF is deleted — [FR-public-notebook](./FR-public-notebook.md).
 
 ## Actors and permissions
 
@@ -14,19 +14,20 @@ Notebook accessors. Share-link publish/revoke: org admin/owner (from the Compile
 ## User-facing behavior
 
 - Entry page: ViewToggle (editor / split / LaTeX) with live LaTeX source from the open doc
-- `/…/compile` — full-height `CloudNotebookCompiler` (named versions + share-links manager + PDF preview)
-- Sidebar tabs separate Preview, Saved, and Links; saved publication and share-link names can be edited inline using Enter, Escape, or blur.
-- Compile excludes templates, trashed entries, and entries flagged `hidden` (Hide from PDF)
+- `/…/compile` — full-height `CloudNotebookCompiler` with a Setup / Versions / Share rail and PDF preview
+- Setup selects include/exclude tags, shows the matching-entry count, and edits saved layout: sections, page size, margins, font size, accent color, and table style. Enabled sections are listed in their compiled order, followed by disabled ones. Tag filters over the limits (20 tags, 40 characters each) show an inline message. Notebook accessors may inspect saved layout. Saving requires notebook edit permission; archived notebooks stay inspect-only. Unsaved layout must be saved before compile uses it. After a successful compile, the preview notes when saved layout or the current tag filters differ from the displayed PDF. Concurrent layout saves are last-write-wins and save failures are shown.
+- Compile excludes templates, trashed entries, and entries flagged `hidden` (Hide from PDF). Tag filters are applied on the server. Zero matching entries require an explicit confirmation and do not consume the compile rate limit until the user confirms.
+- Compile preview does not consume a version slot. **Save as version** stores a permanent PDF.
 - Compile enqueues a notebook job (`type: compile`); progress via SSE `job.*` with short user-facing `status` / `detail`
 
 ## Acceptance criteria
 
-- [ ] Compile produces downloadable PDF via server job
-- [x] Each successful compile creates a new export; `latestExportId` + export URL available after success
-- [x] At most 10 versions retained; further compiles blocked until a version is deleted
+- [x] Compile produces a downloadable PDF via server job
+- [x] Successful compile updates the working draft; saving a version creates a retained export with `latestExportId`
+- [x] At most 10 versions retained; further version saves blocked until a version is deleted
 - [x] Compile uses the single compressed image assets (no quality/original picker)
 - [x] Split / LaTeX modes update live from editor content + metadata
-- [x] Server XeLaTeX only — no in-browser BusyTeX / WASM fallback
+- [x] Server LuaLaTeX only — no in-browser BusyTeX / WASM fallback
 - [x] Compile UI shows current-status-only progress (percent + single status line; no rolling stage log)
 
 ## Data and APIs
@@ -43,4 +44,4 @@ Notebook accessors. Share-link publish/revoke: org admin/owner (from the Compile
 ## Non-goals
 
 - Running full TeX inside a Core request (timeouts / memory)
-- In-browser BusyTeX / WASM TeX Live (removed; server XeLaTeX only)
+- In-browser BusyTeX / WASM TeX Live (removed; server LuaLaTeX only)

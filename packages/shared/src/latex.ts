@@ -350,24 +350,7 @@ export const convertNodeToLatex = (node: TipTapNode, resourceTypes?: Record<stri
     }
 
     case "table": {
-      const attrs = (node.attrs || {}) as Record<string, string | undefined>;
-      const rows = node.content ?? [];
-      if (!rows.length) return "";
-      const colCount = (rows[0]?.content ?? []).length;
-      const colSpec = "|l".repeat(colCount) + "|";
-      const title = escapeLaTeX(attrs.title ?? "");
-      const caption = escapeLaTeX(attrs.caption ?? "Design Data");
-
-      const body = rows.map((row) => {
-        const cells = (row.content ?? []).map((cell) =>
-          convertBlockChildrenToLatex(cell.content ?? [], resourceTypes).replace(/\n+$/, "").trim()
-        );
-        return cells.join(" & ") + " \\\\ \\hline";
-      }).join("\n");
-
-      const labelId = (node.attrs?.id as string) || "";
-
-      return `\\notebooktable{${colSpec}}{${title}}{${body}}{${caption}}{${labelId}}\n\n`;
+      return convertTableToLatex(node, resourceTypes);
     }
 
     // tableRow / tableCell / tableHeader — just recurse
@@ -405,6 +388,73 @@ export const convertNodeToLatex = (node: TipTapNode, resourceTypes?: Record<stri
       return children();
   }
 };
+
+function cellSpan(cell: TipTapNode, key: "colspan" | "rowspan"): number {
+  const value = Number(cell.attrs?.[key] ?? 1);
+  return Number.isInteger(value) && value > 0 && value <= 20 ? value : 1;
+}
+
+function cellLatex(cell: TipTapNode, resourceTypes?: Record<string, string>): string {
+  const inner = convertBlockChildrenToLatex(cell.content ?? [], resourceTypes).replace(/\n+$/, "").trim() || "~";
+  return cell.type === "tableHeader" ? `\\textbf{${inner}}` : inner;
+}
+
+/** Render TipTap tables with wrapped columns and merged cells. */
+export function convertTableToLatex(node: TipTapNode, resourceTypes?: Record<string, string>): string {
+  const attrs = (node.attrs || {}) as Record<string, string | undefined>;
+  const rows = node.content ?? [];
+  if (!rows.length) return "";
+  const title = escapeLaTeX(attrs.title ?? "");
+  const caption = escapeLaTeX(attrs.caption ?? "Design Data");
+  const labelId = (node.attrs?.id as string) || "";
+  try {
+    const occupied: boolean[][] = [];
+    const placed: Array<Array<{ cell: TipTapNode; colspan: number; rowspan: number } | null>> = [];
+    let colCount = 0;
+    rows.forEach((row, rowIndex) => {
+      occupied[rowIndex] ||= [];
+      placed[rowIndex] = [];
+      let col = 0;
+      for (const cell of row.content ?? []) {
+        while (occupied[rowIndex][col]) col++;
+        const colspan = cellSpan(cell, "colspan");
+        const rowspan = cellSpan(cell, "rowspan");
+        placed[rowIndex][col] = { cell, colspan, rowspan };
+        for (let r = 0; r < rowspan; r++) {
+          occupied[rowIndex + r] ||= [];
+          for (let c = 0; c < colspan; c++) occupied[rowIndex + r][col + c] = true;
+        }
+        col += colspan;
+        colCount = Math.max(colCount, col);
+      }
+    });
+    if (!colCount) return "";
+    const width = `\\dimexpr(\\linewidth-${colCount + 1}\\arrayrulewidth-${2 * colCount}\\tabcolsep)/${colCount}\\relax`;
+    const colSpec = `|${Array.from({ length: colCount }, () => `p{${width}}`).join("|")}|`;
+    const body = placed.map((row, rowIndex) => {
+      const cells: string[] = [];
+      for (let col = 0; col < colCount; ) {
+        const item = row[col];
+        if (!item) {
+          cells.push("");
+          col++;
+          continue;
+        }
+        const content = cellLatex(item.cell, resourceTypes);
+        const spanned = item.rowspan > 1 ? `\\multirow{${item.rowspan}}{${width}}{${content}}` : content;
+        cells.push(item.colspan > 1 ? `\\multicolumn{${item.colspan}}{|p{${width}}|}{${spanned}}` : spanned);
+        col += item.colspan;
+      }
+      return cells.join(" & ") + " \\\\ \\hline";
+    }).join("\n");
+    const hasRowspan = placed.some((row) => row.some((item) => item && item.rowspan > 1));
+    // longtable cannot keep merged rows intact across page breaks.
+    const env = rows.length > 12 && !hasRowspan ? "notebooklongtable" : "notebooktable";
+    return `\\${env}{${colSpec}}{${title}}{${body}}{${caption}}{${labelId}}\n\n`;
+  } catch {
+    return `\\textbf{Table layout could not be fully rendered.}\\\\\n\\notebooktable{|l|}{${title}}{See the notebook entry for the original table. \\\\ \\hline}{${caption}}{${labelId}}\n\n`;
+  }
+}
 
 export const convertJsonToLatex = (input: TipTapNode | string, resourceTypes?: Record<string, string>): string => {
   if (!input) return "";

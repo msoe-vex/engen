@@ -2,12 +2,14 @@ export type CompileSnapshotMeta = {
   orgId: string;
   notebookId: string;
   schema?: string;
+  compile?: Record<string, unknown>;
   notebook: {
     id: string;
     name?: string;
     title?: string;
     subtitle?: string;
     logoAssetId?: string;
+    compileSettings?: unknown;
     phases?: Record<
       string,
       { name: string; description?: string; iconName?: string; color?: string; order: number }
@@ -31,6 +33,8 @@ export type CompileSnapshotMeta = {
       date?: string;
       order?: number;
       isTemplate?: boolean;
+      hidden?: boolean;
+      tags?: Array<{ key: string; name: string }>;
       assetIds?: string[];
       deletedAt?: string | null;
       tipTapGcsPath: string;
@@ -66,9 +70,12 @@ function internalHeaders(extra?: Record<string, string>): Record<string, string>
 
 export async function fetchCompileSnapshotMeta(
   orgId: string,
-  notebookId: string
+  notebookId: string,
+  jobId?: string
 ): Promise<CompileSnapshotMeta> {
-  const url = `${coreBase()}/internal/compile/snapshot?orgId=${encodeURIComponent(orgId)}&notebookId=${encodeURIComponent(notebookId)}`;
+  const q = new URLSearchParams({ orgId, notebookId });
+  if (jobId) q.set("jobId", jobId);
+  const url = `${coreBase()}/internal/compile/snapshot?${q.toString()}`;
   const res = await fetch(url, { headers: internalHeaders({ Accept: "application/json" }) });
   if (!res.ok) {
     const text = await res.text();
@@ -114,10 +121,12 @@ export async function uploadCompileExport(
   orgId: string,
   notebookId: string,
   pdf: Buffer,
-  jobId?: string
+  jobId?: string,
+  leaseId?: string
 ): Promise<{ createdAt: string; exportId?: string }> {
   const q = new URLSearchParams({ orgId, notebookId });
   if (jobId) q.set("jobId", jobId);
+  if (leaseId) q.set("leaseId", leaseId);
   const url = `${coreBase()}/internal/compile/export?${q.toString()}`;
   const res = await fetch(url, {
     method: "PUT",
@@ -139,14 +148,16 @@ export async function reportCompileFailed(
   orgId: string,
   notebookId: string,
   error: string,
-  jobId?: string
+  jobId?: string,
+  leaseId?: string
 ): Promise<void> {
   const url = `${coreBase()}/internal/compile/failed`;
-  await fetch(url, {
+  const res = await fetch(url, {
     method: "POST",
     headers: internalHeaders({ "content-type": "application/json" }),
-    body: JSON.stringify({ orgId, notebookId, error, jobId }),
-  }).catch(() => undefined);
+    body: JSON.stringify({ orgId, notebookId, error, jobId, leaseId }),
+  });
+  if (!res.ok) throw new Error(`Could not record compile failure (${res.status})`);
 }
 
 export async function reportCompileProgress(
@@ -155,7 +166,7 @@ export async function reportCompileProgress(
   jobId: string,
   status: string,
   progress: number,
-  opts?: { stage?: string; detail?: string }
+  opts?: { stage?: string; detail?: string; leaseId?: string }
 ): Promise<void> {
   const url = `${coreBase()}/internal/compile/progress`;
   await fetch(url, {
@@ -169,6 +180,32 @@ export async function reportCompileProgress(
       progress,
       stage: opts?.stage,
       detail: opts?.detail,
+      leaseId: opts?.leaseId,
     }),
   }).catch(() => undefined);
+}
+
+async function postJob(path: string, body: Record<string, unknown>): Promise<Response> {
+  return fetch(`${coreBase()}${path}`, {
+    method: "POST",
+    headers: internalHeaders({ "content-type": "application/json" }),
+    body: JSON.stringify(body),
+  });
+}
+
+export async function claimCompileJob(orgId: string, notebookId: string, jobId: string): Promise<{ state: string; leaseId?: string; payload?: Record<string, unknown> }> {
+  const res = await postJob("/internal/jobs/claim", { orgId, notebookId, jobId, type: "compile" });
+  const data = (await res.json().catch(() => ({}))) as { state?: string; leaseId?: string; payload?: Record<string, unknown>; error?: string };
+  if (res.status === 409) return { state: "busy" };
+  if (!res.ok) throw new Error(data.error || `claim ${res.status}`);
+  return { state: data.state || "missing", leaseId: data.leaseId, payload: data.payload };
+}
+
+export async function heartbeatCompileJob(orgId: string, notebookId: string, jobId: string, leaseId: string, status: string, progress: number): Promise<boolean> {
+  const res = await postJob("/internal/jobs/heartbeat", { orgId, notebookId, jobId, type: "compile", leaseId, status, progress });
+  return res.ok;
+}
+
+export async function retryCompileJob(orgId: string, notebookId: string, jobId: string, leaseId: string): Promise<void> {
+  await postJob("/internal/jobs/retry", { orgId, notebookId, jobId, type: "compile", leaseId });
 }

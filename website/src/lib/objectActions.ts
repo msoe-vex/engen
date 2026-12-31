@@ -135,6 +135,7 @@ export interface EntryActionContext {
   onRename?: () => void;
   onToggleOmitFromCompile?: () => void;
   onToggleTemplate?: () => void;
+  onEditTags?: () => void;
   onDuplicate?: () => void;
   onMove?: () => void;
   onTrash?: () => void;
@@ -155,6 +156,9 @@ export const getEntryActions: ObjectActionBuilder<unknown, EntryActionContext> =
       label: ctx.omitFromCompile ? "Include in PDF" : "Hide from PDF",
       onSelect: ctx.onToggleOmitFromCompile,
     });
+  }
+  if (ctx.canEdit && ctx.onEditTags) {
+    items.push({ id: "tags", label: "Edit tags", onSelect: ctx.onEditTags });
   }
   if (ctx.canEdit && ctx.onToggleTemplate) {
     items.push({

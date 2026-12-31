@@ -130,7 +130,7 @@ Headless CMS endpoints for public organization data and published PDF documents.
   `{ mode: "explorer" | "day", orderedIds[], folderId?, date? }`  
   - `explorer` → `explorerOrder` (file tree)  
   - `day` → `order` (calendar/compile same-day tiebreaker)
-- `GET/PATCH/DELETE /orgs/:orgId/notebooks/:notebookId/entries/:entryId` — `DELETE` soft-deletes (`deletedAt`); SSE `entry.upserted`
+- `GET/PATCH/DELETE /orgs/:orgId/notebooks/:notebookId/entries/:entryId` — `DELETE` soft-deletes (`deletedAt`); SSE `entry.upserted`. PATCH may include `tags` and `hidden`.
 - `POST .../entries/:entryId/restore` — clear `deletedAt`
 - `DELETE .../entries/:entryId/permanent` — hard-delete TipTap/Yjs + metadata (+ comments); rejects a live entry with 409; SSE `entry.deleted`
 - `GET/PUT .../entries/:entryId/content` (TipTap JSON via GCS)
@@ -177,7 +177,7 @@ Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorer
 
 ### Static assets
 
-- Static BusyTeX / LaTeX package proxy routes were removed (#34); compile uses server XeLaTeX only
+- Static BusyTeX / LaTeX package proxy routes were removed (#34); compile uses server LuaLaTeX only
 
 ### Admin (`service_admin`)
 
@@ -198,25 +198,31 @@ Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorer
 
 Firestore: `organizations/{orgId}/notebooks/{notebookId}/jobs/{jobId}` (+ `jobLocks/` for single-flight).
 
-- `POST /orgs/:orgId/notebooks/:notebookId/jobs` — `{ type, resourceKey?, payload? }` → `202 { jobId }` | `409 { jobId }` (in flight) | `503` (dispatch unavailable) | `429` rate_limited for `compile`/`judge` (member 1/5m, admin+ 1/m, shared per uid)
+- `POST /org/:orgId/notebook/:notebookId/jobs` — `{ type, resourceKey?, payload? }` → `202 { jobId }` | `409 { jobId }` (in flight) | `503` (dispatch unavailable) | `429` rate_limited for `compile` (member 1/5m, admin+ 1/m, shared per uid). Judge jobs must use the judgment or rubric endpoints, which keep user credentials out of generic job payloads.
 - `GET /orgs/:orgId/notebooks/:notebookId/jobs/:jobId`
-- `POST …/compile` — shortcut for `{ type: "compile", resourceKey: "notebook" }`
+- `POST …/compile` — shortcut for compile. Optional body `{ filter?: { include?: string[], exclude?: string[] }, confirmEmpty?: boolean }`. Records matching entry IDs, saved compile settings, and the filter on the job. Empty include matches all eligible entries; exclude wins; hidden, trashed, and template entries stay out. Zero matches return `409 no_matching_entries` unless `confirmEmpty` is true.
+- `GET/PUT …/compile/settings` — read or replace versioned layout settings. Accessors, including archived notebooks, may inspect saved settings. Writes require notebook edit permission and are last-write-wins.
+- `POST …/backup/export` — enqueue `backup.export` when dispatch supports it; otherwise `503`. `GET …/backup/export/:jobId` returns a short-lived download URL for the requester after success.
+- `POST …/backup/import` — upload a new-format ZIP and enqueue `backup.import` when dispatch supports it; otherwise `503`. The worker validates the whole archive before writing. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged. Destination entries absent from the archive are kept. PDFs, generated source, shares, and access rules are ignored. Legacy ZIPs stay on the website importer.
 
-**Dispatch (Pub/Sub only):** `JOB_DISPATCH=pubsub` (default) | `none`. Core publishes JSON `{ jobId, type, orgId, notebookId, payload }` to topics `notebook-jobs-compile` / `notebook-jobs-judge`. Workers **pull** subscriptions `notebook-jobs-*-worker` (health: `GET /health` only — no HTTP wake).
+**Dispatch:** `JOB_DISPATCH=pubsub` (production default) | `http` | `tasks` | `none`. Compose uses `http`. Pub/Sub publishes `{ jobId, type, orgId, notebookId, payload }` to `notebook-jobs-compile` / `notebook-jobs-judge`. HTTP and Tasks send `{ version, jobId, orgId, notebookId, type }` to `POST /internal/jobs/run` on the worker. Workers accept `x-internal-secret` or a Cloud Tasks OIDC bearer token.
 
 Internal generic (header `x-internal-secret`):
 
 - `POST /internal/jobs/:jobId/progress` — `{ orgId, notebookId, status?, progress?, stage?, detail? }`
 - `POST /internal/jobs/:jobId/complete` — `{ orgId, notebookId, result? }`
 - `POST /internal/jobs/:jobId/fail` — `{ orgId, notebookId, error? }`
+- `POST /internal/jobs/reconcile-dispatch` — redispatch due outbox rows; accepts `X-Internal-Secret` or the Cloud Scheduler OIDC token.
+- `PUT /internal/backup/import/asset|content`, `POST /internal/backup/import/apply` — stage blobs under the lease, then publish all writes and complete the job atomically.
 
 Internal compile helpers:
 
 - `GET /internal/compile/snapshot?orgId&notebookId` — **metadata only** (`schema: paths-v1`): entry `tipTapGcsPath`, assets `{ contentType, gcsPath }` (no base64 / TipTap bodies)
 - `GET /internal/storage/object?orgId&notebookId&key=` — stream notebook-scoped GCS object (worker pull)
 - `GET /internal/compile/asset-ref?orgId&notebookId&assetId=` — resolve `{ contentType, gcsPath }` for TipTap-discovered ids
-- `PUT /internal/compile/export?orgId&notebookId&exportId=latest&jobId=` (also completes the job)
-- `POST /internal/compile/progress` | `/failed` — thin wrappers around job progress/fail; progress accepts `stage` (`fetch`|`tex`|`xelatex`|`upload`) and `detail`
+- `PUT /internal/compile/export?orgId&notebookId&jobId=&exportId=latest&leaseId=` — stages the PDF, then publishes `latest` only if the job still owns the lock and, for lease-required jobs, the matching lease. Completes the job on success.
+- `POST /internal/compile/progress` | `/failed` — thin wrappers around job progress/fail; progress accepts `stage` (`prepare`|`build`|`save`) and `detail`. Lease-required jobs reject these callbacks unless `leaseId` matches the current lease.
+- Legacy `POST /internal/jobs/:jobId/progress|complete|fail` likewise cannot mutate a lease-required job without that lease.
 
 SSE: `job.progress` | `job.done` | `job.failed` (fields include `jobType`; progress may include `stage`, `detail`)
 
@@ -238,7 +244,7 @@ Extract and score are **separate** jobs (Python LangGraph worker — [ADR-007](.
 - `GET …/judgments?trashed=1` lists trashed grades. `DELETE …/judgments/:id` moves a completed or failed grade to Trash; running grades return 409. `POST …/judgments/:id/restore` restores it; `DELETE …/judgments/:id/permanent` purges only a trashed grade (409 otherwise).
 - `DELETE …/judgments` — move all completed and failed grades to Trash; running grades remain active.
 
-Internal: `GET/PATCH /internal/judge/rubric`, `POST /internal/judge/normalize-complete`, `POST /internal/judge/progress|complete|failed`, `POST /internal/ai/complete` (unified Vertex + BYOK; `/internal/ai/byok` alias)
+Internal: `GET/PATCH /internal/judge/rubric`, `POST /internal/judge/normalize-complete`, `POST /internal/judge/progress|complete|failed`, `POST /internal/ai/complete` (unified Vertex + BYOK; `/internal/ai/byok` alias). Lease-required normalize and score jobs accept rubric, judgment, and failure writes only from the current lease.
 
 Normalized shape: `RubricMatrix` — criteria rows × level columns (label, points, description) + `totalMaxPoints`. Judgment includes awarded level per criterion, `entryIds`, an optional display `name`, and denormalized `rubricName`.
 

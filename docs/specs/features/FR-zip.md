@@ -7,6 +7,10 @@ Related: [ADR-002](../../02-architecture/decisions/ADR-002-zip-lww-backup.md)
 
 v5 ZIP export/import round-trips notebook metadata, TipTap content, folders/phases/members, and asset bytes. Import remaps asset IDs. **Last-write-wins**—not a sync protocol.
 
+New ZIPs store notebook metadata in `notebook.json`; import also accepts the older `notebook.v5.json` and legacy `data/notebook.json` names. Entry documents retain their TipTap `doc` wrapper on import. When backup dispatch is available, export uses the backup worker and includes hashed assets, saved PDFs, and current-snapshot source. New-format import then uses the backup worker: the archive is validated before any destination write, assets are remapped, and matching entries are overwritten last-write-wins. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged. Destination entries missing from the archive are kept. Otherwise Core returns 503 without consuming the compile/backup rate limit, and the website writes or reads the existing client ZIP, including legacy archives. Import restores editable metadata, tags, TipTap content, compile settings, and assets. It does not restore PDFs, generated source, shares, or permissions.
+
+ZIP export omits notebook access rules, and importing a ZIP does not change the destination notebook's access rules.
+
 ## Actors and permissions
 
 Notebook accessors (overflow menu).

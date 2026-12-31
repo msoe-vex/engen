@@ -5,26 +5,17 @@ import re
 from typing import Any
 
 from app.core_client import ai_complete
-
-_llm_ctx: dict[str, Any] = {"inference": "byok", "byok": None}
-
-
-def set_llm_context(inference: str, byok: dict[str, str] | None) -> None:
-    _llm_ctx["inference"] = inference or "byok"
-    _llm_ctx["byok"] = byok
-
-
-def get_llm_context() -> dict[str, Any]:
-    return dict(_llm_ctx)
+from app.llm_context import get_llm_context, set_llm_context
 
 
 async def chat_complete(
     *, system: str | None = None, user: str, temperature: float = 0.2
 ) -> str:
     prompt = f"System:\n{system}\n\nUser:\n{user}" if system else user
+    context = get_llm_context()
     return await ai_complete(
-        inference=str(_llm_ctx.get("inference") or "byok"),
-        byok=_llm_ctx.get("byok"),
+        inference=str(context.get("inference") or "byok"),
+        byok=context.get("byok"),
         prompt=prompt,
         temperature=temperature,
     )

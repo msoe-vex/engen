@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { createHash, randomUUID } from "node:crypto";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { gcsKeys, type DocumentBatchOp, type DocumentData, type DocumentQueryOpts, type DocumentStore } from "@engineering-notebook/shared";
+import { DEFAULT_COMPILE_SETTINGS, gcsKeys, type DocumentBatchOp, type DocumentData, type DocumentQueryOpts, type DocumentStore } from "@engineering-notebook/shared";
 import { setDocumentStore } from "../src/db/documentStore.js";
 import { MemoryStorage } from "../src/storage/storagePort.js";
 import { createAuthGuard } from "../src/http/authPlugin.js";
@@ -24,6 +24,8 @@ import { createNotificationPort } from "../src/notifications/notificationPort.js
 import { createUnsubscribeToken, getEmailPreferences, registerUnsubscribeRoutes, setEmailPreference } from "../src/notifications/emailPreferences.js";
 import { resolveNotificationTemplate } from "../src/notifications/templates.js";
 import { registerRequestValidation } from "../src/http/validate.js";
+import { claimWorkerJob } from "../src/jobs/workerLease.js";
+import { resetRateLimitBucketsForTests } from "../src/http/rateLimit.js";
 
 class MemoryDocStore implements DocumentStore {
   docs = new Map<string, DocumentData>();
@@ -91,6 +93,110 @@ function makeAuth(users: Record<string, SessionUser>): AuthPort {
 }
 
 describe("Core API routes", () => {
+  it("returns judge credentials only to an authorized current lease", async () => {
+    vi.stubEnv("INTERNAL_SERVICE_SECRET", "test-internal-secret");
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const where = { orgId: "o1", notebookId: "n1", jobId: "j1" };
+    const path = "org/o1/notebook/n1/job/j1";
+    await store.set(path, { ...where, type: "judge", status: "queued", resourceKey: "notebook", createdBy: "u1", credentialExpiresAtMs: Date.now() + 60_000 });
+    const lease = await claimWorkerJob(where, "judge");
+    if (lease.state !== "claimed") throw new Error("expected claim");
+    const get = vi.fn(async () => ({ provider: "openai", apiKey: "private-key", model: "model" }));
+    const credentials = { put: vi.fn(), get, delete: vi.fn() };
+    const internal = Fastify();
+    registerRequestValidation(internal);
+    const dispatch = { usesOutbox: true, supports: () => true, enqueue: vi.fn() };
+    await registerInternalJobRoutes(internal, credentials, dispatch);
+    const headers = { "x-internal-secret": "test-internal-secret" };
+    const request = (leaseId: string, authenticated = true) => internal.inject({ method: "POST", url: "/internal/jobs/credentials", headers: authenticated ? headers : {}, payload: { ...where, leaseId } });
+    try {
+      expect((await request(lease.leaseId, false)).statusCode).toBe(403);
+      expect((await request("wrong")).statusCode).toBe(409);
+      const response = await request(lease.leaseId);
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.json().credential.apiKey).toBe("private-key");
+      expect(get).toHaveBeenCalledTimes(1);
+      await store.update(path, { credentialExpiresAtMs: Date.now() - 1 });
+      expect((await request(lease.leaseId)).statusCode).toBe(410);
+      await store.update(path, { credentialExpiresAtMs: Date.now() + 60_000 });
+      await store.delete("org/o1/member/u1");
+      expect((await request(lease.leaseId)).statusCode).toBe(403);
+      expect(get).toHaveBeenCalledTimes(1);
+      await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+      get.mockImplementationOnce(async () => {
+        await store.delete("org/o1/member/u1");
+        return { provider: "openai", apiKey: "private-key", model: "model" };
+      });
+      const revoked = await request(lease.leaseId);
+      expect(revoked.statusCode).toBe(403);
+      expect(revoked.body).not.toContain("private-key");
+    } finally { await internal.close(); vi.unstubAllEnvs(); }
+  });
+  it("authenticates worker claims and restricts concurrent or expired leases", async () => {
+    vi.stubEnv("INTERNAL_SERVICE_SECRET", "test-internal-secret");
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const identity = { orgId: "o1", notebookId: "n1", jobId: "j1", type: "judge" };
+    const path = "org/o1/notebook/n1/job/j1";
+    await store.set(path, { ...identity, status: "queued", resourceKey: "notebook", createdBy: "u1", payload: { inference: "vertex" } });
+    const internal = Fastify();
+    registerRequestValidation(internal);
+    await registerInternalJobRoutes(internal, null, { usesOutbox: true, supports: () => true, enqueue: vi.fn() });
+    const headers = { "x-internal-secret": "test-internal-secret" };
+    const send = (url: string, payload: unknown, authenticated = true) => internal.inject({ method: "POST", url, headers: authenticated ? headers : {}, payload });
+    try {
+      expect((await send("/internal/jobs/claim", identity, false)).statusCode).toBe(403);
+      expect((await send("/internal/jobs/claim", { ...identity, type: "compile" })).statusCode).toBe(404);
+      const claim = await send("/internal/jobs/claim", identity);
+      expect(claim.statusCode).toBe(200);
+      expect(claim.json()).toMatchObject({ state: "claimed", payload: { inference: "vertex" } });
+      const leaseId = claim.json().leaseId as string;
+      expect((await send("/internal/jobs/claim", identity)).statusCode).toBe(409);
+      expect((await send("/internal/jobs/heartbeat", { ...identity, leaseId, progress: 25 })).statusCode).toBe(200);
+      expect((await send("/internal/jobs/heartbeat", { ...identity, leaseId })).statusCode).toBe(200);
+      expect((await store.get(path))?.progress).toBe(25);
+      expect((await send("/internal/jobs/retry", { ...identity, leaseId: "wrong" })).statusCode).toBe(409);
+      expect((await send("/internal/jobs/retry", { ...identity, leaseId })).statusCode).toBe(200);
+      const retryClaim = await send("/internal/jobs/claim", identity);
+      expect(retryClaim.statusCode).toBe(200);
+      const newLease = retryClaim.json().leaseId as string;
+      await store.update(path, { leaseExpiresAt: Date.now() - 1 });
+      expect((await send("/internal/jobs/heartbeat", { ...identity, leaseId: newLease })).statusCode).toBe(409);
+      await store.delete("org/o1/member/u1");
+      expect((await send("/internal/jobs/claim", identity)).statusCode).toBe(403);
+    } finally { await internal.close(); vi.unstubAllEnvs(); }
+  });
+  it("accepts judge results only from the current worker lease", async () => {
+    vi.stubEnv("INTERNAL_SERVICE_SECRET", "test-internal-secret");
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const where = { orgId: "o1", notebookId: "n1", jobId: "j1" };
+    await store.set("org/o1/notebook/n1/job/j1", { ...where, type: "judge", status: "queued", resourceKey: "rubric", createdBy: "u1", payload: { phase: "score", judgmentId: "score1" } });
+    await store.set("org/o1/notebook/n1/jobLock/judge__rubric", { jobId: "j1" });
+    await store.set("org/o1/notebook/n1/judgment/score1", { rubricId: "r1", status: "running", totalPoints: 0 });
+    const lease = await claimWorkerJob(where, "judge");
+    if (lease.state !== "claimed") throw new Error("expected claim");
+    const internal = Fastify();
+    registerRequestValidation(internal);
+    await registerInternalJobRoutes(internal, null, { usesOutbox: true, supports: () => true, enqueue: vi.fn() });
+    const send = (leaseId: string) => internal.inject({ method: "POST", url: "/internal/jobs/judge-result", headers: { "x-internal-secret": "test-internal-secret" }, payload: { ...where, leaseId, judgmentId: "score1", result: { totalPoints: 7 } } });
+    try {
+      expect((await send("wrong")).statusCode).toBe(409);
+      expect((await internal.inject({ method: "POST", url: "/internal/jobs/judge-result", headers: { "x-internal-secret": "test-internal-secret" }, payload: { ...where, leaseId: lease.leaseId, judgmentId: "score1", result: { deletedAt: "now" } } })).statusCode).toBe(400);
+      expect((await store.get("org/o1/notebook/n1/judgment/score1"))?.totalPoints).toBe(0);
+      expect((await send(lease.leaseId)).statusCode).toBe(200);
+      expect((await store.get("org/o1/notebook/n1/judgment/score1"))?.totalPoints).toBe(7);
+      expect((await send(lease.leaseId)).json()).toEqual({ state: "finished" });
+      const lateFailure = await internal.inject({ method: "POST", url: "/internal/jobs/fail", headers: { "x-internal-secret": "test-internal-secret" }, payload: { ...where, type: "judge", leaseId: lease.leaseId, error: "late" } });
+      expect(lateFailure.json()).toEqual({ state: "finished" });
+      expect((await store.get("org/o1/notebook/n1/judgment/score1"))?.status).toBe("completed");
+    } finally { await internal.close(); vi.unstubAllEnvs(); }
+  });
   it("validates route identifiers before the handler", async () => {
     const checked = Fastify();
     registerRequestValidation(checked);
@@ -152,14 +258,23 @@ describe("Core API routes", () => {
       expect((await internal.inject({ method: "GET", url: "/public/o/unknown" })).statusCode).toBe(404);
       expect((await internal.inject({ method: "POST", url: "/internal/jobs/j1/progress", payload: { orgId: 42 } })).statusCode).toBe(403);
       expect((await internal.inject({ method: "POST", url: "/internal/jobs/j1/progress", headers, payload: { orgId: 42 } })).statusCode).toBe(400);
+      expect((await internal.inject({ method: "POST", url: "/internal/jobs/reconcile-dispatch" })).statusCode).toBe(403);
+      expect((await internal.inject({ method: "POST", url: "/internal/jobs/reconcile-dispatch", headers })).statusCode).toBe(503);
+      expect((await internal.inject({ method: "POST", url: "/internal/compile/failed", headers, payload: { orgId: "o1", notebookId: "n1", jobId: "missing", error: "failed" } })).statusCode).toBe(404);
+      expect((await internal.inject({ method: "POST", url: "/internal/judge/failed", headers, payload: { orgId: "o1", notebookId: "n1", jobId: "missing", error: "failed" } })).statusCode).toBe(404);
       expect((await internal.inject({ method: "PUT", url: "/internal/metadata/doc/org/o1", headers, payload: { data: { name: "Org" } } })).statusCode).toBe(200);
       expect((await internal.inject({ method: "POST", url: "/internal/metadata/query/org%2Fo1%2Fnotebook", headers, payload: {} })).statusCode).toBe(200);
       expect((await internal.inject({ method: "POST", url: "/internal/metadata/query/org%2Fo1", headers, payload: {} })).statusCode).toBe(400);
       expect((await internal.inject({ method: "POST", url: "/internal/metadata/batch", headers, payload: { ops: [{ op: "set", path: "org/o2" }] } })).statusCode).toBe(400);
       expect((await internal.inject({ method: "GET", url: "/internal/compile/snapshot?orgId=o1&notebookId=n1%2Fbad", headers })).statusCode).toBe(400);
+      await store.set("org/o1", { name: "Org" });
+      await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
       await store.set("org/o1/notebook/n1", { name: "Notebook" });
+      await store.set("org/o1/notebook/n1/job/job1", { jobId: "job1", type: "compile", status: "running", resourceKey: "notebook", createdBy: "u1", payload: {} });
+      await store.set("org/o1/notebook/n1/jobLock/compile__notebook", { jobId: "job1" });
       const pdfHeaders = { ...headers, "content-type": "application/pdf" };
-      const pdfUrl = "/internal/compile/export?orgId=o1&notebookId=n1";
+      const pdfUrl = "/internal/compile/export?orgId=o1&notebookId=n1&jobId=job1";
+      expect((await internal.inject({ method: "PUT", url: "/internal/compile/export?orgId=o1&notebookId=n1", headers: pdfHeaders, payload: Buffer.from("%PDF-1.7\n") })).statusCode).toBe(400);
       expect((await internal.inject({ method: "PUT", url: pdfUrl, headers: pdfHeaders, payload: Buffer.from("invalid") })).statusCode).toBe(400);
       expect((await internal.inject({ method: "PUT", url: pdfUrl, headers: pdfHeaders, payload: Buffer.from("%PDF-1.7\n") })).statusCode).toBe(200);
       expect((await internal.inject({ method: "PATCH", url: "/internal/judge/rubric", headers, payload: { orgId: "o1", notebookId: "n1", rubricId: "r1", matrix: { categories: [null] } } })).statusCode).toBe(400);
@@ -198,7 +313,15 @@ describe("Core API routes", () => {
     await store.set("org/o1/notebook/n1", { name: "Notebook" });
     await expect(recordCompilePreview({ orgId: "o1", notebookId: "n1", storage, pdf: Buffer.from("not a pdf") })).rejects.toMatchObject({ statusCode: 400 });
     expect(await storage.exists(gcsKeys.exportPdf("o1", "n1", "latest"))).toBe(false);
-    await expect(recordCompilePreview({ orgId: "o1", notebookId: "n1", storage, pdf: Buffer.from("%PDF-1.7\n") })).resolves.toMatchObject({ exportId: "latest" });
+    await expect(recordCompilePreview({
+      orgId: "o1", notebookId: "n1", storage, pdf: Buffer.from("%PDF-1.7\n"),
+      settings: { version: 1, sections: ["entries"], pageSize: "letter", margin: "wide", fontSize: 11, accentColor: "112233", tableStyle: "plain" },
+      filter: { include: ["Design"], exclude: [] },
+    })).resolves.toMatchObject({ exportId: "latest" });
+    expect(await store.get("org/o1/notebook/n1")).toMatchObject({
+      lastPreviewSettings: { pageSize: "letter", margin: "wide", fontSize: 11 },
+      lastPreviewFilter: { include: ["design"], exclude: [] },
+    });
   });
 
   it("fences stale collab instances and out-of-order snapshots", async () => {
@@ -522,6 +645,9 @@ describe("Core API routes", () => {
     expect((await app.inject({ method: "POST", url: comments, headers, payload: { body: "Hello" } })).statusCode).toBe(200);
     expect((await app.inject({ method: "POST", url: `${base}/jobs`, headers, payload: {} })).statusCode).toBe(400);
     expect((await app.inject({ method: "POST", url: `${base}/jobs`, headers })).statusCode).toBe(400);
+    const genericJudge = await app.inject({ method: "POST", url: `${base}/jobs`, headers, payload: { type: "judge", payload: { byok: { apiKey: "private-key" } } } });
+    expect(genericJudge.statusCode).toBe(400);
+    expect(JSON.stringify([...store.docs.values()])).not.toContain("private-key");
     expect((await app.inject({ method: "POST", url: `${base}/judge`, headers, payload: {} })).statusCode).toBe(400);
     expect((await app.inject({ method: "PATCH", url: "/user/me", headers, payload: {} })).statusCode).toBe(400);
     const rubric = await app.inject({ method: "POST", url: `${base}/rubric/custom`, headers });
@@ -1057,5 +1183,63 @@ describe("Core API routes", () => {
     expect(await store.get("profile/u1")).toMatchObject({
       displayName: "New Profile Name",
     });
+  });
+
+  it("does not consume the compile rate limit when no entries match", async () => {
+    resetRateLimitBucketsForTests();
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    await store.set("org/o1/notebook/n1/entry/e1", {
+      title: "Entry", authors: ["Ada"], date: "2026-01-01", tags: [{ key: "design", name: "Design" }],
+    });
+    const headers = { authorization: "Bearer user-tok" };
+    const url = "/org/o1/notebook/n1/compile";
+    const empty = await app.inject({
+      method: "POST", url, headers, payload: { filter: { include: ["Nope"], exclude: [] } },
+    });
+    expect(empty.statusCode).toBe(409);
+    expect(empty.json()).toMatchObject({ error: "no_matching_entries", matchCount: 0 });
+    const confirmed = await app.inject({
+      method: "POST", url, headers, payload: { filter: { include: ["Nope"], exclude: [] }, confirmEmpty: true },
+    });
+    expect(confirmed.statusCode).toBe(503);
+  });
+
+  it("lets accessors inspect compile settings and rejects writes without edit permission", async () => {
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const headers = { authorization: "Bearer user-tok" };
+    const url = "/org/o1/notebook/n1/compile/settings";
+    const defaults = await app.inject({ method: "GET", url, headers });
+    expect(defaults.statusCode).toBe(200);
+    expect(defaults.json()).toEqual({ settings: DEFAULT_COMPILE_SETTINGS });
+    const saved = await app.inject({
+      method: "PUT", url, headers,
+      payload: { ...DEFAULT_COMPILE_SETTINGS, pageSize: "letter", accentColor: "#112233", sections: ["toc"] },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().settings).toMatchObject({ pageSize: "letter", accentColor: "112233", sections: ["toc", "entries"] });
+    expect((await app.inject({ method: "PUT", url, headers, payload: { ...DEFAULT_COMPILE_SETTINGS, accentColor: "nope!!" } })).statusCode).toBe(400);
+    await store.update("org/o1/notebook/n1", { archivedAt: "2026-01-01T00:00:00.000Z" });
+    const inspected = await app.inject({ method: "GET", url, headers });
+    expect(inspected.statusCode).toBe(200);
+    expect(inspected.json().settings.pageSize).toBe("letter");
+    expect((await app.inject({ method: "PUT", url, headers, payload: DEFAULT_COMPILE_SETTINGS })).statusCode).toBe(403);
+    await store.delete("org/o1/member/u1");
+    expect((await app.inject({ method: "GET", url, headers })).statusCode).toBe(403);
+  });
+
+  it("does not consume the compile rate limit when backup dispatch is unavailable", async () => {
+    resetRateLimitBucketsForTests();
+    await store.set("org/o1", { name: "Org" });
+    await store.set("org/o1/member/u1", { uid: "u1", role: "owner" });
+    await store.set("org/o1/notebook/n1", { name: "Notebook" });
+    const headers = { authorization: "Bearer user-tok" };
+    const exported = await app.inject({ method: "POST", url: "/org/o1/notebook/n1/backup/export", headers, payload: {} });
+    expect(exported.statusCode).toBe(503);
+    const compiled = await app.inject({ method: "POST", url: "/org/o1/notebook/n1/compile", headers, payload: { confirmEmpty: true } });
+    expect(compiled.statusCode).toBe(503);
   });
 });

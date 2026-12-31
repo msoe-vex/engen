@@ -16,7 +16,7 @@ Related: [NFR-security](../specs/quality/NFR-security.md), [env-vars](../referen
 | Service | Public invoker | Runtime SA (#47 S3) |
 | --- | --- | --- |
 | website, core, collab | `allUsers` (app-layer auth) | `engen-run-{website,core,collab}` |
-| compile, judge | **No** — Pub/Sub OIDC via `engen-pubsub-push` | `engen-run-{compile,judge}` |
+| compile, judge, backup | **No** — Pub/Sub OIDC via `engen-pubsub-push` today; Cloud Tasks OIDC via `engen-cloud-tasks` after cutover | `engen-run-{compile,judge,backup}` |
 
 See also [xss-csp-tiptap-audit](./xss-csp-tiptap-audit.md) (S5 accepted residual) and [async-jobs](../architecture/async-jobs.md) (S8 DLQ → failJob).
 
@@ -31,6 +31,7 @@ Fail closed unless `NODE_ENV=development|test` **and** `ALLOW_INSECURE_INTERNAL=
 | Surface | Notes |
 | --- | --- |
 | `/internal/jobs/*` | worker progress/complete/fail |
+| `POST /internal/jobs/reconcile-dispatch` | Cloud Scheduler OIDC **or** `X-Internal-Secret` |
 | `POST /internal/jobs/dead-letter` | Pub/Sub DLQ push (OIDC push SA **or** `X-Internal-Secret`); marks job failed — **no** re-dispatch (#47 S8) |
 | `/internal/compile/*` | snapshot / export / progress |
 | `/internal/metadata/*` | MetadataStore proxy |

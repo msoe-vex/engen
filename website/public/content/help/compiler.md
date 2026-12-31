@@ -1,6 +1,6 @@
 # Compile & PDF
 
-Notebook PDFs are built by a **server XeLaTeX job** only. Open the notebook **Compile** tab to run jobs, browse versions, and manage share links.
+Notebook PDFs are built on the server. Open the notebook **Compile** tab to run jobs, browse versions, and manage share links.
 
 ## How it works
 

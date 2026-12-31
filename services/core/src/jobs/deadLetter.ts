@@ -1,4 +1,6 @@
 import { failJob, getJob } from "./jobStore.js";
+import { failAbandonedJob } from "./leasedOutcomes.js";
+import { jobRequiresLease } from "./workerLease.js";
 
 export type JobWakeMessage = {
   jobId?: string;
@@ -53,11 +55,14 @@ export async function handleDeadLetterJob(msg: JobWakeMessage): Promise<{
   }
 
   const typeHint = msg.type?.trim() || existing?.type || "unknown";
-  await failJob({
-    orgId,
-    notebookId,
-    jobId,
-    error: `Pub/Sub dead letter: delivery exhausted for ${typeHint} job (worker never completed).`,
-  });
+  const error = `Pub/Sub dead letter: delivery exhausted for ${typeHint} job (worker never completed).`;
+  if (existing && jobRequiresLease(existing)) {
+    if (existing.status === "running" && typeof existing.leaseExpiresAt === "number" && existing.leaseExpiresAt > Date.now()) {
+      return { ok: true, status: "already_terminal", jobId };
+    }
+    await failAbandonedJob({ orgId, notebookId, jobId }, error);
+    return { ok: true, status: "failed", jobId };
+  }
+  await failJob({ orgId, notebookId, jobId, error });
   return { ok: true, status: "failed", jobId };
 }

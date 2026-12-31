@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import os
+from contextvars import ContextVar
 from typing import Any
 
 import httpx
+
+payload_lease: ContextVar[str | None] = ContextVar("payload_lease", default=None)
 
 _TIMEOUT = httpx.Timeout(120.0, connect=30.0)
 
@@ -32,13 +35,19 @@ async def fetch_rubric(org_id: str, notebook_id: str, rubric_id: str) -> dict[st
 
 
 async def patch_rubric(
-    org_id: str, notebook_id: str, rubric_id: str, patch: dict[str, Any]
+    org_id: str, notebook_id: str, rubric_id: str, patch: dict[str, Any],
+    job_id: str | None = None, lease_id: str | None = None,
 ) -> None:
+    body = {"orgId": org_id, "notebookId": notebook_id, "rubricId": rubric_id, **patch}
+    if job_id:
+        body["jobId"] = job_id
+    if lease_id:
+        body["leaseId"] = lease_id
     async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
         res = await client.patch(
             f"{core_base()}/internal/judge/rubric",
             headers=_headers({"content-type": "application/json"}),
-            json={"orgId": org_id, "notebookId": notebook_id, "rubricId": rubric_id, **patch},
+            json=body,
         )
         res.raise_for_status()
 
@@ -89,6 +98,9 @@ async def report_progress(
             body["stage"] = stage
         if detail:
             body["detail"] = detail
+        lease_id = payload_lease.get()
+        if lease_id:
+            body["leaseId"] = lease_id
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
             await client.post(
                 f"{core_base()}/internal/judge/progress",
@@ -111,6 +123,7 @@ async def complete_normalize(
                 "notebookId": notebook_id,
                 "jobId": job_id,
                 "rubricId": rubric_id,
+                **({"leaseId": payload_lease.get()} if payload_lease.get() else {}),
             },
         )
         res.raise_for_status()
@@ -133,6 +146,7 @@ async def complete_judgment(
                 "judgmentId": judgment_id,
                 "jobId": job_id,
                 "result": result,
+                **({"leaseId": payload_lease.get()} if payload_lease.get() else {}),
             },
         )
         res.raise_for_status()
@@ -146,25 +160,75 @@ async def fail_judgment(
     judgment_id: str | None = None,
     rubric_id: str | None = None,
 ) -> None:
-    try:
-        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            body: dict[str, Any] = {
-                "orgId": org_id,
-                "notebookId": notebook_id,
-                "jobId": job_id,
-                "error": error,
-            }
-            if judgment_id:
-                body["judgmentId"] = judgment_id
-            if rubric_id:
-                body["rubricId"] = rubric_id
-            await client.post(
-                f"{core_base()}/internal/judge/failed",
-                headers=_headers({"content-type": "application/json"}),
-                json=body,
-            )
-    except Exception:
-        pass
+    async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+        body: dict[str, Any] = {
+            "orgId": org_id,
+            "notebookId": notebook_id,
+            "jobId": job_id,
+            "error": error,
+        }
+        if judgment_id:
+            body["judgmentId"] = judgment_id
+        if rubric_id:
+            body["rubricId"] = rubric_id
+        if payload_lease.get():
+            body["leaseId"] = payload_lease.get()
+        res = await client.post(
+            f"{core_base()}/internal/judge/failed",
+            headers=_headers({"content-type": "application/json"}),
+            json=body,
+        )
+        res.raise_for_status()
+
+
+async def _post_json(path: str, body: dict[str, Any]) -> httpx.Response:
+    async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+        return await client.post(
+            f"{core_base()}{path}",
+            headers=_headers({"content-type": "application/json"}),
+            json=body,
+        )
+
+
+async def claim_judge_job(org_id: str, notebook_id: str, job_id: str) -> dict[str, Any]:
+    res = await _post_json("/internal/jobs/claim", {
+        "orgId": org_id, "notebookId": notebook_id, "jobId": job_id, "type": "judge",
+    })
+    data = res.json() if res.content else {}
+    if res.status_code == 409:
+        return {"state": "busy"}
+    if not res.is_success:
+        raise RuntimeError(data.get("error") or f"claim {res.status_code}")
+    return data if isinstance(data, dict) else {"state": "missing"}
+
+
+async def heartbeat_judge_job(org_id: str, notebook_id: str, job_id: str, lease_id: str) -> bool:
+    res = await _post_json("/internal/jobs/heartbeat", {
+        "orgId": org_id, "notebookId": notebook_id, "jobId": job_id, "type": "judge",
+        "leaseId": lease_id, "status": "Judging…", "progress": 50,
+    })
+    return res.is_success
+
+
+async def retry_judge_job(org_id: str, notebook_id: str, job_id: str, lease_id: str) -> None:
+    await _post_json("/internal/jobs/retry", {
+        "orgId": org_id, "notebookId": notebook_id, "jobId": job_id, "type": "judge", "leaseId": lease_id,
+    })
+
+
+async def fetch_job_credentials(org_id: str, notebook_id: str, job_id: str, lease_id: str) -> dict[str, str]:
+    res = await _post_json("/internal/jobs/credentials", {
+        "orgId": org_id, "notebookId": notebook_id, "jobId": job_id, "leaseId": lease_id,
+    })
+    data = res.json() if res.content else {}
+    if res.status_code == 410:
+        raise RuntimeError(data.get("error") or "credentials expired; resubmit the job")
+    if not res.is_success:
+        raise RuntimeError(data.get("error") or f"credentials {res.status_code}")
+    credential = data.get("credential") if isinstance(data, dict) else None
+    if not isinstance(credential, dict):
+        raise RuntimeError("credentials unavailable; resubmit the job")
+    return {key: str(credential.get(key) or "") for key in ("provider", "apiKey", "model")}
 
 
 async def ai_complete(

@@ -2,11 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import type { CompileSnapshot } from "./coreClient.js";
 import {
+  DEFAULT_COMPILE_SETTINGS,
+  entryMatchesCompileFilter,
   generateAllEntriesLatex,
   generateEntryLatex,
   generatePhasesLatex,
   generateTeamLatex,
   latexPhaseRef,
+  parseCompileSettings,
+  parseCompileTagFilter,
+  type CompileSection,
+  type CompileSettings,
+  type CompileTagFilter,
 } from "@engineering-notebook/shared";
 import {
   sortedForCompile,
@@ -84,8 +91,16 @@ export function buildWorkspace(opts: {
   workDir: string;
   templateDir: string;
   snapshot: CompileSnapshot;
+  /** Paths used in generated source when assets are packaged elsewhere. */
+  assetPaths?: Record<string, string>;
+  /** Backups reference shared blobs and do not need a second workspace copy. */
+  copyAssets?: boolean;
+  settings?: CompileSettings;
+  filter?: CompileTagFilter;
 }): { mainTex: string } {
   const { workDir, templateDir, snapshot } = opts;
+  const settings = opts.settings || parseCompileSettings(snapshot.notebook.compileSettings || DEFAULT_COMPILE_SETTINGS);
+  const filter = opts.filter || parseCompileTagFilter({});
   fs.rmSync(workDir, { recursive: true, force: true });
   fs.mkdirSync(workDir, { recursive: true });
 
@@ -104,9 +119,11 @@ export function buildWorkspace(opts: {
   for (const [assetId, blob] of Object.entries(snapshot.assets || {})) {
     const vfsPath = cloudAssetPath(assetId, blob.contentType);
     const abs = path.join(workDir, vfsPath);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, blob.bytes);
-    pathByAsset.set(assetId, vfsPath);
+    if (opts.copyAssets !== false) {
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, blob.bytes);
+    }
+    pathByAsset.set(assetId, opts.assetPaths?.[assetId] || vfsPath);
   }
   const pathForId = (id: string) => pathByAsset.get(id);
 
@@ -155,6 +172,8 @@ export function buildWorkspace(opts: {
       filename: id,
       order: e.order ?? 0,
       isTemplate: e.isTemplate,
+      hidden: e.hidden,
+      tags: e.tags,
       deletedAt: e.deletedAt,
       assets: (e.assetIds || [])
         .map((aid) => pathForId(aid))
@@ -170,7 +189,7 @@ export function buildWorkspace(opts: {
   fs.writeFileSync(path.join(workDir, "latex", "team.tex"), generateTeamLatex(team));
   fs.writeFileSync(path.join(workDir, "latex", "phases.tex"), generatePhasesLatex(phases));
 
-  const compileEntries = sortedForCompile(entryMeta);
+  const compileEntries = sortedForCompile(entryMeta).filter((entry) => entryMatchesCompileFilter(entry, filter));
   const indexBody = compileEntries
     .map((e) => `\\input{latex/entries/${e.id}.tex}`)
     .join("\n") + "\n";
@@ -193,6 +212,30 @@ export function buildWorkspace(opts: {
     );
     fs.writeFileSync(path.join(workDir, "latex", "entries", `${e.id}.tex`), latex);
   }
+
+  const margin = settings.margin === "narrow" ? "0.6in" : settings.margin === "wide" ? "1.25in" : "1in";
+  const paper = settings.pageSize === "letter" ? "letterpaper" : "a4paper";
+  const sectionTex: Record<CompileSection, string> = {
+    title: "\\maketeamtitle",
+    members: "\\teampage\\clearpage",
+    phases: "\\phaselegend",
+    toc: "\\tableofcontents\\clearpage",
+    entries: "\\input{latex/entries.tex}",
+  };
+  const main = [
+    `\\documentclass[${settings.fontSize}pt]{article}`,
+    "\\usepackage{notebook}",
+    `\\geometry{${paper}, margin=${margin}, headheight=15pt}`,
+    `\\definecolor{linkblue}{HTML}{${settings.accentColor}}`,
+    settings.tableStyle === "plain" ? "\\renewcommand{\\notebooktablestretch}{1.1}\\renewcommand{\\arraystretch}{1.1}" : "",
+    "\\input{latex/team.tex}",
+    "\\begin{document}",
+    "\\pagenumbering{arabic}",
+    ...settings.sections.filter((section) => section !== "phases" || Object.keys(snapshot.notebook.phases || {}).length).map((section) => sectionTex[section]),
+    "\\end{document}",
+    "",
+  ].filter(Boolean).join("\n");
+  fs.writeFileSync(path.join(workDir, "main.tex"), `${prelude}${main}`);
 
   return { mainTex: path.join(workDir, "main.tex") };
 }

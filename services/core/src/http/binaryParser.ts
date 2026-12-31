@@ -5,7 +5,7 @@ const binaryTypes = [
   "application/octet-stream", "application/pdf", "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "text/plain", "text/markdown", "text/csv", "image/png", "image/jpeg", "image/jpg",
-  "image/gif", "image/webp", "image/svg+xml",
+  "image/gif", "image/webp", "image/svg+xml", "application/x-engen-backup", "application/zip",
 ];
 
 /** Preserve streaming while enforcing the same limit for declared and chunked bodies. */
@@ -13,7 +13,8 @@ export function registerBinaryParsers(app: FastifyInstance, maxBytes: number) {
   for (const type of binaryTypes) {
     app.addContentTypeParser(type, (request, payload, done) => {
       const tooLarge = () => Object.assign(new Error("Request body too large"), { statusCode: 413 });
-      const limit = Math.min(maxBytes, request.routeOptions.bodyLimit);
+      const archive = type === "application/x-engen-backup" || type === "application/zip";
+      const limit = Math.min(archive ? 1100 * 1024 * 1024 : maxBytes, request.routeOptions.bodyLimit);
       if (Number(request.headers["content-length"]) > limit) return done(tooLarge(), undefined);
       let size = 0;
       const limited = new Transform({

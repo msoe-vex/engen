@@ -1,9 +1,9 @@
-# One-shot XeLaTeX compile job (scale-to-zero / `docker compose run --rm`).
+# One-shot PDF compile job (scale-to-zero / `docker compose run --rm`).
 FROM node:22-bookworm
 
 RUN apt-get update \
   && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-    texlive-xetex \
+    texlive-luatex \
     texlive-fonts-recommended \
     texlive-fonts-extra \
     texlive-latex-recommended \
@@ -12,29 +12,29 @@ RUN apt-get update \
     texlive-science \
     lmodern \
     fonts-liberation \
+    fonts-noto-color-emoji \
   && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
-
-COPY services/compile/package*.json ./
-RUN npm ci --omit=dev
-
-# Build and install @engineering-notebook/shared
-COPY packages/shared/package.json ./shared-pkg/
-COPY packages/shared/tsconfig.json ./shared-pkg/
-COPY packages/shared/src ./shared-pkg/src
-RUN npm --prefix shared-pkg install --ignore-scripts \
-  && npm --prefix shared-pkg run build \
-  && mkdir -p /app/node_modules/@engineering-notebook/shared \
-  && cp -r shared-pkg/package.json shared-pkg/dist /app/node_modules/@engineering-notebook/shared/ \
-  && rm -rf shared-pkg
+# npm ci needs the lockfile's file:../../packages/shared path to exist.
+WORKDIR /build
+COPY packages/shared ./packages/shared
+COPY services/compile/package.json services/compile/package-lock.json ./services/compile/
+WORKDIR /build/packages/shared
+RUN npm ci && npm run build
+WORKDIR /build/services/compile
+RUN npm ci --omit=dev --install-links=false \
+  && mkdir -p node_modules/@engineering-notebook \
+  && rm -rf node_modules/@engineering-notebook/shared \
+  && cp -R /build/packages/shared node_modules/@engineering-notebook/shared
 
 COPY services/compile/tsconfig.json ./
 COPY services/compile/src ./src
+COPY services/compile/template ./template
 
-# Notebook template (sty + fonts). Prefer bundled public copy when present.
-COPY notebook/main.tex notebook/notebook.sty /app/template/
-COPY notebook/fonts /app/template/fonts
+# Keep the runtime layout used by Compose and the PDF smoke mount.
+WORKDIR /app
+RUN cp -a /build/services/compile/. /app/ \
+  && rm -rf /build
 
 ENV TEMPLATE_DIR=/app/template
 ENV CORE_API_URL=http://core:8080
