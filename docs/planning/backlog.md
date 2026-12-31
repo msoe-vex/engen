@@ -21,6 +21,7 @@
 ## P3 — Frontend Polish, Mobile & Standardized UX
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#104](https://github.com/msoe-vex/engen/issues/104) | Show backup job progress and standardize rate-limit notices | [104-show-backup-job-progress-and-standardize-rate-limi.md](./issues/104-show-backup-job-progress-and-standardize-rate-limi.md) |
 
 ## P4 — Compiler & Editing Enhancements
 | Issue | Title | Details |

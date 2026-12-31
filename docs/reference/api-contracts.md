@@ -198,7 +198,7 @@ Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorer
 
 Firestore: `organizations/{orgId}/notebooks/{notebookId}/jobs/{jobId}` (+ `jobLocks/` for single-flight).
 
-- `POST /org/:orgId/notebook/:notebookId/jobs` — `{ type, resourceKey?, payload? }` → `202 { jobId }` | `409 { jobId }` (in flight) | `503` (dispatch unavailable) | `429` rate_limited for `compile` (member 1/5m, admin+ 1/m, shared per uid). Judge jobs must use the judgment or rubric endpoints, which keep user credentials out of generic job payloads.
+- `POST /org/:orgId/notebook/:notebookId/jobs` — `{ type, resourceKey?, payload? }` → `202 { jobId }` | `409 { jobId }` (in flight) | `503` (dispatch unavailable) | `429` `{ error, code: "rate_limited", retryAfterSec }` for `compile` (member 1/5m, admin+ 1/m, shared per uid). The website shows `Rate limit reached. Try again in …` from `retryAfterSec`. Judge jobs must use the judgment or rubric endpoints, which keep user credentials out of generic job payloads.
 - `GET /orgs/:orgId/notebooks/:notebookId/jobs/:jobId`
 - `POST …/compile` — shortcut for compile. Optional body `{ filter?: { include?: string[], exclude?: string[] }, confirmEmpty?: boolean }`. Records matching entry IDs, saved compile settings, and the filter on the job. Empty include matches all eligible entries; exclude wins; hidden, trashed, and template entries stay out. Zero matches return `409 no_matching_entries` unless `confirmEmpty` is true.
 - `GET/PUT …/compile/settings` — read or replace versioned layout settings. Accessors, including archived notebooks, may inspect saved settings. Writes require notebook edit permission and are last-write-wins.

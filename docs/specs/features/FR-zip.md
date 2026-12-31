@@ -18,6 +18,7 @@ Notebook accessors (overflow menu).
 ## User-facing behavior
 
 - Export ZIP / Import ZIP from workspace chrome
+- Worker export and new-format import show a pending notification until the job finishes, then a success or error notification
 - Import applies LWW to the open notebook
 
 ## Acceptance criteria

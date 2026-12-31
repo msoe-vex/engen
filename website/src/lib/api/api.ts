@@ -2,6 +2,7 @@
 
 import { assertUploadSize, type ProjectPhase } from "@engineering-notebook/shared";
 import { getIdToken } from "@/lib/auth/client";
+import { rateLimitMessage } from "@/lib/api/errors";
 import { dedupeGet, dedupeKey } from "@/lib/api/fetchDedupe";
 import { getAppConfigSync } from "@/lib/api/appConfig";
 import { notifyLocalRubricsChanged } from "@/lib/api/notebookEvents";
@@ -57,16 +58,18 @@ async function coreFetchOnce<T>(path: string, init?: RequestInit): Promise<T> {
         if (typeof parsed.retryAfterSec === "number") {
           err.retryAfterSec = parsed.retryAfterSec;
         }
-        if (res.status === 429 && typeof parsed.retryAfterSec === "number") {
-          const sec = Math.max(1, Math.ceil(parsed.retryAfterSec));
-          const mins = Math.floor(sec / 60);
-          const rem = sec % 60;
-          const wait = mins > 0 ? (rem > 0 ? `${mins}m ${rem}s` : `${mins}m`) : `${sec}s`;
-          err.message = `Rate limit reached. You can run again in ${wait}.`;
+        if (res.status === 429) {
+          const headerSec = Number(res.headers.get("retry-after"));
+          err.message = rateLimitMessage(
+            typeof parsed.retryAfterSec === "number" ? parsed.retryAfterSec : headerSec
+          );
         }
       }
     } catch {
       // Non-JSON error body; keep raw status + body message.
+    }
+    if (res.status === 429 && !/^Rate limit reached\./.test(err.message)) {
+      err.message = rateLimitMessage(Number(res.headers.get("retry-after")));
     }
     throw err;
   }
