@@ -18,7 +18,7 @@ export async function checkBackupJobLease(where: JobLocation, leaseId: string) {
 
 type PrepareWrites = (tx: DocumentTransaction) => Promise<() => void>;
 
-async function finishBackupJob(where: JobLocation, leaseId: string, type: BackupType, outcome: { artifactKey?: string; expiresAt?: string; error?: string }, prepare?: PrepareWrites): Promise<boolean> {
+async function finishBackupJob(where: JobLocation, leaseId: string, type: BackupType, outcome: { artifactKey?: string; expiresAt?: string; error?: string; result?: Record<string, unknown> }, prepare?: PrepareWrites): Promise<boolean> {
   const ts = new Date().toISOString();
   const completed = await getDocumentStore().runTransaction(async (tx) => {
     const key = jobPath(where.orgId, where.notebookId, where.jobId);
@@ -34,13 +34,14 @@ async function finishBackupJob(where: JobLocation, leaseId: string, type: Backup
     tx.set(key, ok ? {
       status: "succeeded", progress: 100, statusMessage: "Done",
       ...(outcome.expiresAt ? { result: { expiresAt: outcome.expiresAt }, artifactKey: outcome.artifactKey } : {}),
+      ...(outcome.result ? { result: outcome.result } : {}),
       updatedAt: ts,
     } : { status: "failed", statusMessage: "Failed", error: outcome.error, updatedAt: ts }, { merge: true });
     if (lock?.jobId === where.jobId) tx.delete(lockKey);
     return true;
   });
   if (completed) {
-    if (!outcome.error) publishNotebookEvent(where.orgId, where.notebookId, { type: "job.done", jobId: where.jobId, jobType: type, result: outcome.expiresAt ? { expiresAt: outcome.expiresAt } : {}, at: ts });
+    if (!outcome.error) publishNotebookEvent(where.orgId, where.notebookId, { type: "job.done", jobId: where.jobId, jobType: type, result: outcome.expiresAt ? { expiresAt: outcome.expiresAt } : outcome.result || {}, at: ts });
     else publishNotebookEvent(where.orgId, where.notebookId, { type: "job.failed", jobId: where.jobId, jobType: type, error: outcome.error, at: ts });
   }
   return completed;
@@ -49,5 +50,5 @@ async function finishBackupJob(where: JobLocation, leaseId: string, type: Backup
 /** Finish only for the current lease, and release only this job's lock. */
 export const finishBackupExport = (where: JobLocation, leaseId: string, outcome: { artifactKey: string; expiresAt: string } | { error: string }) =>
   finishBackupJob(where, leaseId, "backup.export", outcome);
-export const finishBackupImport = (where: JobLocation, leaseId: string, outcome: { error?: string } = {}, prepare?: PrepareWrites) =>
+export const finishBackupImport = (where: JobLocation, leaseId: string, outcome: { error?: string; result?: Record<string, unknown> } = {}, prepare?: PrepareWrites) =>
   finishBackupJob(where, leaseId, "backup.import", outcome, prepare);

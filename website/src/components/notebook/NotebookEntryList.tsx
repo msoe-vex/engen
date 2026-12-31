@@ -31,6 +31,7 @@ import {
 import {
   ChevronDown,
   ChevronRight,
+  Download,
   FileText,
   Folder,
   FolderOpen,
@@ -839,6 +840,7 @@ export function NotebookEntryList({
     setFolders,
     setError,
     showConfirm,
+    showExport,
     optimisticEntryId,
     setOptimisticEntryId,
   } = useNotebookWorkspace();
@@ -1377,6 +1379,7 @@ export function NotebookEntryList({
         icon: <Folder size={12} />,
         onSelect: () => openMoveDialog({ mode: "bulk" }),
       },
+      { id: "bulk-export", label: "Export ZIP…", icon: <Download size={12} />, onSelect: () => showExport({ entryIds: [...selectedIds], folderIds: [] }) },
       { id: "sep-bulk-del", label: "", separator: true },
       {
         id: "bulk-del",
@@ -1413,6 +1416,7 @@ export function NotebookEntryList({
         label: "Rename folder",
         onSelect: () => renameFolder(fid),
       },
+      { id: "export-folder", label: "Export ZIP…", icon: <Download size={12} />, onSelect: () => showExport({ entryIds: [], folderIds: [fid] }) },
       {
         id: "del-folder",
         label: "Delete folder",

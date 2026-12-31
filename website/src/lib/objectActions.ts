@@ -138,6 +138,7 @@ export interface EntryActionContext {
   onEditTags?: () => void;
   onDuplicate?: () => void;
   onMove?: () => void;
+  onExport?: () => void;
   onTrash?: () => void;
 }
 
@@ -173,6 +174,7 @@ export const getEntryActions: ObjectActionBuilder<unknown, EntryActionContext> =
   if (ctx.canEdit && ctx.onMove) {
     items.push({ id: "move", label: "Move to…", onSelect: ctx.onMove });
   }
+  if (ctx.onExport) items.push({ id: "export", label: "Export ZIP…", onSelect: ctx.onExport });
   if (ctx.canEdit && ctx.onTrash) {
     items.push({ id: "sep", separator: true });
     items.push({ id: "trash", label: "Move to Trash", danger: true, onSelect: ctx.onTrash });

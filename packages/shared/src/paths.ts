@@ -230,18 +230,19 @@ export const gcsKeys = {
 };
 
 /** Hocuspocus / Yjs document name — always includes orgId. */
-export function collabDocName(orgId: string, notebookId: string, entryId: string): string {
-  return `org:${orgId}:notebook:${notebookId}:entry:${entryId}`;
+export function collabDocName(orgId: string, notebookId: string, entryId: string, generation?: string): string {
+  return `org:${orgId}:notebook:${notebookId}:entry:${entryId}${generation ? `:gen:${generation}` : ""}`;
 }
 
 export type ParsedCollabDocName = {
   orgId: string;
   notebookId: string;
   entryId: string;
+  generation?: string;
 };
 
 export function parseCollabDocName(name: string): ParsedCollabDocName | null {
-  const match = /^org:([^:]+):notebook:([^:]+):entry:(.+)$/.exec(name);
+  const match = /^org:([^:]+):notebook:([^:]+):entry:(.+?)(?::gen:([a-zA-Z0-9_-]+))?$/.exec(name);
   if (!match) return null;
-  return { orgId: match[1], notebookId: match[2], entryId: match[3] };
+  return { orgId: match[1], notebookId: match[2], entryId: match[3], ...(match[4] ? { generation: match[4] } : {}) };
 }

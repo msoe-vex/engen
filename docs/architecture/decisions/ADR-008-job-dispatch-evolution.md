@@ -18,9 +18,9 @@ Workers need a wake path that matches local and GCP. HTTP Core→worker POSTs di
 
 ## Consequences
 
-- Compose now uses HTTP dispatch and no longer starts the Pub/Sub emulator. Deploys default to Cloud Tasks; Pub/Sub topics and worker `/pubsub` receivers stay until cutover is verified.  
+- Compose now uses HTTP dispatch and no longer starts the Pub/Sub emulator. Deploys use Cloud Tasks; Pub/Sub topics and worker `/pubsub` receivers are removed.  
 - [async-jobs.md](../async-jobs.md) is the living map.  
-- Issue [#96](https://github.com/msoe-vex/engen/issues/96) tracks the planned replacement and deployment migration.
+- Issue [#96](https://github.com/msoe-vex/engen/issues/96) delivered the replacement and deployment migration.
 
 ## Alternatives considered
 

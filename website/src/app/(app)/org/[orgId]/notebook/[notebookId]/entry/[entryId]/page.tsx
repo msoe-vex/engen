@@ -79,7 +79,7 @@ export default function EntryPage() {
   const trashPending = useSyncExternalStore(subscribeEntryTrash, () => isEntryTrashPending(trashKey), () => false);
   useEffect(() => () => setEntryTrashPending(trashKey, false), [trashKey]);
   const meta = entries[entryId];
-  const docName = collabDocName(orgId, notebookId, entryId);
+  const docName = collabDocName(orgId, notebookId, entryId, meta?.contentGeneration);
   const basePath = `/org/${orgId}/notebook/${notebookId}`;
   const [titleDraft, setTitleDraft] = useState(meta?.title ?? "");
   const [authorsDraft, setAuthorsDraft] = useState<string[]>(meta?.authors || []);
@@ -586,7 +586,7 @@ export default function EntryPage() {
           >
             <div className="h-full min-h-0 overflow-hidden">
               <CollaborativeEntryEditor
-                key={entryId}
+                key={docName}
                 documentName={docName}
                 entryId={entryId}
                 getToken={getIdToken}

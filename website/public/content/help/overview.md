@@ -26,7 +26,7 @@ A short **product tour** can run on first sign-in. Replay it anytime with the bu
 | **Account** | Profile, linked providers, preferences (theme, GenAI) |
 | **Help / About** | Docs and product background (no sign-in required) |
 
-Notebook content and assets sync through the cloud services (Firestore metadata + object storage). Optional **ZIP export/import** is a last-write-wins backup, not a live GitHub sync.
+Notebook content and assets sync through the cloud services (Firestore metadata + object storage). Optional **ZIP export/import** is a backup, not a live GitHub sync.
 
 ---
 

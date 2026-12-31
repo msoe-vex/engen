@@ -6,6 +6,8 @@ export interface StorageObjectStat {
 }
 
 export interface StoragePort {
+  /** Signed URLs work for workers too, so large objects can bypass Core's request limits. */
+  directTransfer?: boolean;
   putObject(key: string, data: Buffer | string, contentType?: string): Promise<void>;
   /**
    * Stream bytes to storage without buffering the entire body in Core memory.

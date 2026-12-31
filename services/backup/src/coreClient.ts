@@ -1,4 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import fs from "node:fs";
+import { Readable } from "node:stream";
+import type { ReadableStream } from "node:stream/web";
+import { pipeline } from "node:stream/promises";
 
 const deadline = new AsyncLocalStorage<AbortSignal>();
 
@@ -36,10 +40,10 @@ async function post(path: string, body: Record<string, unknown>): Promise<Respon
 
 export async function claimBackupJob(orgId: string, notebookId: string, jobId: string, type: "backup.export" | "backup.import" = "backup.export") {
   const res = await post("/internal/jobs/claim", { orgId, notebookId, jobId, type });
-  const data = (await res.json().catch(() => ({}))) as { state?: string; leaseId?: string; error?: string };
-  if (res.status === 409) return { state: "busy" };
+  const data = (await res.json().catch(() => ({}))) as { state?: string; leaseId?: string; error?: string; payload?: Record<string, unknown> };
+  if (res.status === 409) return { state: "busy", payload: {} as Record<string, unknown> };
   if (!res.ok) throw new Error(data.error || `claim ${res.status}`);
-  return { state: data.state || "missing", leaseId: data.leaseId };
+  return { state: data.state || "missing", leaseId: data.leaseId, payload: data.payload || {} };
 }
 
 export async function heartbeatBackupJob(orgId: string, notebookId: string, jobId: string, leaseId: string, status: string, progress: number) {
@@ -66,7 +70,8 @@ export async function fetchCompileSnapshot(orgId: string, notebookId: string) {
 
 export async function fetchStorageObject(orgId: string, notebookId: string, key: string): Promise<Buffer | null> {
   const q = new URLSearchParams({ orgId, notebookId, key });
-  const res = await coreFetch(`${coreBase()}/internal/storage/object?${q}`, { headers: headers() });
+  let res = await coreFetch(`${coreBase()}/internal/storage/object?${q}`, { headers: headers({ "x-accept-signed-url": "1" }) });
+  if (res.ok && res.headers.get("x-signed-url")) res = await coreFetch(((await res.json()) as { url: string }).url, {});
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`storage ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
@@ -79,22 +84,70 @@ export async function fetchPublications(orgId: string, notebookId: string, jobId
   return ((await res.json()) as { publications: Array<{ id: string; label?: string; createdAt: string; gcsPath: string }> }).publications;
 }
 
-export async function uploadBackupArchive(orgId: string, notebookId: string, jobId: string, leaseId: string, zip: Buffer) {
-  const q = new URLSearchParams({ orgId, notebookId, jobId, leaseId });
-  const res = await fetch(`${coreBase()}/internal/backup/archive?${q}`, {
-    method: "PUT",
-    headers: headers({ "content-type": "application/octet-stream" }),
-    body: new Uint8Array(zip),
-  });
-  if (!res.ok) throw new Error((await res.text()) || `archive ${res.status}`);
+export type Lease = { orgId: string; notebookId: string; jobId: string; leaseId: string };
+
+async function failure(res: Response, label: string): Promise<Error> {
+  const text = await res.text();
+  try {
+    const body = JSON.parse(text) as { message?: string; error?: string };
+    return new Error(body.message || body.error || `${label} ${res.status}`);
+  } catch { return new Error(text || `${label} ${res.status}`); }
 }
 
-export async function fetchImportArchive(orgId: string, notebookId: string, jobId: string, leaseId: string) {
-  const q = new URLSearchParams({ orgId, notebookId, jobId, leaseId });
-  const res = await coreFetch(`${coreBase()}/internal/backup/import/archive?${q}`, { headers: headers() });
-  if (!res.ok) throw new Error((await res.text()) || `import archive ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
+async function call<T = { ok: boolean }>(path: string, body: Record<string, unknown>): Promise<T> {
+  const res = await post(path, body);
+  if (!res.ok) throw await failure(res, path);
+  return res.json() as Promise<T>;
 }
+
+const transfer = (lease: Lease, kind: string) => call<{ url: string | null; id?: string }>("/internal/backup/transfer", { ...lease, transfer: kind });
+
+async function putFile(url: string, file: string, init: Record<string, string>) {
+  const res = await fetch(url, {
+    method: "PUT", body: Readable.toWeb(fs.createReadStream(file)) as unknown as BodyInit, duplex: "half",
+    headers: { ...init, "content-length": String(fs.statSync(file).size) },
+  } as RequestInit);
+  if (!res.ok) throw await failure(res, "upload");
+}
+
+export async function uploadBackupArchive(lease: Lease, file: string) {
+  const { url } = await transfer(lease, "write-archive");
+  if (!url) return putFile(`${coreBase()}/internal/backup/archive?${new URLSearchParams(lease)}`, file, headers({ "content-type": "application/octet-stream" }));
+  await putFile(url, file, { "content-type": "application/zip" });
+  await transfer(lease, "finish-archive");
+}
+
+export async function fetchImportArchive(lease: Lease, file: string) {
+  const { url } = await transfer(lease, "read-archive");
+  const res = url ? await coreFetch(url, {}) : await coreFetch(`${coreBase()}/internal/backup/import/archive?${new URLSearchParams(lease)}`, { headers: headers() });
+  if (!res.ok || !res.body) throw await failure(res, "import archive");
+  await pipeline(Readable.fromWeb(res.body as ReadableStream), fs.createWriteStream(file));
+}
+
+export async function uploadImportPdf(lease: Lease, file: string): Promise<string> {
+  const { url, id } = await transfer(lease, "write-pdf");
+  if (url && id) {
+    await putFile(url, file, { "content-type": "application/pdf" });
+    return id;
+  }
+  const res = await coreFetch(`${coreBase()}/internal/backup/import/pdf?${new URLSearchParams(lease)}`, {
+    method: "PUT", headers: headers({ "content-type": "application/pdf" }), body: new Uint8Array(fs.readFileSync(file)),
+  });
+  if (!res.ok) throw await failure(res, "import PDF");
+  return ((await res.json()) as { id: string }).id;
+}
+
+export async function fetchImportDestination(lease: Lease) {
+  const res = await coreFetch(`${coreBase()}/internal/backup/import/destination?${new URLSearchParams(lease)}`, { headers: headers() });
+  if (!res.ok) throw await failure(res, "import destination");
+  return res.json() as Promise<{
+    entries: Record<string, { trashed: boolean }>;
+    publications: Array<{ id: string; sourceId?: string; sha256?: string }>;
+    freePublicationSlots: number;
+  }>;
+}
+
+export const finishImportPreview = (lease: Lease, result: Record<string, unknown>) => call("/internal/backup/import/preview", { ...lease, result });
 
 export async function uploadImportAsset(orgId: string, notebookId: string, jobId: string, leaseId: string, bytes: Buffer, contentType: string) {
   const q = new URLSearchParams({ orgId, notebookId, jobId, leaseId });
@@ -103,14 +156,11 @@ export async function uploadImportAsset(orgId: string, notebookId: string, jobId
     headers: headers({ "content-type": contentType || "application/octet-stream" }),
     body: new Uint8Array(bytes),
   });
-  if (!res.ok) throw new Error((await res.text()) || `import asset ${res.status}`);
+  if (!res.ok) throw await failure(res, "import asset");
   return ((await res.json()) as { id: string }).id;
 }
 
-export async function applyBackupImport(orgId: string, notebookId: string, jobId: string, leaseId: string, body: Record<string, unknown>) {
-  const res = await post("/internal/backup/import/apply", { orgId, notebookId, jobId, leaseId, ...body });
-  if (!res.ok) throw new Error((await res.text()) || `import apply ${res.status}`);
-}
+export const applyBackupImport = (lease: Lease, body: Record<string, unknown>) => call("/internal/backup/import/apply", { ...lease, ...body });
 
 export async function putImportContent(orgId: string, notebookId: string, jobId: string, leaseId: string, entryId: string, document: unknown) {
   const q = new URLSearchParams({ orgId, notebookId, jobId, leaseId, entryId });
@@ -119,5 +169,5 @@ export async function putImportContent(orgId: string, notebookId: string, jobId:
     headers: headers({ "content-type": "application/json" }),
     body: JSON.stringify(document),
   });
-  if (!res.ok) throw new Error((await res.text()) || `import content ${res.status}`);
+  if (!res.ok) throw await failure(res, "import content");
 }

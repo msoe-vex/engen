@@ -341,6 +341,8 @@ export type EntryMetadata = {
   tipTapRev?: number;
   yjsGcsPath?: string;
   yjsRev?: number;
+  /** Changes when an import replaces the body, so older editor sessions cannot overwrite it. */
+  contentGeneration?: string;
   /** Denormalized open (unresolved) comment thread count for explorer filters. */
   openCommentCount?: number;
   /** Denormalized total comment threads (including resolved). */
@@ -412,6 +414,11 @@ export type CompileExport = {
   byteSize: number;
   /** Optional user-facing name (e.g. "Submit v3"). */
   label?: string;
+  /** Restored from a backup archive. Never becomes the latest version automatically. */
+  imported?: boolean;
+  /** Archive publication id and PDF digest, used to skip duplicates. */
+  sourceId?: string;
+  sha256?: string;
 };
 
 /**

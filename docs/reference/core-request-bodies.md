@@ -64,6 +64,12 @@ This inventory describes Core mutating routes. Exact fields and limits live in t
 | `POST /email/unsubscribe/resend` | JSON required | [notifications/emailPreferences.ts](../../services/core/src/notifications/emailPreferences.ts) |
 | `POST /internal/ai/byok` | JSON required | [routes/ai.ts](../../services/core/src/routes/ai.ts) |
 | `POST /internal/ai/complete` | JSON required | [routes/ai.ts](../../services/core/src/routes/ai.ts) |
+| `POST /internal/backup/claim` | JSON required | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
+| `POST /internal/backup/failed` | JSON required | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
+| `POST /internal/backup/import/apply` | JSON required | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
+| `POST /internal/backup/import/preview` | JSON required | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
+| `POST /internal/backup/progress` | JSON required | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
+| `POST /internal/backup/transfer` | JSON required | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
 | `POST /internal/collab/authorize` | JSON required | [routes/internalService.ts](../../services/core/src/routes/internalService.ts) |
 | `POST /internal/collab/connections` | Optional JSON | [routes/internalService.ts](../../services/core/src/routes/internalService.ts) |
 | `POST /internal/collab/flush` | JSON required | [routes/internalService.ts](../../services/core/src/routes/internalService.ts) |
@@ -86,8 +92,10 @@ This inventory describes Core mutating routes. Exact fields and limits live in t
 | `POST /org/:orgId/members` | JSON required | [routes/orgs.ts](../../services/core/src/routes/orgs.ts) |
 | `POST /org/:orgId/notebook/:notebookId/archive` | No options | [routes/notebooks.ts](../../services/core/src/routes/notebooks.ts) |
 | `POST /org/:orgId/notebook/:notebookId/assets` | JSON required | [routes/assets.ts](../../services/core/src/routes/assets.ts) |
-| `POST /org/:orgId/notebook/:notebookId/backup/export` | No options | [routes/backup.ts](../../services/core/src/routes/backup.ts) |
-| `POST /org/:orgId/notebook/:notebookId/backup/import` | ZIP body (`application/zip`) | [routes/backup.ts](../../services/core/src/routes/backup.ts) |
+| `POST /org/:orgId/notebook/:notebookId/backup/export` | Optional JSON | [routes/backup.ts](../../services/core/src/routes/backup.ts) |
+| `POST /org/:orgId/notebook/:notebookId/backup/import` | JSON required | [routes/backup.ts](../../services/core/src/routes/backup.ts) |
+| `POST /org/:orgId/notebook/:notebookId/backup/import/upload` | JSON required | [routes/backup.ts](../../services/core/src/routes/backup.ts) |
+| `POST /org/:orgId/notebook/:notebookId/backup/import/:jobId/apply` | Optional JSON | [routes/backup.ts](../../services/core/src/routes/backup.ts) |
 | `POST /org/:orgId/notebook/:notebookId/compile` | Optional JSON | [routes/exports.ts](../../services/core/src/routes/exports.ts) |
 | `POST /org/:orgId/notebook/:notebookId/entries` | Optional JSON | [routes/entries.ts](../../services/core/src/routes/entries.ts) |
 | `POST /org/:orgId/notebook/:notebookId/entry/:entryId/comments` | JSON required | [routes/entries.ts](../../services/core/src/routes/entries.ts) |
@@ -115,11 +123,16 @@ This inventory describes Core mutating routes. Exact fields and limits live in t
 | `POST /user/me/secondary-emails/resend` | JSON required | [routes/user.ts](../../services/core/src/routes/user.ts) |
 | `POST /user/me/secondary-emails/verify` | JSON required | [routes/user.ts](../../services/core/src/routes/user.ts) |
 | `POST /user/me/verification/resend-gate` | No options | [routes/user.ts](../../services/core/src/routes/user.ts) |
+| `PUT /internal/backup/archive` | Binary stream | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
+| `PUT /internal/backup/import/asset` | Binary stream | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
+| `PUT /internal/backup/import/content` | Binary stream | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
+| `PUT /internal/backup/import/pdf` | Binary stream | [routes/internalBackup.ts](../../services/core/src/routes/internalBackup.ts) |
 | `PUT /internal/compile/export` | Binary stream | [routes/internalCompile.ts](../../services/core/src/routes/internalCompile.ts) |
 | `PUT /internal/metadata/doc/*` | JSON required | [routes/internalMetadata.ts](../../services/core/src/routes/internalMetadata.ts) |
 | `PUT /org/:orgId/${section}/:itemId` | Optional JSON | [routes/exports.ts](../../services/core/src/routes/exports.ts) |
 | `PUT /org/:orgId/assets/:assetId/content` | Binary stream | [routes/assets.ts](../../services/core/src/routes/assets.ts) |
 | `PUT /org/:orgId/notebook/:notebookId/assets/:assetId/content` | Binary stream | [routes/assets.ts](../../services/core/src/routes/assets.ts) |
+| `PUT /org/:orgId/notebook/:notebookId/backup/import/upload/:uploadId` | Binary stream | [routes/backup.ts](../../services/core/src/routes/backup.ts) |
 | `PUT /org/:orgId/notebook/:notebookId/compile/settings` | JSON required | [routes/exports.ts](../../services/core/src/routes/exports.ts) |
 | `PUT /org/:orgId/notebook/:notebookId/entry/:entryId/content` | JSON required | [routes/entries.ts](../../services/core/src/routes/entries.ts) |
 | `PUT /org/:orgId/notebook/:notebookId/exports/:exportId/content` | Binary stream | [routes/exports.ts](../../services/core/src/routes/exports.ts) |

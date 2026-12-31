@@ -129,7 +129,7 @@ export function CloudNotebookCompiler() {
         const prefer =
           (preferId && preferId !== "latest" && list.some((e) => e.id === preferId) && preferId) ||
           res.latestExportId ||
-          list[0]?.id ||
+          list.find((e) => !e.imported)?.id ||
           "latest";
         setSelectedExportId(prefer);
         return prefer;
@@ -193,6 +193,21 @@ export function CloudNotebookCompiler() {
       cancelled = true;
     };
   }, [orgId, notebookId, loadExports, loadPdf, loadShareLinks]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    subscribeNotebookEvents(orgId, notebookId, (event) => {
+      if (event.type === "job.done" && event.jobType === "backup.import" && event.result?.added !== undefined) {
+        void loadExports();
+        void cloudApi.getCompileSettings(orgId, notebookId).then((res) => {
+          const next = parseCompileSettings(res.settings);
+          setSettings(next);
+          setSavedSettings(next);
+        }).catch(() => undefined);
+      }
+    }, ac.signal);
+    return () => ac.abort();
+  }, [orgId, notebookId, loadExports]);
 
   useEffect(() => {
     if (!pdfProbeDone) return;
@@ -517,7 +532,7 @@ export function CloudNotebookCompiler() {
 
   const atVersionLimit = exportsList.length >= MAX_COMPILE_EXPORTS;
   const latestCreatedAt =
-    exportsList.find((e) => e.id === latestExportId)?.createdAt || exportsList[0]?.createdAt;
+    exportsList.find((e) => e.id === latestExportId)?.createdAt || exportsList.find((e) => !e.imported)?.createdAt;
   const exportLabelById = Object.fromEntries(
     exportsList.map((e) => [e.id, formatExportLabel(e)])
   );
@@ -776,13 +791,13 @@ export function CloudNotebookCompiler() {
                             <span className="min-w-0 flex-1 break-words text-xs leading-4 md:truncate md:leading-none">
                               {formatExportLabel(exp)}
                             </span>
-                            {isLatest && (
+                            {(isLatest || exp.imported) && (
                               <span
                                 className={`shrink-0 text-[9px] font-semibold leading-none ${
                                   active ? "text-nb-primary/80" : "text-nb-on-surface-variant/70"
                                 }`}
                               >
-                                Latest
+                                {isLatest ? "Latest" : "Imported"}
                               </span>
                             )}
                           </button>

@@ -17,7 +17,14 @@ Website does **not** open Firestore listeners. Collab does **not** own metadata 
 
 ```
 org:{orgId}:notebook:{notebookId}:entry:{entryId}
+org:{orgId}:notebook:{notebookId}:entry:{entryId}:gen:{contentGeneration}
 ```
+
+When a backup import replaces an entry, Core clears its Yjs state and sets a new `contentGeneration`. Core rejects loads, flushes, and content writes from an older generation with `410`, Collab closes those connections, and the website reopens the editor on the new name.
+
+## Seeding from stored content
+
+Imported, duplicated, and template-based entries start with TipTap JSON only. When the synced Yjs document is empty, the website fetches `GET …/content` and seeds the document before mirroring any content back (`website/src/lib/editor/seedCollabDoc.ts`). The seed uses a Yjs client ID derived from the content, so two clients seeding at once produce one copy. If loading fails, the editor stays closed and the stored content is untouched.
 
 ## Collab ownership
 

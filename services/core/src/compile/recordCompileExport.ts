@@ -207,6 +207,7 @@ export async function deleteCompileExport(opts: {
   if (isLatest) {
     const rows = await store.query(compileExportsCollection(orgId, notebookId));
     const remaining = rows
+      .filter((r) => !r.imported)
       .map((r) => ({
         id: String(r.id),
         createdAt: String((r as { createdAt?: string }).createdAt || ""),

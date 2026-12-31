@@ -68,7 +68,7 @@ export async function registerInternalServiceRoutes(app: FastifyInstance, auth: 
    */
   app.post("/internal/collab/authorize", { preValidation: requireInternalPreValidation, schema: { body: {
     ...workerSchema(["orgId", "token"], ["orgId", "notebookId", "entryId"]),
-    properties: { ...workerSchema([], ["orgId", "notebookId", "entryId"]).properties, token: { type: "string", minLength: 1, maxLength: 16384 } },
+    properties: { ...workerSchema([], ["orgId", "notebookId", "entryId", "generation"]).properties, token: { type: "string", minLength: 1, maxLength: 16384 } },
   } } }, async (request, reply) => {
     const denied = assertInternalSecret(request, reply);
     if (denied) return denied;
@@ -109,10 +109,10 @@ export async function registerInternalServiceRoutes(app: FastifyInstance, auth: 
   });
 
   /** Collab loads persisted Yjs from Core storage (works with memory backend + fake-gcs). */
-  app.get("/internal/collab/yjs", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId", "entryId"], ["orgId", "notebookId", "entryId"]) } }, async (request, reply) => {
+  app.get("/internal/collab/yjs", { preValidation: requireInternalPreValidation, schema: { querystring: workerSchema(["orgId", "notebookId", "entryId"], ["orgId", "notebookId", "entryId", "generation"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(request, reply);
     if (denied) return denied;
-    const q = request.query as { orgId?: string; notebookId?: string; entryId?: string };
+    const q = request.query as { orgId?: string; notebookId?: string; entryId?: string; generation?: string };
     if (!q.orgId || !q.notebookId || !q.entryId) {
       return reply.code(400).send({ error: "orgId, notebookId, entryId required" });
     }
@@ -121,6 +121,7 @@ export async function registerInternalServiceRoutes(app: FastifyInstance, auth: 
     for (let attempt = 0; attempt < 3; attempt++) {
       const snap = await getDocumentStore().get(path);
       if (!snap) return reply.code(404).send({ error: "entry not found" });
+      if ((snap.contentGeneration || "") !== (q.generation || "")) return reply.code(410).send({ error: "entry content was replaced" });
       const key = (snap.yjsGcsPath as string | undefined) || gcsKeys.yjs(q.orgId, q.notebookId, q.entryId);
       let buf: Buffer | null;
       try {
@@ -143,7 +144,7 @@ export async function registerInternalServiceRoutes(app: FastifyInstance, auth: 
   /** Internal flush helper used by collab service. */
   app.post("/internal/collab/flush", { preValidation: requireInternalPreValidation, schema: { body: {
     ...workerSchema(["orgId", "notebookId", "entryId", "leaseToken", "sequence", "yjsBase64"], ["orgId", "notebookId", "entryId"]),
-    properties: { ...workerSchema([], ["orgId", "notebookId", "entryId"]).properties,
+    properties: { ...workerSchema([], ["orgId", "notebookId", "entryId", "generation"]).properties,
       leaseToken: { type: "string", format: "uuid" }, sequence: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
       yjsBase64: { type: "string", minLength: 1, maxLength: MAX_UPLOAD_BYTES, pattern: "^[A-Za-z0-9+/]*={0,2}$" },
     },
@@ -157,6 +158,7 @@ export async function registerInternalServiceRoutes(app: FastifyInstance, auth: 
       leaseToken: string;
       sequence: number;
       yjsBase64: string;
+      generation?: string;
     };
     const { entryPath, gcsKeys } = await import("@engineering-notebook/shared");
     const entryDocPath = entryPath(body.orgId, body.notebookId, body.entryId);
@@ -172,6 +174,7 @@ export async function registerInternalServiceRoutes(app: FastifyInstance, auth: 
       if (lease?.token !== body.leaseToken || typeof lease.expiresAt !== "number" || lease.expiresAt <= Date.now()) {
         return { error: "collab lease expired", status: 409 } as const;
       }
+      if ((entry.contentGeneration || "") !== (body.generation || "")) return { error: "entry content was replaced", status: 410 } as const;
       if (fence?.token === body.leaseToken && typeof fence.sequence === "number" && fence.sequence >= body.sequence) {
         return { error: "stale snapshot", status: 409 } as const;
       }

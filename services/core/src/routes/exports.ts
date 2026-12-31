@@ -284,6 +284,7 @@ export async function registerExportsRoutes(app: FastifyInstance, storage: Stora
     const type = body.type?.trim();
     if (!type) return reply.code(400).send({ error: "type required" });
     if (type === "judge") return reply.code(400).send({ error: "Use the judgment or rubric endpoints to start judge jobs." });
+    if (type.startsWith("backup.")) return reply.code(400).send({ error: "Use the backup endpoints to start import and export jobs." });
 
     if (type === "compile" || type === "judge") {
       const limited = limitCompileOrJudgeJob(user.uid, {

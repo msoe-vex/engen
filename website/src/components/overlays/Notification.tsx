@@ -94,6 +94,8 @@ function Notification({ message, type, t, action }: NotificationProps) {
 }
 
 export interface NotificationOptions {
+  /** Reuse an id to update a notification in place. */
+  id?: string;
   duration?: number;
   persistent?: boolean;
   action?: { label: string; onClick: () => void };
@@ -121,7 +123,7 @@ export function showNotification(
     (t) => (
       <Notification message={message} type={type} t={t} action={options?.action} />
     ),
-    { duration }
+    { duration, id: options?.id }
   );
 }
 

@@ -233,6 +233,10 @@ export async function registerInternalCompileRoutes(
       return reply.code(403).send({ error: "key outside notebook or org-asset scope" });
     }
 
+    // Cloud Run caps buffered responses at 32 MiB.
+    if (storage.directTransfer && request.headers["x-accept-signed-url"] && ((await storage.statObject(key))?.byteSize || 0) > 24 * 1024 * 1024) {
+      return reply.header("x-signed-url", "1").send({ url: await storage.getSignedUrl(key, "read", 10 * 60_000) });
+    }
     const buf = await storage.getObject(key);
     if (!buf) return reply.code(404).send({ error: "object not found" });
 

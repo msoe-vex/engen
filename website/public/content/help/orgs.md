@@ -37,4 +37,4 @@ In notebook **Setup** or **Share**:
 
 ## ZIP backup
 
-Use notebook overflow **Export ZIP** / **Import ZIP** for offline archives. Import is last-write-wins — see [Backup & ZIP](/help/data).
+Use notebook overflow **Export ZIP** / **Import ZIP** for offline archives. You can review an import before it changes anything — see [Backup & ZIP](/help/data).

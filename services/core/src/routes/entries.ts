@@ -614,7 +614,7 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
     return JSON.parse(buf.toString("utf8"));
   });
 
-  app.put("/org/:orgId/notebook/:notebookId/entry/:entryId/content", { schema: { body: entryContentSchema } }, async (request, reply) => {
+  app.put("/org/:orgId/notebook/:notebookId/entry/:entryId/content", { schema: { body: entryContentSchema, querystring: { type: "object", properties: { generation: { type: "string", maxLength: 128 } } } } }, async (request, reply) => {
     const user = getUser(request);
     const { orgId, notebookId, entryId } = request.params as {
       orgId: string;
@@ -626,6 +626,8 @@ export async function registerEntriesRoutes(app: FastifyInstance, storage: Stora
     const snap = await store().get(refPath);
     if (!snap) return reply.code(404).send({ error: "not found" });
     const meta = withoutId(snap) as EntryMetadata;
+    const { generation } = request.query as { generation?: string };
+    if (generation !== undefined && generation !== (meta.contentGeneration || "")) return reply.code(410).send({ error: "entry content was replaced" });
     const key = meta.tipTapGcsPath || gcsKeys.tipTap(orgId, notebookId, entryId);
     const tipTapRev = (meta.tipTapRev ?? 0) + 1;
     await storage.putObject(key, JSON.stringify(request.body), "application/json");

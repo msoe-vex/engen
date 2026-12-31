@@ -56,22 +56,6 @@ export function getExtensionFromDataUrl(dataUrl: string): string {
   return "png";
 }
 /**
- * Maps a file path or extension to a proper mime type.
- */
-export function getMimeTypeFromExtension(path: string): string {
-  const ext = path.split('.').pop()?.toLowerCase();
-  switch (ext) {
-    case "svg": return "image/svg+xml";
-    case "jpg":
-    case "jpeg": return "image/jpeg";
-    case "png": return "image/png";
-    case "gif": return "image/gif";
-    case "webp": return "image/webp";
-    default: return "image/png"; // Fallback
-  }
-}
-
-/**
  * Converts an SVG data URL to a PNG data URL in the browser.
  */
 export async function convertSvgToPng(svgDataUrl: string, scale: number = 2): Promise<string> {

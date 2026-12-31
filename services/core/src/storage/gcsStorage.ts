@@ -78,6 +78,7 @@ export async function createStorage(): Promise<StoragePort> {
   const publicBase = process.env.GCS_PUBLIC_BASE_URL?.replace(/\/$/, "");
 
   return {
+    directTransfer: !apiEndpoint,
     async putObject(key, data, contentType = "application/octet-stream") {
       if (apiEndpoint) {
         // Re-ensure in case fake-gcs was wiped while Core stayed up.
