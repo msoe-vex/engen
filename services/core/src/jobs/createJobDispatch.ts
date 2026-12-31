@@ -1,7 +1,6 @@
 import type { JobDispatchPort } from "./jobDispatchPort.js";
 import { CloudTasksJobDispatch } from "./cloudTasksJobDispatch.js";
 import { HttpJobDispatch } from "./httpJobDispatch.js";
-import { PubSubJobDispatch } from "./pubsubJobDispatch.js";
 
 class NoopJobDispatch implements JobDispatchPort {
   supports(_type: string): boolean {
@@ -32,13 +31,12 @@ function workerUrls(): Record<string, string> {
 
 /**
  * Factory — swap via env without changing Core routes.
- * - `pubsub` (default): publish to Pub/Sub topics (GCP prod until cutover)
+ * - `tasks` (default): Cloud Tasks HTTP delivery
  * - `http`: local HTTP POST to worker receivers
- * - `tasks`: Cloud Tasks HTTP delivery
  * - `none`: always 503
  */
 export function createJobDispatch(): JobDispatchPort {
-  const mode = (process.env.JOB_DISPATCH || "pubsub").toLowerCase().trim();
+  const mode = (process.env.JOB_DISPATCH || "tasks").toLowerCase().trim();
   if (mode === "none") return new NoopJobDispatch();
   if (mode === "http") {
     return new HttpJobDispatch({
@@ -60,5 +58,8 @@ export function createJobDispatch(): JobDispatchPort {
       }])),
     });
   }
-  return new PubSubJobDispatch();
+  throw Object.assign(new Error(`unsupported JOB_DISPATCH=${mode}`), {
+    code: "job_dispatch_unavailable",
+    statusCode: 503,
+  });
 }

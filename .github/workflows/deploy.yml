@@ -159,7 +159,6 @@ jobs:
             -var="project_id=${{ env.GCP_PROJECT_ID }}" \
             -var="region=${{ env.GCP_REGION }}" \
             -var="image_tag=${{ github.sha }}" \
-            -var="job_dispatch=${{ vars.JOB_DISPATCH || 'tasks' }}" \
             -var="app_domain=${{ vars.APP_DOMAIN }}" \
             -var="core_domain=${{ vars.CORE_DOMAIN }}" \
             -var="collab_domain=${{ vars.COLLAB_DOMAIN }}" \

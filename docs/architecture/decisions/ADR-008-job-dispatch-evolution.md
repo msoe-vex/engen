@@ -1,10 +1,8 @@
 # ADR-008: Job dispatch via Pub/Sub (JobDispatchPort)
 
-Status: accepted  
+Status: superseded by [ADR-013](./ADR-013-cloud-tasks-http-workers.md)  
 Date: 2026-11  
 Does **not** replace [ADR-006](./ADR-006-compile-job.md) job protocol.
-
-> **Implementation and planned change:** Compose now uses HTTP dispatch to worker `/internal/jobs/run`. Deploys default to Cloud Tasks. The optional `JOB_DISPATCH` GitHub variable can still select Pub/Sub for rollback. [#96](../../planning/issues/96-cloud-tasks-http-workers.md) will supersede this decision after verified cutover.
 
 ## Context
 

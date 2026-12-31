@@ -19,7 +19,7 @@ npm run install:all
 
 Then in Cursor/VS Code: use the workspace TypeScript version if prompted (`js/ts.tsdk.path` → root `node_modules/typescript`).
 
-Run `npm run ci` from the repository root for the same type checks, lint, tests, and Knip unused-code check as GitHub Actions. The checks are defined in `scripts/ci/check.sh`. Core tests set `JOB_DISPATCH=none` so route tests do not call Pub/Sub or need Google credentials. Run `npm run knip` to check unused code on its own. Knip uses the entry points and exclusions in `knip.json`; an unused export can still be used within its own file.
+Run `npm run ci` from the repository root for the same type checks, lint, tests, and Knip unused-code check as GitHub Actions. The checks are defined in `scripts/ci/check.sh`. Core tests set `JOB_DISPATCH=none` so route tests do not call Cloud Tasks or need Google credentials. Run `npm run knip` to check unused code on its own. Knip uses the entry points and exclusions in `knip.json`; an unused export can still be used within its own file.
 
 Judge tests import the worker, including `httpx` and LangGraph. Install those packages with `uv` into a repository-root `.venv` on Python 3.12. `.python-version` pins 3.12. `.venv/` is gitignored.
 
@@ -125,7 +125,7 @@ cp .env.example .env.local
 
 ### Async jobs (HTTP)
 
-Compose runs **`compile`**, **`judge`**, and **`backup`** HTTP workers. Core uses `JOB_DISPATCH=http` and POSTs `{ version, jobId, orgId, notebookId, type }` to `POST /internal/jobs/run`. That path is not a durable queue. Core records an outbox row and retries while the job is queued or its lease has expired. Deploys default to Cloud Tasks — [async-jobs.md](../architecture/async-jobs.md), [ADR-008](../architecture/decisions/ADR-008-job-dispatch-evolution.md).
+Compose runs **`compile`**, **`judge`**, and **`backup`** HTTP workers. Core uses `JOB_DISPATCH=http` and POSTs `{ version, jobId, orgId, notebookId, type }` to `POST /internal/jobs/run`. That path is not a durable queue. Core records an outbox row and retries while the job is queued or its lease has expired. Deploys use Cloud Tasks — [async-jobs.md](../architecture/async-jobs.md), [ADR-013](../architecture/decisions/ADR-013-cloud-tasks-http-workers.md).
 
 ```bash
 cd infra && docker compose -f docker-compose.yml up --build firebase gcs core collab compile judge backup website

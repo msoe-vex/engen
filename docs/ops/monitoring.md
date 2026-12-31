@@ -25,4 +25,4 @@ Core `GET /admin/metrics` is restricted to service administrators. It returns ag
 
 ## Runbooks
 
-[runbooks/](./runbooks/), including [job dispatch cutover](./runbooks/job-dispatch-cutover.md)
+[runbooks/](./runbooks/), including [job dispatch](./runbooks/job-dispatch-cutover.md)

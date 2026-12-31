@@ -17,13 +17,13 @@ The offline backup rebuild uses the same image:
 RUN_BACKUP_PDF_SMOKE=1 npm --prefix services/core test -- tests/backup-writer.test.ts
 ```
 
-See [ADR-006](../../docs/02-architecture/decisions/ADR-006-compile-job.md) and [ADR-008](../../docs/02-architecture/decisions/ADR-008-job-dispatch-evolution.md).
+See [ADR-006](../../docs/architecture/decisions/ADR-006-compile-job.md) and [ADR-013](../../docs/architecture/decisions/ADR-013-cloud-tasks-http-workers.md).
 
 ## Modes
 
 | `COMPILE_MODE` | Behavior |
 | --- | --- |
-| `server` (default) | HTTP health on `:8090`, `POST /internal/jobs/run` for HTTP/Tasks delivery, and `/pubsub` for Pub/Sub rollback |
+| `server` (default) | HTTP health on `:8090` and `POST /internal/jobs/run` for HTTP/Tasks delivery |
 | `job` | One-shot CLI — Cloud Run Job / `docker compose run` |
 
 ## Local (wired to UI)

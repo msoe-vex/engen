@@ -15,17 +15,16 @@ To keep idle hosting costs at **$0/month**, all 6 services run on **Cloud Run** 
 | `website` | `website/Dockerfile` | Next.js UI + Better Auth | Yes (`allUsers`) |
 | `core` | `services/core/Dockerfile` | Fastify API, RBAC, Metadata & Storage authority | Yes (`allUsers`) |
 | `collab` | `services/collab/Dockerfile` | Hocuspocus Yjs WebSocket server | Yes (`allUsers`) |
-| `compile` | `services/compile/Dockerfile` | LaTeX / LuaLaTeX PDF compiler worker | No (Pub/Sub OIDC today; Cloud Tasks OIDC after cutover) |
-| `judge` | `services/judge/Dockerfile` | Python / LangGraph rubric & grading worker | No (Pub/Sub OIDC today; Cloud Tasks OIDC after cutover) |
-| `backup` | `services/backup/Dockerfile` | Backup export/import worker | No (Cloud Tasks OIDC after cutover) |
+| `compile` | `services/compile/Dockerfile` | LaTeX / LuaLaTeX PDF compiler worker | No (Cloud Tasks OIDC) |
+| `judge` | `services/judge/Dockerfile` | Python / LangGraph rubric & grading worker | No (Cloud Tasks OIDC) |
+| `backup` | `services/backup/Dockerfile` | Backup export/import worker | No (Cloud Tasks OIDC) |
 
 ### Supporting GCP Managed Resources
 1. **Artifact Registry:** Docker repository storing container images for all 6 services.
 2. **Firestore (Native mode):** Primary metadata store (`user`, `session`, `account`, `org`, `notebook`, `entry`, etc.).
 3. **Cloud Storage (GCS):** Private bucket for TipTap JSON documents, Yjs snapshots, image assets, compiled PDFs, and rubric sources.
-4. **Pub/Sub:** Topics and push subscriptions (`notebook-jobs-compile` and `notebook-jobs-judge`) stay in place for rollback until Cloud Tasks cutover is verified.
-5. **Cloud Tasks / Scheduler:** Queues `compile`, `judge`, and `backup`, plus a minutely outbox reconcile job that exists when deploys use `JOB_DISPATCH=tasks`.
-6. **Secret Manager:** One app secret (`engen-app-secrets`) holding a JSON object of discrete env keys. CI assembles it from separate GitHub Environment secrets via `scripts/cd/sync-engen-app-secrets.sh` (no manual GCP console entry). Core also creates short-lived `judge-job-*` secrets for BYOK on the HTTP/Tasks path. An IAM condition limits Core to that prefix.
+4. **Cloud Tasks / Scheduler:** Queues `compile`, `judge`, and `backup`, plus a minutely outbox reconcile job.
+5. **Secret Manager:** One app secret (`engen-app-secrets`) holding a JSON object of discrete env keys. CI assembles it from separate GitHub Environment secrets via `scripts/cd/sync-engen-app-secrets.sh` (no manual GCP console entry). Core also creates short-lived `judge-job-*` secrets for BYOK on the HTTP/Tasks path. An IAM condition limits Core to that prefix.
 
 ---
 
@@ -39,7 +38,7 @@ Run the bootstrap script once per GCP project (`dev` and `prod`):
 ```
 
 This script:
-1. Enables required GCP APIs (`iam`, `sts`, `run`, `firestore`, `storage`, `pubsub`, `secretmanager`, `artifactregistry`). Terraform also enables `cloudtasks` and `cloudscheduler`.
+1. Enables required GCP APIs (`iam`, `sts`, `run`, `firestore`, `storage`, `secretmanager`, `artifactregistry`). Terraform also enables `cloudtasks` and `cloudscheduler`. The deploy identity keeps `roles/pubsub.admin` until leftover Pub/Sub resources are destroyed.
 2. Creates the `github-deploy` service account with required IAM roles (`run.admin`, `artifactregistry.admin`, `secretmanager.admin`, `cloudtasks.admin`, `cloudscheduler.admin`, `iam.roleAdmin`, etc.). Rerun it on existing projects; deploy stops early if the Cloud Tasks roles are missing.
 3. Creates the Workload Identity Pool and Provider mapped to your GitHub repository.
 4. Outputs the exact `GCP_SERVICE_ACCOUNT` and `GCP_WORKLOAD_IDENTITY_PROVIDER` values to paste into your GitHub Environment Secrets.
@@ -155,7 +154,7 @@ We use **GitHub Environments (`dev` and `prod`)** as the single source of truth 
 | `OAUTH_GITHUB_CLIENT_ID` | `...` | GitHub OAuth Client ID |
 | `DISCORD_CLIENT_ID` | `...` | Discord OAuth Client ID |
 | `LINKEDIN_CLIENT_ID` | `...` | LinkedIn OAuth Client ID |
-| `JOB_DISPATCH` | unset (`tasks`) | Optional override: `pubsub` or `tasks`. Unset deploys use Cloud Tasks. See the [cutover runbook](../ops/runbooks/job-dispatch-cutover.md) |
+| `JOB_DISPATCH` | unused | Deploys always set Core `JOB_DISPATCH=tasks`. See the [job dispatch runbook](../ops/runbooks/job-dispatch-cutover.md) |
 
 ---
 

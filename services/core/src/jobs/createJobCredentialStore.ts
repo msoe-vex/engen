@@ -3,7 +3,7 @@ import { SecretManagerJobCredentialStore } from "./secretManagerJobCredentialSto
 import type { JobCredentialStore } from "./jobCredentialStore.js";
 
 const projectId = process.env.JOB_CREDENTIAL_PROJECT?.trim();
-const mode = (process.env.JOB_DISPATCH || "pubsub").toLowerCase().trim();
+const mode = (process.env.JOB_DISPATCH || "tasks").toLowerCase().trim();
 
 /** Secret Manager in production; in-memory store for local HTTP/Tasks until scoped secrets exist. */
 export const jobCredentialStore: JobCredentialStore | null = projectId

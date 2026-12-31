@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { CloudTasksJobDispatch } from "../src/jobs/cloudTasksJobDispatch.js";
-import { PubSubJobDispatch } from "../src/jobs/pubsubJobDispatch.js";
 
 const config = {
   projectId: "project", location: "region", serviceAccountEmail: "tasks@example.com",
@@ -18,11 +17,6 @@ function setup() {
 }
 
 describe("Cloud Tasks dispatch", () => {
-  it("does not send backup jobs to the legacy transport without a worker", () => {
-    expect(new PubSubJobDispatch().supports("backup.export")).toBe(false);
-    expect(new PubSubJobDispatch().supports("backup.import")).toBe(false);
-  });
-
   it("sends only the job envelope with an authenticated HTTP target", async () => {
     const { client, dispatch } = setup();
     await dispatch.enqueue(job);

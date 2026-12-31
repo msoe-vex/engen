@@ -13,7 +13,6 @@ beforeEach(() => {
   vi.stubEnv("INTERNAL_SERVICE_SECRET", "secret");
   vi.stubEnv("SCHEDULER_SERVICE_ACCOUNT", "scheduler@example.com");
   vi.stubEnv("SCHEDULER_OIDC_AUDIENCE", "engen-core-scheduler");
-  vi.stubEnv("PUBSUB_PUSH_SERVICE_ACCOUNT", "push@example.com");
   vi.spyOn(OAuth2Client.prototype, "verifyIdToken").mockImplementation((async ({ idToken, audience }: { idToken: string; audience: string }) => {
     if (idToken === "bad" || audience !== "engen-core-scheduler") throw new Error("invalid");
     return { getPayload: () => ({ email: `${idToken}@example.com` }) };

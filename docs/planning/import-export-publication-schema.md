@@ -2,7 +2,7 @@
 
 This extends the [compile modernization plan](./compile-modernization.md). Implemented export uses this archive layout. When dispatch supports `backup.import`, the backup worker validates a new-format archive and applies editable content last-write-wins. Website import remains the fallback, including legacy ZIPs. Current product behavior is in [FR-zip](../specs/features/FR-zip.md) and [ADR-002](../architecture/decisions/ADR-002-zip-lww-backup.md).
 
-The [handoff](./compile-modernization-handoff.md) records remaining Cloud Tasks cutover work. HTTP backup import is implemented. Compose uses HTTP dispatch; production Pub/Sub remains the default. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged.
+HTTP backup import is implemented. Compose uses HTTP dispatch; deploys use Cloud Tasks. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged.
 
 ## Direction and service boundaries
 
@@ -10,7 +10,7 @@ Saved versions and share links continue to reference PDFs only. Do not store his
 
 - **Compile worker / shared generation:** the existing template and renderer produce PDF workspaces; the backup workflow reuses the same source-generation logic for the exported snapshot. The implementation must decide the smallest practical way to share this logic without copying the template or rendering pipeline.
 - **Core:** enforces notebook permissions, creates and tracks jobs, and provides narrow tenant-scoped access to required data. Public share links continue to expose only their selected PDFs.
-- **Backup worker** (`services/backup`, proposed name): assembles backups and validates/imports editable content through authorized internal contracts. Use the HTTP worker contract and Cloud Tasks dispatch planned in [#96](./issues/96-cloud-tasks-http-workers.md), with bounded streaming or a job workspace; avoid unrestricted cross-tenant bucket access. Deploys default to Cloud Tasks; Pub/Sub remains available for rollback until that migration is verified.
+- **Backup worker** (`services/backup`, proposed name): assembles backups and validates/imports editable content through authorized internal contracts. Use the HTTP worker contract and Cloud Tasks dispatch planned in [#96](./issues/96-cloud-tasks-http-workers.md), with bounded streaming or a job workspace; avoid unrestricted cross-tenant bucket access. Deploys use Cloud Tasks.
 - **Website:** requests jobs, reports progress and import scope, and downloads private, short-lived backup artifacts.
 
 ## Proposed ZIP layout

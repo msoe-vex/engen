@@ -29,7 +29,7 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 - Finer per-entry ACLs not required yet
 - In-memory rate limits are per Core instance (Cloud Run multi-instance is best-effort) — #47 S2 deferred
 - CSP not yet deployed — #47 S5 audited ([xss-csp-tiptap-audit](../../ops/xss-csp-tiptap-audit.md)); enforce later
-- ~~Pub/Sub DLQ~~ — #47 S8 fixed (DLQ → Core failJob, no re-dispatch)
+- ~~Pub/Sub DLQ~~ — #47 S8 fixed; Cloud Tasks delivery exhaustion now fails the job in Core
 
 ## Hardening (current)
 
@@ -46,6 +46,6 @@ Org RBAC is **role-only** (`owner` / `admin` / `member`); alumni `status` is cos
 
 ## Accepted risks (#47)
 
-- **`allUsers` `run.invoker` on website / core / collab** — intentional for public HTTP; security relies on app-layer bearer auth. Compile, judge, and backup are **not** public invokers (Pub/Sub OIDC today; Cloud Tasks OIDC after cutover). Documented in Terraform next to the IAM members.
+- **`allUsers` `run.invoker` on website / core / collab** — intentional for public HTTP; security relies on app-layer bearer auth. Compile, judge, and backup are **not** public invokers (Cloud Tasks OIDC). Documented in Terraform next to the IAM members.
 - **TipTap / missing CSP** — schema allowlist + headers; CSP follow-up (S5 audit).
 - ~~Restricted notebook team N+1 (S10)~~ — optimized via denormalized `member.teamIds` in `requireNotebookAccess`.
