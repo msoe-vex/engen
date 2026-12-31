@@ -7,6 +7,7 @@
 ## P0 — Critical Bug Fixes & Core Correctness
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#107](https://github.com/msoe-vex/engen/issues/107) | Production deploy fails after scheduler count removal | [107-production-deploy-scheduler-count-move.md](./issues/107-production-deploy-scheduler-count-move.md) |
 
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |

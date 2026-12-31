@@ -180,7 +180,7 @@ flowchart TD
     Deploy --> CloudRun["Cloud Run services updated + Domain Mapping + SSL verified"]
 ```
 
-1. **`prep-registry`**: Initializes the Terraform state bucket in GCS and ensures Artifact Registry exists.
+1. **`prep-registry`**: Initializes the Terraform state bucket in GCS and ensures Artifact Registry exists. If the reconcile scheduler is still stored as `google_cloud_scheduler_job.reconcile_dispatch[0]`, the job first moves that state address so the targeted registry apply can run.
 2. **`build-images`**: Runs 5 parallel runners using `docker/build-push-action` with GitHub Actions cache (`type=gha`), speeding up builds from ~15 minutes to under 2 minutes.
 3. **`deploy`**: Runs `scripts/cd/sync-engen-app-secrets.sh` (assemble JSON → `engen-app-secrets` version → prune older versions), then `terraform apply` for IAM + `APP_SECRETS_JSON` mounts. Terraform does not write secret *values*.
 

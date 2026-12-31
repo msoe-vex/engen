@@ -19,6 +19,18 @@ describe("job dispatch deploy default", () => {
     expect(terraform).toMatch(/name\s+=\s+"JOB_DISPATCH"\s+value\s+=\s+"tasks"/);
   });
 
+  it("moves the counted reconcile scheduler before the targeted registry apply", () => {
+    const workflow = readFileSync(resolve(repoRoot, ".github/workflows/deploy.yml"), "utf8");
+    const tasks = readFileSync(resolve(repoRoot, "infra/terraform/tasks.tf"), "utf8");
+    expect(tasks).toContain("from = google_cloud_scheduler_job.reconcile_dispatch[0]");
+    expect(tasks).toContain("to   = google_cloud_scheduler_job.reconcile_dispatch");
+    expect(workflow).toContain("terraform state mv");
+    expect(workflow).toContain("google_cloud_scheduler_job.reconcile_dispatch[0]");
+    expect(workflow.indexOf("terraform state mv")).toBeLessThan(
+      workflow.indexOf("terraform apply -target=google_artifact_registry_repository.repo"),
+    );
+  });
+
   it("defaults unset Core JOB_DISPATCH to Cloud Tasks and rejects pubsub", () => {
     const factory = readFileSync(resolve(repoRoot, "services/core/src/jobs/createJobDispatch.ts"), "utf8");
     expect(factory).toContain('process.env.JOB_DISPATCH || "tasks"');

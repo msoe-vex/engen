@@ -52,6 +52,10 @@ jobs:
             -var="region=${{ env.GCP_REGION }}" \
             -var="app_domain=${{ vars.APP_DOMAIN }}" \
             google_artifact_registry_repository.repo "projects/${{ env.GCP_PROJECT_ID }}/locations/${{ env.GCP_REGION }}/repositories/engineering-notebook" 2>/dev/null || true
+          # Targeted apply cannot include an implied count-removal move.
+          terraform state mv \
+            'google_cloud_scheduler_job.reconcile_dispatch[0]' \
+            google_cloud_scheduler_job.reconcile_dispatch || true
           terraform apply -target=google_artifact_registry_repository.repo -auto-approve \
             -var="project_id=${{ env.GCP_PROJECT_ID }}" \
             -var="region=${{ env.GCP_REGION }}" \

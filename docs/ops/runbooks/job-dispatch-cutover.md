@@ -13,7 +13,7 @@ Compose uses `JOB_DISPATCH=http`. Production compile, judge, and backup succeede
 5. Worker `INTERNAL_SERVICE_SECRET` matches Core. Judge BYOK keys stay in the Core credential store.
 6. Monitoring covers Core job failures, outbox exhaustion, worker 409/503 on `/internal/jobs/run`, Cloud Tasks queue depth, and lease expiry.
 
-The next production apply destroys leftover Pub/Sub topics, subscriptions, dead-letter routes, and the `engen-pubsub-push` service account. Keep `roles/pubsub.admin` on the deploy identity until that apply succeeds.
+The first production apply after Pub/Sub removal failed in `prep-registry` because dropping `count` from the reconcile scheduler is an implied Terraform move, and the targeted Artifact Registry apply excluded that move ([#107](../../planning/issues/107-production-deploy-scheduler-count-move.md)). Production stayed on the previous Cloud Tasks deploy. The follow-up apply moves `google_cloud_scheduler_job.reconcile_dispatch[0]` to `google_cloud_scheduler_job.reconcile_dispatch`, then destroys leftover Pub/Sub topics, subscriptions, dead-letter routes, and the `engen-pubsub-push` service account. Keep `roles/pubsub.admin` on the deploy identity until that apply succeeds.
 
 ## Rollback
 

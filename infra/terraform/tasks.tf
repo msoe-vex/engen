@@ -96,6 +96,12 @@ resource "google_cloud_run_v2_service" "backup" {
   depends_on = [google_project_service.apis, google_secret_manager_secret_iam_member.run_secret_accessor]
 }
 
+# count was removed after Cloud Tasks became the only deploy path.
+moved {
+  from = google_cloud_scheduler_job.reconcile_dispatch[0]
+  to   = google_cloud_scheduler_job.reconcile_dispatch
+}
+
 resource "google_cloud_scheduler_job" "reconcile_dispatch" {
   name      = "engen-reconcile-dispatch"
   region    = var.region
