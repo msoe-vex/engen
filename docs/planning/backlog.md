@@ -7,6 +7,7 @@
 ## P0 — Critical Bug Fixes & Core Correctness
 | Issue | Title | Details |
 | --- | --- | --- |
+| [#102](https://github.com/msoe-vex/engen/issues/102) | Stop Core route tests from calling Pub/Sub without credentials | [102-core-tests-pubsub-adc.md](./issues/102-core-tests-pubsub-adc.md) |
 
 ## P1 — Consolidation, Simplification & Data Integrity
 | Issue | Title | Details |

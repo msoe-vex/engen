@@ -1203,8 +1203,7 @@ describe("Core API routes", () => {
     const confirmed = await app.inject({
       method: "POST", url, headers, payload: { filter: { include: ["Nope"], exclude: [] }, confirmEmpty: true },
     });
-    expect(confirmed.statusCode).not.toBe(429);
-    expect([202, 502, 503]).toContain(confirmed.statusCode);
+    expect(confirmed.statusCode).toBe(503);
   });
 
   it("lets accessors inspect compile settings and rejects writes without edit permission", async () => {
@@ -1241,6 +1240,6 @@ describe("Core API routes", () => {
     const exported = await app.inject({ method: "POST", url: "/org/o1/notebook/n1/backup/export", headers, payload: {} });
     expect(exported.statusCode).toBe(503);
     const compiled = await app.inject({ method: "POST", url: "/org/o1/notebook/n1/compile", headers, payload: { confirmEmpty: true } });
-    expect(compiled.statusCode).not.toBe(429);
+    expect(compiled.statusCode).toBe(503);
   });
 });

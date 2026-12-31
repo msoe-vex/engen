@@ -19,7 +19,7 @@ npm run install:all
 
 Then in Cursor/VS Code: use the workspace TypeScript version if prompted (`js/ts.tsdk.path` → root `node_modules/typescript`).
 
-Run `npm run ci` from the repository root for the same type checks, lint, tests, and Knip unused-code check as GitHub Actions. The checks are defined in `scripts/ci/check.sh`. Run `npm run knip` to check unused code on its own. Knip uses the entry points and exclusions in `knip.json`; an unused export can still be used within its own file.
+Run `npm run ci` from the repository root for the same type checks, lint, tests, and Knip unused-code check as GitHub Actions. The checks are defined in `scripts/ci/check.sh`. Core tests set `JOB_DISPATCH=none` so route tests do not call Pub/Sub or need Google credentials. Run `npm run knip` to check unused code on its own. Knip uses the entry points and exclusions in `knip.json`; an unused export can still be used within its own file.
 
 Judge tests import the worker, including `httpx` and LangGraph. Install those packages with `uv` into a repository-root `.venv` on Python 3.12. `.python-version` pins 3.12. `.venv/` is gitignored.
 
