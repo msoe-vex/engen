@@ -48,26 +48,6 @@ async function assertInternalOrOidc(
   }
 }
 
-/**
- * Auth for Pub/Sub → Core dead-letter push (#47 S8).
- * Accepts either `X-Internal-Secret` (workers/tests) or a Google OIDC token for the
- * configured Pub/Sub push service account (Cloud Run push).
- */
-export async function assertInternalOrPubSubPush(
-  request: FastifyRequest | { headers: Record<string, unknown> },
-  reply: ReplyLike
-): Promise<unknown | null> {
-  return assertInternalOrOidc(
-    request,
-    reply,
-    process.env.PUBSUB_PUSH_SERVICE_ACCOUNT?.trim() || "",
-    process.env.PUBSUB_OIDC_AUDIENCE?.trim() || process.env.CORE_PUBLIC_URL?.trim() || "",
-    "pubsub_oidc_unconfigured",
-    "pubsub_oidc_sa_mismatch",
-    "pubsub_oidc_invalid",
-  );
-}
-
 /** Auth for Cloud Scheduler → Core outbox reconcile. */
 export async function assertInternalOrSchedulerOidc(
   request: FastifyRequest | { headers: Record<string, unknown> },

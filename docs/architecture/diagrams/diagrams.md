@@ -271,13 +271,10 @@ flowchart LR
   Core --> Jobs["Firestore jobs/{id}"]
   Core --> Port["JobDispatchPort"]
   Port -->|"Compose http"| HTTP["HttpJobDispatch"]
-  Port -->|"rollback pubsub"| Pub["PubSubJobDispatch"]
   Port -->|"deploy tasks"| Tasks["CloudTasksJobDispatch"]
   HTTP -->|"POST /internal/jobs/run"| Compile
   HTTP -->|"POST /internal/jobs/run"| Judge
   HTTP -->|"POST /internal/jobs/run"| Backup
-  Pub -->|"push /pubsub"| Compile
-  Pub -->|"push /pubsub"| Judge
   Tasks -->|"OIDC /internal/jobs/run"| Compile
   Tasks -->|"OIDC /internal/jobs/run"| Judge
   Tasks -->|"OIDC /internal/jobs/run"| Backup

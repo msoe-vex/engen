@@ -18,7 +18,7 @@ export async function loadJobForWrite(where: JobLocation): Promise<NotebookJob> 
   return job;
 }
 
-/** Unleased Pub/Sub callbacks cannot mutate a job that requires a worker lease. */
+/** Unleased callbacks cannot mutate a job that requires a worker lease. */
 export function assertLegacyCallbackAllowed(job: NotebookJob, leaseId?: string): void {
   if (!jobRequiresLease(job)) return;
   if (leaseId && ownsWorkerLease(job as unknown as Record<string, unknown>, job.type as "compile" | "judge" | "backup.export" | "backup.import", leaseId)) return;

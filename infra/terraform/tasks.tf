@@ -1,4 +1,4 @@
-# Cloud Tasks delivery. var.job_dispatch selects whether Core uses it.
+# Cloud Tasks delivery for compile, judge, and backup.
 
 resource "google_cloud_tasks_queue" "compile" {
   name     = "compile"
@@ -97,8 +97,6 @@ resource "google_cloud_run_v2_service" "backup" {
 }
 
 resource "google_cloud_scheduler_job" "reconcile_dispatch" {
-  # Core only has an outbox to reconcile on the Tasks path.
-  count     = var.job_dispatch == "tasks" ? 1 : 0
   name      = "engen-reconcile-dispatch"
   region    = var.region
   schedule  = "* * * * *"

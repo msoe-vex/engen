@@ -284,9 +284,6 @@ describe("Core API routes", () => {
       const modelMatrix = { ...matrix, categories: [{ ...matrix.categories[0], levels: [{ ...matrix.categories[0].levels[0], points: "5" }] }] };
       expect((await internal.inject({ method: "PATCH", url: "/internal/judge/rubric", headers, payload: { orgId: "o1", notebookId: "n1", rubricId: "r1", status: "ready", matrix: modelMatrix } })).statusCode).toBe(200);
       expect((await store.get("org/o1/notebook/n1/rubric/r1"))?.matrix).toEqual(matrix);
-      const poison = await internal.inject({ method: "POST", url: "/internal/jobs/dead-letter", headers, payload: { orgId: 42 } });
-      expect(poison.statusCode).toBe(200);
-      expect(poison.json()).toMatchObject({ ignored: true });
     } finally {
       await internal.close();
       vi.unstubAllEnvs();

@@ -1,13 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { assertInternalSecret, requireInternalPreValidation } from "../http/internalAuth.js";
-import { assertInternalOrPubSubPush, assertInternalOrSchedulerOidc } from "../http/pubsubPushAuth.js";
+import { assertInternalOrSchedulerOidc } from "../http/pubsubPushAuth.js";
 import { judgeResultSchema, workerSchema } from "../http/validate.js";
-import {
-  decodePubSubPushData,
-  handleDeadLetterJob,
-  type JobWakeMessage,
-  type PubSubPushEnvelope,
-} from "../jobs/deadLetter.js";
 import { completeJob, failJob, getJob, updateJobProgress } from "../jobs/jobStore.js";
 import { assertLegacyCallbackAllowed, loadJobForWrite } from "../jobs/jobWriteFence.js";
 import { jobRequiresLease } from "../jobs/workerLease.js";
@@ -125,50 +119,6 @@ export async function registerInternalJobRoutes(app: FastifyInstance, credential
     if (state === "unsupported") return reply.code(400).send({ error: "unsupported job failure" });
     return { state };
   });
-  /**
-   * #47 S8 — Pub/Sub dead-letter push (or test JSON).
-   * Marks the job failed + SSE; never re-publishes to worker topics.
-   */
-  app.post("/internal/jobs/dead-letter", {
-    attachValidation: true,
-    preValidation: async (request, reply) => {
-      if (await assertInternalOrPubSubPush(request, reply)) return reply;
-      request.body ??= {};
-    },
-    schema: { body: {
-      type: "object", properties: {
-        message: { type: "object", properties: { data: { type: "string", maxLength: 1_000_000 }, messageId: { type: "string", maxLength: 512 }, attributes: { type: "object", additionalProperties: { type: "string", maxLength: 4096 } } }, additionalProperties: true },
-        subscription: { type: "string", maxLength: 1024 }, jobId: { type: "string", maxLength: 512 },
-        type: { type: "string", maxLength: 128 }, orgId: { type: "string", maxLength: 512 },
-        notebookId: { type: "string", maxLength: 512 }, payload: { type: "object" },
-      }, additionalProperties: true,
-    } },
-  }, async (request, reply) => {
-    // Acknowledge malformed dead-letter envelopes to avoid infinite Pub/Sub retries.
-    if (request.validationError) return reply.code(200).send({ ok: true, ignored: true, reason: "missing_fields" });
-
-    const body = (request.body || {}) as PubSubPushEnvelope & JobWakeMessage;
-    const fromPush = decodePubSubPushData(body);
-    const msg: JobWakeMessage = fromPush || {
-      jobId: body.jobId,
-      type: body.type,
-      orgId: body.orgId,
-      notebookId: body.notebookId,
-      payload: body.payload,
-    };
-
-    if ([msg.orgId, msg.notebookId, msg.jobId].some((value) => typeof value !== "string" || !value.trim() || value.length > 512 || value.includes("/") || value === "." || value === "..") || (msg.type !== undefined && (typeof msg.type !== "string" || msg.type.length > 128))) {
-      return reply.code(200).send({ ok: true, ignored: true, reason: "missing_fields" });
-    }
-
-    const result = await handleDeadLetterJob(msg);
-    if (result.status === "missing_fields") {
-      // Ack poison envelopes so Pub/Sub does not tight-loop the DLQ subscription.
-      return reply.code(200).send({ ok: true, ignored: true, reason: "missing_fields" });
-    }
-    return result;
-  });
-
   app.post("/internal/jobs/:jobId/progress", { preValidation: requireInternalPreValidation, schema: { body: workerSchema(["orgId", "notebookId"], ["orgId", "notebookId", "status", "progress", "leaseId"]) } }, async (request, reply) => {
     const denied = assertInternalSecret(
       request as { headers: Record<string, unknown> },

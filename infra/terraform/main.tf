@@ -122,111 +122,7 @@ resource "google_secret_manager_secret" "app_secrets" {
   depends_on = [google_project_service.apis]
 }
 
-# Secret / Pub/Sub / run IAM for per-service SAs lives in iam.tf (#47 S3).
-
-resource "google_pubsub_topic" "compile_jobs" {
-  name       = "notebook-jobs-compile"
-  depends_on = [google_project_service.apis]
-}
-
-resource "google_pubsub_topic" "judge_jobs" {
-  name       = "notebook-jobs-judge"
-  depends_on = [google_project_service.apis]
-}
-
-# #47 S8 — dead-letter topics (terminal). Push to Core fails the job; never re-dispatch.
-resource "google_pubsub_topic" "compile_jobs_dlq" {
-  name       = "notebook-jobs-compile-dlq"
-  depends_on = [google_project_service.apis]
-}
-
-resource "google_pubsub_topic" "judge_jobs_dlq" {
-  name       = "notebook-jobs-judge-dlq"
-  depends_on = [google_project_service.apis]
-}
-
-resource "google_pubsub_topic_iam_member" "compile_dlq_pubsub_publisher" {
-  topic  = google_pubsub_topic.compile_jobs_dlq.name
-  role   = "roles/pubsub.publisher"
-  member = local.pubsub_service_agent
-}
-
-resource "google_pubsub_topic_iam_member" "judge_dlq_pubsub_publisher" {
-  topic  = google_pubsub_topic.judge_jobs_dlq.name
-  role   = "roles/pubsub.publisher"
-  member = local.pubsub_service_agent
-}
-
-resource "google_pubsub_subscription" "compile_jobs" {
-  name                 = "notebook-jobs-compile-worker"
-  topic                = google_pubsub_topic.compile_jobs.name
-  ack_deadline_seconds = 600
-  dead_letter_policy {
-    dead_letter_topic     = google_pubsub_topic.compile_jobs_dlq.id
-    max_delivery_attempts = 5
-  }
-  push_config {
-    push_endpoint = "${google_cloud_run_v2_service.compile.uri}/pubsub"
-    oidc_token {
-      service_account_email = google_service_account.run["pubsub_push"].email
-    }
-  }
-}
-
-resource "google_pubsub_subscription" "judge_jobs" {
-  name                 = "notebook-jobs-judge-worker"
-  topic                = google_pubsub_topic.judge_jobs.name
-  ack_deadline_seconds = 600
-  dead_letter_policy {
-    dead_letter_topic     = google_pubsub_topic.judge_jobs_dlq.id
-    max_delivery_attempts = 5
-  }
-  push_config {
-    push_endpoint = "${google_cloud_run_v2_service.judge.uri}/pubsub"
-    oidc_token {
-      service_account_email = google_service_account.run["pubsub_push"].email
-    }
-  }
-}
-
-# Pub/Sub forwarder must subscribe to the primary subscription to move messages to DLQ.
-resource "google_pubsub_subscription_iam_member" "compile_forwarder_subscriber" {
-  subscription = google_pubsub_subscription.compile_jobs.name
-  role         = "roles/pubsub.subscriber"
-  member       = local.pubsub_service_agent
-}
-
-resource "google_pubsub_subscription_iam_member" "judge_forwarder_subscriber" {
-  subscription = google_pubsub_subscription.judge_jobs.name
-  role         = "roles/pubsub.subscriber"
-  member       = local.pubsub_service_agent
-}
-
-resource "google_pubsub_subscription" "compile_jobs_dlq" {
-  name                 = "notebook-jobs-compile-dlq-core"
-  topic                = google_pubsub_topic.compile_jobs_dlq.name
-  ack_deadline_seconds = 60
-  push_config {
-    push_endpoint = "${google_cloud_run_v2_service.core.uri}/internal/jobs/dead-letter"
-    oidc_token {
-      service_account_email = google_service_account.run["pubsub_push"].email
-      audience              = "engen-core-dead-letter"
-    }
-  }
-}
-
-resource "google_pubsub_subscription" "judge_jobs_dlq" {
-  name                 = "notebook-jobs-judge-dlq-core"
-  topic                = google_pubsub_topic.judge_jobs_dlq.name
-  ack_deadline_seconds = 60
-  push_config {
-    push_endpoint = "${google_cloud_run_v2_service.core.uri}/internal/jobs/dead-letter"
-    oidc_token {
-      service_account_email = google_service_account.run["pubsub_push"].email
-      audience              = "engen-core-dead-letter"
-    }
-  }
-}
+# Secret / run IAM for per-service SAs lives in iam.tf (#47 S3).
 
 resource "google_cloud_run_v2_service" "core" {
   name                = "core"
@@ -274,15 +170,6 @@ resource "google_cloud_run_v2_service" "core" {
         value = "ENGen <engen@msoevex.com>"
       }
       env {
-        name  = "PUBSUB_PUSH_SERVICE_ACCOUNT"
-        value = google_service_account.run["pubsub_push"].email
-      }
-      env {
-        # Must match oidc_token.audience on DLQ push subscriptions (#47 S8).
-        name  = "PUBSUB_OIDC_AUDIENCE"
-        value = "engen-core-dead-letter"
-      }
-      env {
         name  = "CLOUD_TASKS_PROJECT"
         value = var.project_id
       }
@@ -324,7 +211,7 @@ resource "google_cloud_run_v2_service" "core" {
       }
       env {
         name  = "JOB_DISPATCH"
-        value = var.job_dispatch
+        value = "tasks"
       }
       # Deterministic URLs avoid a dependency cycle with the workers' CORE_API_URL.
       dynamic "env" {
@@ -594,7 +481,7 @@ output "collab_url" {
 
 # #47 S4 — ACCEPTED RISK (intentional): public invokers on user-facing HTTP.
 # Security relies on app-layer bearer auth (Better Auth / Core AuthPort / Collab auth).
-# Do NOT grant allUsers on compile or judge — those are Pub/Sub OIDC only (iam.tf).
+# Do NOT grant allUsers on compile, judge, or backup — those are Cloud Tasks OIDC only (iam.tf).
 resource "google_cloud_run_v2_service_iam_member" "website_public" {
   name     = google_cloud_run_v2_service.website.name
   location = google_cloud_run_v2_service.website.location

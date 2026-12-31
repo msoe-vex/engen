@@ -6,7 +6,6 @@ This inventory describes Core mutating routes. Exact fields and limits live in t
 - **Optional JSON:** an omitted body uses defaults; when supplied, JSON must match the route schema. This includes deliberately blank creation and operations where defaults define the same action.
 - **JSON required:** send a JSON body matching the route schema. PATCH bodies must contain at least one property; required fields and business rules are specified by the linked schema and handler.
 - **Binary stream:** raw content is handled separately, subject to body limits and route-specific checks.
-- **Special:** authenticated dead-letter callbacks acknowledge invalid or missing envelopes to prevent endless retries.
 
 `${section}` denotes the organization catalog sections registered by the route loop. This inventory is a snapshot; update it when Core routes or body rules change.
 
@@ -73,7 +72,6 @@ This inventory describes Core mutating routes. Exact fields and limits live in t
 | `POST /internal/jobs/:jobId/complete` | JSON required | [routes/internalJobs.ts](../../services/core/src/routes/internalJobs.ts) |
 | `POST /internal/jobs/:jobId/fail` | JSON required | [routes/internalJobs.ts](../../services/core/src/routes/internalJobs.ts) |
 | `POST /internal/jobs/:jobId/progress` | JSON required | [routes/internalJobs.ts](../../services/core/src/routes/internalJobs.ts) |
-| `POST /internal/jobs/dead-letter` | Special | [routes/internalJobs.ts](../../services/core/src/routes/internalJobs.ts) |
 | `POST /internal/judge/complete` | JSON required | [routes/judge.ts](../../services/core/src/routes/judge.ts) |
 | `POST /internal/judge/failed` | JSON required | [routes/judge.ts](../../services/core/src/routes/judge.ts) |
 | `POST /internal/judge/normalize-complete` | JSON required | [routes/judge.ts](../../services/core/src/routes/judge.ts) |

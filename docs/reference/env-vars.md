@@ -33,15 +33,14 @@ See [`website/.env.example`](../../website/.env.example).
 | `VERTEX_ACCESS_TOKEN` | optional | Vertex bearer; else ADC via `google-auth-library` |
 | `VERTEX_LOCATION` / `VERTEX_MODEL` | `us-central1` / `gemini-2.0-flash-001` | Vertex target |
 | `GCP_PROJECT_ID` | prod project | Vertex project (falls back to `FIREBASE_PROJECT_ID`) |
-| `JOB_DISPATCH` | `pubsub` | `pubsub` \| `http` \| `tasks` \| `none` — Core job wake. Compose sets `http`. Deploys default to `tasks`; the `JOB_DISPATCH` GitHub environment variable overrides that default when set. Cloud Tasks cutover is still unverified ([ADR-008](../architecture/decisions/ADR-008-job-dispatch-evolution.md), [#96](../planning/issues/96-cloud-tasks-http-workers.md)) |
+| `JOB_DISPATCH` | `tasks` | `http` \| `tasks` \| `none` — Core job wake. Compose sets `http`. Deploys set `tasks` ([ADR-013](../architecture/decisions/ADR-013-cloud-tasks-http-workers.md)) |
 | `COMPILE_WORKER_URL` / `JUDGE_WORKER_URL` / `BACKUP_WORKER_URL` | unset | Worker origins for `http`/`tasks` dispatch. Cloud Tasks worker URLs must be HTTPS origins with path `/`. |
 | `CLOUD_TASKS_PROJECT` / `CLOUD_TASKS_LOCATION` / `CLOUD_TASKS_SERVICE_ACCOUNT` | unset | Cloud Tasks project, location, and OIDC service account when `JOB_DISPATCH=tasks` |
 | `CLOUD_TASKS_OIDC_AUDIENCE` | worker URL | Audience on Cloud Tasks OIDC tokens. Production uses `engen-cloud-tasks`. |
 | `CLOUD_TASKS_QUEUE_COMPILE` / `CLOUD_TASKS_QUEUE_JUDGE` / `CLOUD_TASKS_QUEUE_BACKUP` | type name | Optional queue names |
 | `CLOUD_TASKS_DEADLINE_SECONDS` | `600` | Cloud Tasks HTTP deadline |
 | `SCHEDULER_SERVICE_ACCOUNT` / `SCHEDULER_OIDC_AUDIENCE` | unset | Cloud Scheduler identity for `POST /internal/jobs/reconcile-dispatch` |
-| `GOOGLE_CLOUD_PROJECT` / `GCP_PROJECT_ID` | `demo-engineering-notebook` local | Pub/Sub + Vertex project |
-| `PUBSUB_TOPIC_COMPILE` / `PUBSUB_TOPIC_JUDGE` | `notebook-jobs-compile` / `notebook-jobs-judge` | Topic overrides |
+| `GOOGLE_CLOUD_PROJECT` / `GCP_PROJECT_ID` | `demo-engineering-notebook` local | Vertex and Cloud Tasks project |
 | `NOTIFICATION_PROVIDER` | `console` | `console` \| `none` \| `resend` |
 | `NOTIFICATION_LOG_BODY` | unset | Set to `1` only for local development to print console email bodies, which may contain verification links or codes. Ignored in production; unsubscribe tokens are always redacted. |
 | `RESEND_API_KEY` / `RESEND_FROM` | — | Required when provider=`resend` |

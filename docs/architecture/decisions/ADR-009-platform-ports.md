@@ -10,7 +10,7 @@ Core already has thin ports for **auth verify** (`AuthPort`), **blobs** (`Storag
 
 ## Decision
 
-1. **Ports first, adapters second.** Product and route code depend on interfaces; GCP/Firebase are the **default adapters**, not the domain model. Job wake is **Pub/Sub-only** ([ADR-008](./ADR-008-job-dispatch-evolution.md)) — HTTP Core→worker wake is retired.  
+1. **Ports first, adapters second.** Product and route code depend on interfaces; GCP/Firebase are the **default adapters**, not the domain model. Job wake is HTTP locally and Cloud Tasks on deploy ([ADR-013](./ADR-013-cloud-tasks-http-workers.md)).  
 2. **Add `MetadataStore`** — all durable app documents go through it. Firestore is the first adapter. Logical path helpers in `packages/shared` remain IDs, not SDK types.  
 3. **Keep `StoragePort`** as the only blob API; GCS remains the first adapter.  
 4. **Grow identity behind a port** (evolve `AuthPort`): session verify for Core + Collab; client identity adapter for sign-in/reset/verify/link. Roles/grants stay in app metadata, not required IdP custom claims.  

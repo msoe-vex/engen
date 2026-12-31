@@ -11,7 +11,6 @@
     "@engineering-notebook/shared": "file:../../packages/shared",
     "@fastify/cors": "^11.4.3",
     "@google-cloud/logging": "^12.3.1",
-    "@google-cloud/pubsub": "^6.4.1",
     "@google-cloud/storage": "^9.0.0",
     "@google-cloud/tasks": "^7.4.1",
     "fastify": "^5.12.8",
