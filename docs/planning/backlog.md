@@ -12,6 +12,7 @@
 | Issue | Title | Details |
 | --- | --- | --- |
 | [#93](https://github.com/msoe-vex/engen/issues/93) | Audit delayed callbacks and replace timing workarounds | [93-audit-delayed-callbacks.md](./issues/93-audit-delayed-callbacks.md) |
+| [#111](https://github.com/msoe-vex/engen/issues/111) | Notebook contributors as denormalized credit records | [111-notebook-contributor-records.md](./issues/111-notebook-contributor-records.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |
