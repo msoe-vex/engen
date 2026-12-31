@@ -125,7 +125,7 @@ cp .env.example .env.local
 
 ### Async jobs (HTTP)
 
-Compose runs **`compile`**, **`judge`**, and **`backup`** HTTP workers. Core uses `JOB_DISPATCH=http` and POSTs `{ version, jobId, orgId, notebookId, type }` to `POST /internal/jobs/run`. That path is not a durable queue. Core records an outbox row and retries while the job is queued or its lease has expired. Production still uses Pub/Sub until Cloud Tasks cutover — [async-jobs.md](../architecture/async-jobs.md), [ADR-008](../architecture/decisions/ADR-008-job-dispatch-evolution.md).
+Compose runs **`compile`**, **`judge`**, and **`backup`** HTTP workers. Core uses `JOB_DISPATCH=http` and POSTs `{ version, jobId, orgId, notebookId, type }` to `POST /internal/jobs/run`. That path is not a durable queue. Core records an outbox row and retries while the job is queued or its lease has expired. Deploys default to Cloud Tasks — [async-jobs.md](../architecture/async-jobs.md), [ADR-008](../architecture/decisions/ADR-008-job-dispatch-evolution.md).
 
 ```bash
 cd infra && docker compose -f docker-compose.yml up --build firebase gcs core collab compile judge backup website

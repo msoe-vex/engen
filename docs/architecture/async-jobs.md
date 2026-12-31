@@ -1,6 +1,6 @@
 # Async jobs (Core jobs + workers)
 
-**Status:** Compose uses `JOB_DISPATCH=http` and worker `POST /internal/jobs/run`. Production still defaults to Pub/Sub until Cloud Tasks cutover is verified. HTTP receivers exist on compile, judge, and backup. Cutover remains tracked in [#96](../planning/issues/96-cloud-tasks-http-workers.md).
+**Status:** Compose uses `JOB_DISPATCH=http` and worker `POST /internal/jobs/run`. Deploys default to Cloud Tasks; the optional `JOB_DISPATCH` GitHub variable can still select Pub/Sub. HTTP receivers exist on compile, judge, and backup. Cutover verification remains tracked in [#96](../planning/issues/96-cloud-tasks-http-workers.md).
 **ADRs:** [ADR-006](./decisions/ADR-006-compile-job.md), [ADR-007](./decisions/ADR-007-python-langgraph-judge.md), [ADR-008](./decisions/ADR-008-job-dispatch-evolution.md).  
 **Sequences:** [diagrams.md](./diagrams.md).
 
@@ -10,7 +10,7 @@ Long work must not run inside a Core request timeout. Pattern:
 
 1. UI → Core `POST …/jobs` (or `POST …/compile`)  
 2. Core writes durable job doc + optional lock  
-3. `JobDispatchPort` wakes the worker: local HTTP, production Pub/Sub until cutover, or Cloud Tasks after cutover  
+3. `JobDispatchPort` wakes the worker: local HTTP, Cloud Tasks on deploy, or Pub/Sub when the GitHub override is `pubsub`  
 4. The worker claims a Core lease and reports via Core internal APIs + SSE
 
 ```mermaid
@@ -25,8 +25,8 @@ flowchart LR
 
   UI -->|enqueue| Core
   Core --> Disp
-  Disp -->|"Compose HTTP or prod Pub/Sub"| CW
-  Disp -->|"Compose HTTP or prod Pub/Sub"| JW
+  Disp -->|"Compose HTTP or Cloud Tasks"| CW
+  Disp -->|"Compose HTTP or Cloud Tasks"| JW
   Disp -->|"HTTP/Tasks"| BW
   CW --> Core
   JW --> Core
@@ -34,7 +34,7 @@ flowchart LR
   Core --> Store
 ```
 
-## Production Pub/Sub topics (until cutover)
+## Production Pub/Sub topics (kept for rollback)
 
 | Job type | Topic | Worker subscription | Dead-letter topic → Core |
 | --- | --- | --- | --- |
@@ -45,7 +45,7 @@ After **5** failed push attempts, Pub/Sub forwards the message to the DLQ. Core 
 
 Compose: Core `JOB_DISPATCH=http` with `COMPILE_WORKER_URL`, `JUDGE_WORKER_URL`, and `BACKUP_WORKER_URL`. Workers accept `x-internal-secret` locally. Production Cloud Tasks will send a Google OIDC token for `CLOUD_TASKS_SERVICE_ACCOUNT` and audience `CLOUD_TASKS_OIDC_AUDIENCE`.
 
-`JOB_DISPATCH=none` disables wake (tests). `JOB_DISPATCH=http` POSTs the transport-neutral envelope to the worker URLs. `JOB_DISPATCH=tasks` creates Cloud Tasks for the same envelope. Production still defaults to Pub/Sub.
+`JOB_DISPATCH=none` disables wake (tests). `JOB_DISPATCH=http` POSTs the transport-neutral envelope to the worker URLs. `JOB_DISPATCH=tasks` creates Cloud Tasks for the same envelope. Deploys default to `tasks`.
 
 ## Blob IO (workers → Core only)
 

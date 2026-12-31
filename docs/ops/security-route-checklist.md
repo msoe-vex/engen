@@ -16,7 +16,7 @@ Related: [NFR-security](../specs/quality/NFR-security.md), [env-vars](../referen
 | Service | Public invoker | Runtime SA (#47 S3) |
 | --- | --- | --- |
 | website, core, collab | `allUsers` (app-layer auth) | `engen-run-{website,core,collab}` |
-| compile, judge, backup | **No** — Pub/Sub OIDC via `engen-pubsub-push` today; Cloud Tasks OIDC via `engen-cloud-tasks` after cutover | `engen-run-{compile,judge,backup}` |
+| compile, judge, backup | **No** — Cloud Tasks OIDC via `engen-cloud-tasks` on the default deploy path; Pub/Sub OIDC via `engen-pubsub-push` remains for rollback | `engen-run-{compile,judge,backup}` |
 
 See also [xss-csp-tiptap-audit](./xss-csp-tiptap-audit.md) (S5 accepted residual) and [async-jobs](../architecture/async-jobs.md) (S8 DLQ → failJob).
 

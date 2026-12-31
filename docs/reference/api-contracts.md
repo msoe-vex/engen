@@ -205,7 +205,7 @@ Firestore: `organizations/{orgId}/notebooks/{notebookId}/jobs/{jobId}` (+ `jobLo
 - `POST …/backup/export` — enqueue `backup.export` when dispatch supports it; otherwise `503`. `GET …/backup/export/:jobId` returns a short-lived download URL for the requester after success.
 - `POST …/backup/import` — upload a new-format ZIP and enqueue `backup.import` when dispatch supports it; otherwise `503`. The worker validates the whole archive before writing. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged. Destination entries absent from the archive are kept. PDFs, generated source, shares, and access rules are ignored. Legacy ZIPs stay on the website importer.
 
-**Dispatch:** `JOB_DISPATCH=pubsub` (production default) | `http` | `tasks` | `none`. Compose uses `http`. Pub/Sub publishes `{ jobId, type, orgId, notebookId, payload }` to `notebook-jobs-compile` / `notebook-jobs-judge`. HTTP and Tasks send `{ version, jobId, orgId, notebookId, type }` to `POST /internal/jobs/run` on the worker. Workers accept `x-internal-secret` or a Cloud Tasks OIDC bearer token.
+**Dispatch:** `JOB_DISPATCH=pubsub` | `http` | `tasks` (deploy default) | `none`. Compose uses `http`. Pub/Sub publishes `{ jobId, type, orgId, notebookId, payload }` to `notebook-jobs-compile` / `notebook-jobs-judge`. HTTP and Tasks send `{ version, jobId, orgId, notebookId, type }` to `POST /internal/jobs/run` on the worker. Workers accept `x-internal-secret` or a Cloud Tasks OIDC bearer token.
 
 Internal generic (header `x-internal-secret`):
 

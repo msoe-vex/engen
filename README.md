@@ -1,6 +1,6 @@
 # Engineering Notebook Editor (ENGen)
 
-Cloud-native collaborative engineering notebook built with a microservices architecture on **Google Cloud Run**: **Next.js + Better Auth** (`website`), **Fastify REST/SSE API** (`core`), **Hocuspocus/Yjs WebSocket** (`collab`), **LuaLaTeX PDF worker** (`compile`), **AI Rubric Judge worker** (`judge`), and **backup worker** (`backup`), backed by **Firestore**, **Cloud Storage**, and **Resend**. Production job wake still uses Cloud Pub/Sub until Cloud Tasks cutover.
+Cloud-native collaborative engineering notebook built with a microservices architecture on **Google Cloud Run**: **Next.js + Better Auth** (`website`), **Fastify REST/SSE API** (`core`), **Hocuspocus/Yjs WebSocket** (`collab`), **LuaLaTeX PDF worker** (`compile`), **AI Rubric Judge worker** (`judge`), and **backup worker** (`backup`), backed by **Firestore**, **Cloud Storage**, and **Resend**. Production job wake defaults to Cloud Tasks.
 
 Live deployment: **https://engen.msoevex.com** · **[Final Project Report](docs/report.md)**
 

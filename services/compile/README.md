@@ -23,7 +23,7 @@ See [ADR-006](../../docs/02-architecture/decisions/ADR-006-compile-job.md) and [
 
 | `COMPILE_MODE` | Behavior |
 | --- | --- |
-| `server` (default) | HTTP health on `:8090`, `POST /internal/jobs/run` for HTTP/Tasks delivery, and production `/pubsub` until cutover |
+| `server` (default) | HTTP health on `:8090`, `POST /internal/jobs/run` for HTTP/Tasks delivery, and `/pubsub` for Pub/Sub rollback |
 | `job` | One-shot CLI — Cloud Run Job / `docker compose run` |
 
 ## Local (wired to UI)
