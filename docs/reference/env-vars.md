@@ -33,7 +33,7 @@ See [`website/.env.example`](../../website/.env.example).
 | `VERTEX_ACCESS_TOKEN` | optional | Vertex bearer; else ADC via `google-auth-library` |
 | `VERTEX_LOCATION` / `VERTEX_MODEL` | `us-central1` / `gemini-2.0-flash-001` | Vertex target |
 | `GCP_PROJECT_ID` | prod project | Vertex project (falls back to `FIREBASE_PROJECT_ID`) |
-| `JOB_DISPATCH` | `pubsub` | `pubsub` \| `http` \| `tasks` \| `none` — Core job wake. Compose sets `http`; deploys take it from the `JOB_DISPATCH` GitHub variable. Production default remains Pub/Sub until Cloud Tasks cutover is verified ([ADR-008](../architecture/decisions/ADR-008-job-dispatch-evolution.md), [#96](../planning/issues/96-cloud-tasks-http-workers.md)) |
+| `JOB_DISPATCH` | `pubsub` | `pubsub` \| `http` \| `tasks` \| `none` — Core job wake. Compose sets `http`. Deploys default to `tasks`; the `JOB_DISPATCH` GitHub environment variable overrides that default when set. Cloud Tasks cutover is still unverified ([ADR-008](../architecture/decisions/ADR-008-job-dispatch-evolution.md), [#96](../planning/issues/96-cloud-tasks-http-workers.md)) |
 | `COMPILE_WORKER_URL` / `JUDGE_WORKER_URL` / `BACKUP_WORKER_URL` | unset | Worker origins for `http`/`tasks` dispatch. Cloud Tasks worker URLs must be HTTPS origins with path `/`. |
 | `CLOUD_TASKS_PROJECT` / `CLOUD_TASKS_LOCATION` / `CLOUD_TASKS_SERVICE_ACCOUNT` | unset | Cloud Tasks project, location, and OIDC service account when `JOB_DISPATCH=tasks` |
 | `CLOUD_TASKS_OIDC_AUDIENCE` | worker URL | Audience on Cloud Tasks OIDC tokens. Production uses `engen-cloud-tasks`. |

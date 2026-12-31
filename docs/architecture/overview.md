@@ -1,9 +1,9 @@
 # Architecture overview
 
 **Live storage (current adapters):** Firestore + GCS on GCP. **Realtime:** Hocuspocus/Yjs.  
-**Ports:** `AuthPort`, `StoragePort` (GCS adapter; object keys via `gcsKeys`), `JobDispatchPort` (production Pub/Sub default; Compose HTTP; Cloud Tasks prepared), `NotificationPort` (console/Resend), `MetadataStore` (Core business routes) — [ADR-009](./decisions/ADR-009-platform-ports.md). Collab auth/ACL via Core `/internal/collab/authorize`; workers read/write blobs via Core `/internal/storage/object` (never the storage SDK).  
+**Ports:** `AuthPort`, `StoragePort` (GCS adapter; object keys via `gcsKeys`), `JobDispatchPort` (deploy Cloud Tasks default; Compose HTTP; Pub/Sub rollback), `NotificationPort` (console/Resend), `MetadataStore` (Core business routes) — [ADR-009](./decisions/ADR-009-platform-ports.md). Collab auth/ACL via Core `/internal/collab/authorize`; workers read/write blobs via Core `/internal/storage/object` (never the storage SDK).  
 
-**Async jobs:** Core durable jobs + `compile` / `judge` / `backup` workers. Compose uses HTTP dispatch. Production remains Pub/Sub until Cloud Tasks cutover — [ADR-006](./decisions/ADR-006-compile-job.md), [ADR-008](./decisions/ADR-008-job-dispatch-evolution.md), [async-jobs.md](./async-jobs.md).  
+**Async jobs:** Core durable jobs + `compile` / `judge` / `backup` workers. Compose uses HTTP dispatch. Deploys default to Cloud Tasks — [ADR-006](./decisions/ADR-006-compile-job.md), [ADR-008](./decisions/ADR-008-job-dispatch-evolution.md), [async-jobs.md](./async-jobs.md).  
 **Not used for sync:** GitHub, local FS as live backends (ZIP backup only; LWW — [ADR-001](./decisions/ADR-001-gcp-only-sync.md), [ADR-002](./decisions/ADR-002-zip-lww-backup.md)). One adapter set per deployment (no dual-write).
 
 **Diagrams (system + sequences):** [diagrams.md](./diagrams.md)

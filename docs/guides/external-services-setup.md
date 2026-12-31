@@ -23,8 +23,8 @@ To keep idle hosting costs at **$0/month**, all 6 services run on **Cloud Run** 
 1. **Artifact Registry:** Docker repository storing container images for all 6 services.
 2. **Firestore (Native mode):** Primary metadata store (`user`, `session`, `account`, `org`, `notebook`, `entry`, etc.).
 3. **Cloud Storage (GCS):** Private bucket for TipTap JSON documents, Yjs snapshots, image assets, compiled PDFs, and rubric sources.
-4. **Pub/Sub:** Topics and push subscriptions (`notebook-jobs-compile` and `notebook-jobs-judge`) remain the production wake path until Cloud Tasks cutover.
-5. **Cloud Tasks / Scheduler:** Queues `compile`, `judge`, and `backup`, plus a minutely outbox reconcile job that exists only when `JOB_DISPATCH=tasks`. Core still defaults to Pub/Sub.
+4. **Pub/Sub:** Topics and push subscriptions (`notebook-jobs-compile` and `notebook-jobs-judge`) stay in place for rollback until Cloud Tasks cutover is verified.
+5. **Cloud Tasks / Scheduler:** Queues `compile`, `judge`, and `backup`, plus a minutely outbox reconcile job that exists when deploys use `JOB_DISPATCH=tasks`.
 6. **Secret Manager:** One app secret (`engen-app-secrets`) holding a JSON object of discrete env keys. CI assembles it from separate GitHub Environment secrets via `scripts/cd/sync-engen-app-secrets.sh` (no manual GCP console entry). Core also creates short-lived `judge-job-*` secrets for BYOK on the HTTP/Tasks path. An IAM condition limits Core to that prefix.
 
 ---
@@ -155,7 +155,7 @@ We use **GitHub Environments (`dev` and `prod`)** as the single source of truth 
 | `OAUTH_GITHUB_CLIENT_ID` | `...` | GitHub OAuth Client ID |
 | `DISCORD_CLIENT_ID` | `...` | Discord OAuth Client ID |
 | `LINKEDIN_CLIENT_ID` | `...` | LinkedIn OAuth Client ID |
-| `JOB_DISPATCH` | `pubsub` | Job wake path, `pubsub` (default) or `tasks`. See the [cutover runbook](../ops/runbooks/job-dispatch-cutover.md) |
+| `JOB_DISPATCH` | unset (`tasks`) | Optional override: `pubsub` or `tasks`. Unset deploys use Cloud Tasks. See the [cutover runbook](../ops/runbooks/job-dispatch-cutover.md) |
 
 ---
 

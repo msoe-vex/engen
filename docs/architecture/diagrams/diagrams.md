@@ -42,8 +42,8 @@ flowchart LR
   Web -.->|"BYOK GenAI<br/>(browser → provider)"| ExtLLM["OpenAI / Anthropic / Gemini"]
 
   Collab -->|"/internal/collab/*"| Core
-  Core -->|"Compose HTTP /internal/jobs/run<br/>Prod Pub/Sub until cutover"| Compile
-  Core -->|"Compose HTTP /internal/jobs/run<br/>Prod Pub/Sub until cutover"| Judge
+  Core -->|"Compose HTTP /internal/jobs/run<br/>Deploy Cloud Tasks"| Compile
+  Core -->|"Compose HTTP /internal/jobs/run<br/>Deploy Cloud Tasks"| Judge
   Core -->|"HTTP/Tasks /internal/jobs/run"| Backup
   Compile -->|"snapshot, storage,<br/>export, progress"| Core
   Judge -->|"rubric, snapshot,<br/>storage, AI, progress"| Core
@@ -271,8 +271,8 @@ flowchart LR
   Core --> Jobs["Firestore jobs/{id}"]
   Core --> Port["JobDispatchPort"]
   Port -->|"Compose http"| HTTP["HttpJobDispatch"]
-  Port -->|"prod pubsub"| Pub["PubSubJobDispatch"]
-  Port -->|"cutover tasks"| Tasks["CloudTasksJobDispatch"]
+  Port -->|"rollback pubsub"| Pub["PubSubJobDispatch"]
+  Port -->|"deploy tasks"| Tasks["CloudTasksJobDispatch"]
   HTTP -->|"POST /internal/jobs/run"| Compile
   HTTP -->|"POST /internal/jobs/run"| Judge
   HTTP -->|"POST /internal/jobs/run"| Backup

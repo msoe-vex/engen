@@ -14,7 +14,7 @@ Server-side rubric normalize + LangGraph scoring (`job type: judge`). See [ADR-0
 | --- | --- | --- |
 | `GET` | `/health` | `{ status, service, runtime }` |
 | `POST` | `/internal/jobs/run` | `{ version, jobId, orgId, notebookId, type }` — claim lease, fetch payload from Core |
-| `POST` | `/pubsub` | Production Pub/Sub push until Cloud Tasks cutover |
+| `POST` | `/pubsub` | Pub/Sub push, kept for rollback |
 
 ## Env
 
