@@ -10,7 +10,7 @@ import { trashEntries } from "@/lib/notebook/trashItems";
 /** Common entry actions for the explorer, calendar, and editor. */
 export function useEntryActions() {
   const router = useRouter();
-  const { orgId, notebookId, entries, isArchived, refresh, setError, showPrompt, showMoveEntry } = useNotebookWorkspace();
+  const { orgId, notebookId, entries, isArchived, refresh, setError, showPrompt, showMoveEntry, showExport } = useNotebookWorkspace();
   const basePath = `/org/${orgId}/notebook/${notebookId}`;
 
   return (id: string, options?: { omitOpen?: boolean }) => {
@@ -45,6 +45,7 @@ export function useEntryActions() {
         })();
       },
       onMove: () => showMoveEntry(id),
+      onExport: entry && !entry.deletedAt ? () => showExport({ entryIds: [id], folderIds: [] }) : undefined,
       onTrash: () => {
         void trashEntries(orgId, notebookId, [{ id, title }], refresh, setError).then((deleted) => {
           if (deleted.includes(id) && window.location.pathname === `${basePath}/entry/${id}`) router.push(basePath);

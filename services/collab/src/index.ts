@@ -106,6 +106,7 @@ async function flushDocument(documentName: string, document: Y.Doc) {
     orgId: parsed.orgId,
     notebookId: parsed.notebookId,
     entryId: parsed.entryId,
+    ...(parsed.generation ? { generation: parsed.generation } : {}),
     yjsBase64: Buffer.from(yjsUpdate).toString("base64"),
     leaseToken: activeLease(),
     sequence: ++sequence,
@@ -116,6 +117,11 @@ async function flushDocument(documentName: string, document: Y.Doc) {
     headers: { ...internalHeaders(), "content-type": "application/json" },
     body: JSON.stringify(payload),
   });
+  // An import replaced this entry; its editors reconnect to a new document.
+  if (res.status === 410) {
+    server.hocuspocus.closeConnections(documentName);
+    return;
+  }
   if (!res.ok) {
     if (res.status === 409) stopAfterLeaseLoss();
     throw new Error(`collab flush failed: ${res.status} ${await res.text()}`);
@@ -130,6 +136,7 @@ async function loadYjsFromCore(documentName: string, document: Y.Doc) {
   url.searchParams.set("orgId", parsed.orgId);
   url.searchParams.set("notebookId", parsed.notebookId);
   url.searchParams.set("entryId", parsed.entryId);
+  if (parsed.generation) url.searchParams.set("generation", parsed.generation);
 
   const res = await fetch(url, { headers: internalHeaders() });
   if (res.status === 404) return; // first open — no blob yet

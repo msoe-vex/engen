@@ -1,5 +1,6 @@
 import type { NotebookSummary } from "@engineering-notebook/shared";
 import type { AssetSummary } from "@/lib/api/api";
+import type { BackupSelection } from "@/lib/export/backup";
 
 export type EntryMeta = {
   title: string;
@@ -24,6 +25,8 @@ export type EntryMeta = {
   deletedAt?: string | null;
   openCommentCount?: number;
   commentCount?: number;
+  /** Set when an import replaced the body. */
+  contentGeneration?: string;
 };
 
 export function isEntryTrashed(entry: { deletedAt?: string | null } | null | undefined): boolean {
@@ -69,6 +72,7 @@ export type NotebookWorkspaceState = {
     allowEmpty?: boolean
   ) => void;
   showMoveEntry: (entryId: string) => void;
+  showExport: (selection: BackupSelection) => void;
   /** Viewport below `md` — mobile shell (drawer explorer, no split). */
   isNarrowViewport?: boolean;
   /** Open the entry-list drawer while an entry is open (phone). */

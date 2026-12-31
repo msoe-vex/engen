@@ -40,9 +40,9 @@ All Firestore collections and document paths are **strictly singular** across th
 | `notebook/{id}/asset/{assetId}` | Notebook asset metadata | `contentType`, `byteSize`, `gcsPath`, `createdBy`, `usedBy[]` |
 | `notebook/{id}/rubric/{rubricId}` | Competition rubrics | `name`, `matrix?`, `status`, `sourceGcsPath?`, `deletedAt?` |
 | `notebook/{id}/judgment/{judgmentId}` | Judge grades | `rubricId`, `matrix`, `categories[]`, `totalPoints`, `totalMaxPoints`, `summary`, `status`, `deletedAt?` |
-| `notebook/{id}/job/{jobId}` | Async jobs | `type` (`compile`\|`judge`\|`backup.export`\|`backup.import`), `status`, `payload`, `result?`, `leaseRequired?`, `leaseId?`, `leaseExpiresAt?` |
+| `notebook/{id}/job/{jobId}` | Async jobs | `type` (`compile`\|`judge`\|`backup.export`\|`backup.import`), `status`, `payload`, `result?`, `leaseRequired?`, `leaseId?`, `leaseExpiresAt?`, `consumed?` (backup preview) |
 | `jobDispatchOutbox/{jobId}` | HTTP/Tasks dispatch intent until the job is terminal | Envelope fields, `attempts`, `nextAttemptAt`, `claimId?` |
-| `notebook/{id}/compileExport/{exportId}` | Compiled export metadata | Export status, format, GCS PDF path, `deletedAt?` |
+| `notebook/{id}/compileExport/{exportId}` | Compiled export metadata | Export status, format, GCS PDF path, `deletedAt?`, and for restored backups `imported?`, `sourceId?`, `sha256?` |
 | `notebook/{id}/shareLink/{linkId}` | Public share links | `token`, `role`, `accessMode`, `expiresAt` |
 
 ### Notebook summary (`NotebookSummary`)
@@ -75,7 +75,7 @@ hidden?                   // omit from PDF compile; still listed in explorer
 tags?                     // [{ key, name }]; keys are NFKC, trimmed, case-insensitive
 resources?, references?, assetIds?
 isValid?, validationErrors?
-tipTapGcsPath, tipTapRev, yjsGcsPath, yjsRev
+tipTapGcsPath, tipTapRev, yjsGcsPath, yjsRev, contentGeneration
 deletedAt?                // soft-delete (Trash); omit/null when live
 openCommentCount?         // denorm unresolved threads
 commentCount?             // denorm all threads
@@ -109,9 +109,10 @@ Keys are plain strings built by [`gcsKeys`](../../packages/shared/src/paths.ts) 
 | Org asset | `org/{orgId}/asset/{assetId}/compressed` |
 | Export PDF | `org/{orgId}/notebook/{notebookId}/export/{exportId}.pdf` (compile worker writes `latest` via Core) |
 | Compile staging PDF | `job-artifacts/compile/{orgId}/{notebookId}/{jobId}.pdf` (unpublished; deleted after promotion, failure, or notebook purge) |
+| Backup archives | `backup-jobs/{orgId}/{notebookId}/…` (deleted after 2 days) |
 | Rubric source | `org/{orgId}/notebook/{notebookId}/rubric/{rubricId}/source{ext}` |
 
-Collab room name: `org:{orgId}:notebook:{notebookId}:entry:{entryId}`.
+Collab room name: `org:{orgId}:notebook:{notebookId}:entry:{entryId}`, plus `:gen:{contentGeneration}` after an import replaces the entry.
 
 ### Naming: three “team” concepts
 

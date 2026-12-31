@@ -11,5 +11,6 @@ export async function assertWorkerCreatorAccess(where: JobLocation, job: Noteboo
   const isAdmin = profile?.platformRole === "service_admin" || job.createdBy === process.env.SERVICE_ADMIN_UID ||
     (process.env.NODE_ENV !== "production" && job.createdBy === "service-admin");
   const { notebook } = await assertNotebookAccess({ uid: job.createdBy, ...(isAdmin ? { platformRole: "service_admin" as const } : {}) }, where.orgId, where.notebookId);
-  assertNotebookNotArchived(notebook);
+  // Exporting only reads, so archived notebooks can still be backed up.
+  if (job.type !== "backup.export") assertNotebookNotArchived(notebook);
 }

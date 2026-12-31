@@ -9,9 +9,10 @@ import { cloudApi, collabWsUrl } from "@/lib/api/api";
 import { analyzeEntryContent } from "@/lib/workspace/entryQuality";
 import RichTextArea from "@/components/editor/RichTextArea";
 import { NotebookFormatToolbar, insertBlock } from "@/components/editor/NotebookFormatToolbar";
-import { Button, Skeleton, SkeletonLines } from "@/components/ui";
+import { Button, EmptyState, Skeleton, SkeletonLines } from "@/components/ui";
 import type { TipTapNode } from "@/lib/notebook/metadata";
-import type { ProjectPhase } from "@engineering-notebook/shared";
+import { parseCollabDocName, type ProjectPhase } from "@engineering-notebook/shared";
+import { collabFragment, seedCollabDoc } from "@/lib/editor/seedCollabDoc";
 import { showNotification } from "@/components/overlays/Notification";
 import { getDevToken, peekSession } from "@/lib/auth/client";
 import { compressImageToJpeg, convertSvgToPng } from "@/lib/utils";
@@ -69,13 +70,37 @@ export function CollaborativeEntryEditor({
   getToken,
   onDocChange,
 }: Props) {
-  const { orgId, notebookId, entries, notebookSummary, isArchived } = useNotebookWorkspace();
+  const { orgId, notebookId, entries, notebookSummary, isArchived, refresh } = useNotebookWorkspace();
+  const generation = parseCollabDocName(documentName)?.generation ?? "";
   const [status, setStatus] = useState("connecting");
   const [ydoc] = useState(() => new Y.Doc());
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   /** TipTap must not bind until Yjs has synced — otherwise an empty local fragment races the load. */
   const [synced, setSynced] = useState(false);
   const [editor, setEditor] = useState<TiptapEditor | null>(null);
+  /** Stored content for a document nobody has opened yet (imported, duplicated, or from a template). */
+  const seedRef = useRef<TipTapNode | null>(null);
+  const [seedFailed, setSeedFailed] = useState(false);
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
+
+  // Seed before `editor` is set, so the mirror below never saves an empty body.
+  const handleEditorInit = useCallback((next: TiptapEditor) => {
+    // Outside the effect, because seeding renders node views synchronously.
+    setTimeout(() => {
+      if (next.isDestroyed) return;
+      try {
+        seedCollabDoc(ydoc, next.schema, seedRef.current);
+        seedRef.current = null;
+        setEditor(next);
+      } catch (err) {
+        console.warn("Could not load entry content", err);
+        setSeedFailed(true);
+      }
+    });
+  }, [ydoc]);
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const getTokenRef = useRef(getToken);
   const editorRef = useRef<TiptapEditor | null>(null);
@@ -114,6 +139,21 @@ export function CollaborativeEntryEditor({
       const identity = editorPresenceIdentity(authUser, getDevToken());
       const localColor = colorForId(identity.id || identity.name);
 
+      const onReady = async () => {
+        try {
+          if (!collabFragment(ydoc).length) {
+            seedRef.current = (await cloudApi.getEntryContent(orgId, notebookId, entryId).catch((err: { status?: number }) => {
+              if (err.status === 404) return null;
+              throw err;
+            })) as TipTapNode | null;
+          }
+          if (!cancelled) setSynced(true);
+        } catch (err) {
+          console.warn("Could not fetch entry content", err);
+          if (!cancelled) setSeedFailed(true);
+        }
+      };
+
       setSynced(false);
       p = new HocuspocusProvider({
         url: collabWsUrl(),
@@ -126,12 +166,15 @@ export function CollaborativeEntryEditor({
         },
         onSynced: ({ state }) => {
           if (cancelled) return;
-          setSynced(Boolean(state));
+          if (state) void onReady();
+          else setSynced(false);
         },
         onAuthenticationFailed: ({ reason }) => {
           console.warn("Collab auth failed", reason);
           setStatus("disconnected");
           patchEditorChrome({ connection: "offline" });
+          // Picks up a new generation if an import replaced this entry.
+          refreshRef.current();
         },
         onAwarenessChange: ({ states }) => {
           const next: PresenceUser[] = [];
@@ -180,7 +223,7 @@ export function CollaborativeEntryEditor({
       providerRef.current = p;
       setProvider(p);
       // Provider may already be synced (cached room) before onSynced fires.
-      if (p.synced) setSynced(true);
+      if (p.synced) void onReady();
     })();
 
     return () => {
@@ -193,7 +236,7 @@ export function CollaborativeEntryEditor({
       lastTipTapMirrorRef.current = "";
       patchEditorChrome({ connection: null, peers: [], onReconnect: null });
     };
-  }, [documentName, ydoc]);
+  }, [documentName, ydoc, orgId, notebookId, entryId]);
 
   const entriesRef = useRef(entries);
   const phasesRef = useRef(notebookSummary?.phases);
@@ -249,8 +292,11 @@ export function CollaborativeEntryEditor({
         if (tipTapPayload !== lastTipTapMirrorRef.current) {
           lastTipTapMirrorRef.current = tipTapPayload;
           void cloudApi
-            .putEntryContent(orgId, notebookId, entryId, doc)
-            .catch((err) => console.warn("Entry TipTap mirror failed", err));
+            .putEntryContent(orgId, notebookId, entryId, doc, generation)
+            .catch((err) => {
+              console.warn("Entry TipTap mirror failed", err);
+              if (err?.status === 410) refreshRef.current();
+            });
         }
         const result = analyzeEntryContent(
           entryId,
@@ -292,7 +338,7 @@ export function CollaborativeEntryEditor({
       if (timer) clearTimeout(timer);
       editor.off("update", schedule);
     };
-  }, [editor, synced, entryId, metaFingerprint, orgId, notebookId]);
+  }, [editor, synced, entryId, metaFingerprint, orgId, notebookId, generation]);
 
   const linkAssetToEntry = useCallback(
     async (assetId: string) => {
@@ -403,6 +449,15 @@ export function CollaborativeEntryEditor({
     input.click();
   }, [editor, uploadImageBytes]);
 
+  if (seedFailed) {
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <EmptyState title="Couldn’t load this entry" description="Its saved content is unchanged. Reload the page to try again."
+          action={<Button onClick={() => window.location.reload()}>Reload</Button>} />
+      </div>
+    );
+  }
+
   if (!provider || !synced) {
     return (
       <div
@@ -474,7 +529,7 @@ export function CollaborativeEntryEditor({
             collaborationDoc={ydoc}
             collaborationProvider={provider}
             collaborationUser={localUser || undefined}
-            onEditorInit={setEditor}
+            onEditorInit={handleEditorInit}
             onImageUpload={(path) => {
               void (async () => {
                 try {

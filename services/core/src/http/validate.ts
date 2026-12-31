@@ -161,6 +161,16 @@ export const compileSettingsSchema = { type: "object", properties: {
 export const jobCreateSchema = { type: "object", required: ["type"], properties: {
   type: { type: "string", minLength: 1, maxLength: 128 }, resourceKey: { type: "string", maxLength: 500 }, payload: { type: "object" },
 }, additionalProperties: false };
+const backupIds = (maxItems: number) => ({ type: "array", maxItems, items: { type: "string", pattern: "^[a-zA-Z0-9_-]{1,128}$" } });
+export const backupExportSchema = { type: "object", properties: {
+  scope: { enum: ["full", "entries", "settings"] }, entryIds: backupIds(10_000), folderIds: backupIds(10_000),
+  includePublications: { type: "boolean" }, includeSource: { type: "boolean" },
+}, additionalProperties: false };
+export const backupUploadSchema = { type: "object", required: ["byteSize"], properties: { byteSize: { type: "integer", minimum: 1, maximum: 1024 * 1024 * 1024 } }, additionalProperties: false };
+export const backupPreviewSchema = { type: "object", required: ["uploadId"], properties: { uploadId: { type: "string", format: "uuid" } }, additionalProperties: false };
+export const backupImportSchema = { type: "object", properties: {
+  mode: { enum: ["all", "entries"] }, conflict: { enum: ["copy", "replace", "skip"] }, publicationIds: backupIds(10),
+}, additionalProperties: false };
 export const trashedQuerySchema = { type: "object", properties: { trashed: { type: "string", maxLength: 16 } }, additionalProperties: false };
 export const shareLinkQuerySchema = { type: "object", properties: { includeRevoked: { type: "string", maxLength: 16 } }, additionalProperties: false };
 export const rubricUploadQuerySchema = { type: "object", properties: { name: { type: "string", maxLength: 500 } }, additionalProperties: false };
@@ -186,7 +196,8 @@ const workerProperties = {
   type: { enum: ["compile", "judge", "backup.export", "backup.import"] },
   status: { type: "string", maxLength: 4000 }, stage: { type: "string", maxLength: 500 },
   detail: { type: "string", maxLength: 20000 }, error: { type: "string", maxLength: 20000 },
-  progress: { type: "number" }, result: { type: "object" },
+  transfer: { enum: ["read-archive", "write-archive", "finish-archive", "write-pdf"] },
+  progress: { type: "number" }, result: { type: "object" }, generation: { type: "string", maxLength: 128 },
 };
 export function workerSchema(required: string[], allowed: Array<keyof typeof workerProperties>) {
   return { type: "object", required, properties: Object.fromEntries(allowed.map((key) => [key, workerProperties[key]])), additionalProperties: false };

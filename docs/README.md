@@ -1,7 +1,7 @@
 # Documentation
 
 Cloud engineering notebook: Better Auth (Passkeys, MFA, Social OAuth), Firestore + GCS, Hocuspocus/Yjs on Cloud Run.  
-**One live storage path (GCP).** ZIP is backup (LWW), not sync.
+**One live storage path (GCP).** ZIP is backup, not sync.
 
 ## Start here by audience
 
@@ -16,7 +16,7 @@ Cloud engineering notebook: Better Auth (Passkeys, MFA, Social OAuth), Firestore
 | Folder | Purpose |
 | --- | --- |
 | [guides/](./guides/) | Step-by-step how-tos (local dev, external services, smoke tests, onboarding) |
-| [reference/](./reference/) | Exact contracts synced with code (`api-contracts.md`, `schema.md`, `env-vars.md`) |
+| [reference/](./reference/) | Exact contracts synced with code (`api-contracts.md`, `schema.md`, `env-vars.md`, `backup-archive.md`) |
 | [architecture/](./architecture/) | System design, tenancy/ACL, realtime, async jobs, and ADRs |
 | [specs/](./specs/) | Active feature (`FR-*`) and quality (`NFR-*`) specifications |
 | [ops/](./ops/) | Monitoring, security checklists, incident runbooks, closed audit records ([#47](./ops/security-audit-47.md), [#48](./ops/privacy-audit-48.md)) |

@@ -64,9 +64,13 @@ Core reserves a job and its single-flight lock in one transaction. Progress and 
 
 Outbox jobs are marked `leaseRequired`. Unleased callbacks cannot complete, fail, or publish those jobs. Compile PDFs are written to `job-artifacts/compile/{orgId}/{notebookId}/{jobId}.pdf` first. Core rechecks the requester's notebook access, the current lease, and lock ownership, then promotes the file to `export/latest.pdf` and completes the job. A failed, cancelled, stale, or unauthorized write deletes the staging object and leaves the previous preview in place. User-facing signed URLs are issued only for published export keys, never for staging objects. Because `latest.pdf` is reused, an already-issued preview URL stays valid until it expires and may observe the bytes from a later successful promotion. Saved-version URLs remain bound to immutable version keys.
 
+Judge BYOK credentials never appear in the job record or the delivery envelope; the job keeps only an expiry time. Core stores each credential in an expiring Secret Manager secret named `judge-job-{jobId}`, and IAM limits Core's read, write, and delete access to that prefix. The worker fetches it through `POST /internal/jobs/credentials` while holding the lease. Core tries to delete it after a terminal outcome, with expiry as the backstop. An expired or missing credential fails the job and asks the user to resubmit.
+
 Judge keeps model settings and user-provided credentials in task-local context, so concurrent asynchronous jobs cannot overwrite one another's inference settings. The context is cleared when a job finishes.
 
 Each worker stops after 540 seconds of work and records a terminal failure, leaving a minute of the 600-second Cloud Run and Cloud Tasks limit. On backup, final publication is not interrupted.
+
+Backup is the only path for ZIP import and export. Import takes two `backup.import` jobs: a `preview` job per user, then an `apply` job that holds the notebook lock. The browser uploads the archive to a signed URL, and the worker moves archives and PDFs through signed URLs from `/internal/backup/transfer`, so they avoid Cloud Run's 32 MiB limit. Local storage sends them through Core instead. Archives live under `backup-jobs/` and expire after two days. Export is allowed on archived notebooks. The website polls job progress for up to 11 minutes. See the [backup archive format](../reference/backup-archive.md).
 
 HTTP receivers claim a lease, renew it while working, and return success only after Core stores a terminal outcome. Duplicate delivery of a finished job returns success without repeating work. A busy lease returns 409 so the caller can retry.
 

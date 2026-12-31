@@ -22,7 +22,7 @@ Manual acceptance checks aligned with [01-requirements](../01-requirements/).
 | Schedule | Drag entry to another day → persists; day cells same height in month view (cards scroll inside cell) |
 | Compile | Compile → PDF downloadable; new version in exports list |
 | Split LaTeX | Entry **Split** / **LaTeX** updates while typing |
-| ZIP | Export → import → entries + images restored; toast on success/fail |
+| ZIP | Export → import preview → import → entries + images restored in the editor; loading dialog and progress toast, then success/fail |
 | Prefs | Second browser: theme/authors apply; keys still local |
 | Judge | Normalize rubric + run score with notebook access; past grades list |
 | Restricted | Share / Settings: restrict notebook → user without grant cannot open |

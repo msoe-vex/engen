@@ -6,9 +6,11 @@ import { GripVertical, Trash2, Image as ImageIcon, Upload, Loader2 } from "lucid
 import { generateResourceCaption, generateResourceTitle, type ResourceForAI } from "@/lib/genai";
 import { events, EventNames } from "@/lib/events";
 
-import { compressImageToJpeg, hashContent, getExtensionFromDataUrl, getMimeTypeFromExtension } from "@/lib/utils";
+import { compressImageToJpeg, hashContent, getExtensionFromDataUrl } from "@/lib/utils";
 import { ASSETS_COMPRESSED_DIR, ASSETS_ORIGINAL_DIR } from "@/lib/constants";
 import { workspaceState } from "@/lib/workspace/workspaceState";
+import { cloudApi } from "@/lib/api/api";
+import { useOptionalNotebookWorkspace } from "@/components/notebook/NotebookWorkspaceContext";
 import { NodeViewInput } from "./NodeViewInput";
 import GenerateButton from "../ui/GenerateButton";
 import { patchNodeViewAttrs } from "./patchNodeViewAttrs";
@@ -20,6 +22,9 @@ const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, dbName, o
   const [dragEnabled, setDragEnabled] = useState(false);
   const [, setIsResizing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const workspace = useOptionalNotebookWorkspace();
+  const orgId = workspace?.orgId;
+  const notebookId = workspace?.notebookId;
   const fileInputId = `replace-image-${node.attrs.id}`;
 
   useEffect(() => {
@@ -48,6 +53,11 @@ const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, dbName, o
     if (!isVisible) return;
     let active = true;
     const load = async () => {
+      if (isDataUrl) {
+        setResolvedSrc(node.attrs.src);
+        setIsLoading(false);
+        return;
+      }
       const targetPath = (node.attrs.filePath as string) || (node.attrs.src as string) || "";
       if (!targetPath) {
         if (active) setIsLoading(false);
@@ -62,43 +72,33 @@ const ImageNodeView = ({ node, selected, updateAttributes, deleteNode, dbName, o
         return;
       }
 
+      let src = workspaceState.assetCache.get(targetPath) || "";
       try {
-        // Legacy local store removed in cloud-only build
-        const store = null as unknown as {
-          assetCache: Map<string, string>;
-          getAssetBase64: (p: string) => Promise<string | null>;
-        } | null;
-        if (!store) return;
-
-        // 1. Check in-memory session cache (0ms)
-        if (store.assetCache.has(targetPath)) {
-          const cached = store.assetCache.get(targetPath)!;
-          if (active) {
-            setResolvedSrc(cached);
-            setIsLoading(false);
-          }
-          return;
-        }
-
-        // 2. Fetch on-demand via store (pending / disk / GitHub)
-        const b64 = await store.getAssetBase64(targetPath);
-        if (b64 && active) {
-          const dataUrl = b64.startsWith('data:') ? b64 : `data:${getMimeTypeFromExtension(targetPath)};base64,${b64}`;
-          setResolvedSrc(dataUrl);
-          setIsLoading(false);
-          return;
+        if (!src && orgId && notebookId && targetPath.startsWith("cloud:")) {
+          const { url, asset } = await cloudApi.getAssetUrl(orgId, notebookId, targetPath.slice(6));
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`image download ${res.status}`);
+          const blob = new Blob([await res.arrayBuffer()], { type: asset.contentType || res.headers.get("content-type") || "image/png" });
+          src = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          });
+          workspaceState.assetCache.set(targetPath, src);
         }
       } catch (err) {
         console.warn("Failed to load image lazily:", err);
       }
 
       if (active) {
+        if (src) setResolvedSrc(src);
         setIsLoading(false);
       }
     };
     load();
     return () => { active = false; };
-  }, [node.attrs.src, node.attrs.filePath, dbName, isVisible]);
+  }, [node.attrs.src, node.attrs.filePath, isDataUrl, dbName, isVisible, orgId, notebookId]);
 
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault();

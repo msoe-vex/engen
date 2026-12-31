@@ -133,7 +133,7 @@ Headless CMS endpoints for public organization data and published PDF documents.
 - `GET/PATCH/DELETE /orgs/:orgId/notebooks/:notebookId/entries/:entryId` — `DELETE` soft-deletes (`deletedAt`); SSE `entry.upserted`. PATCH may include `tags` and `hidden`.
 - `POST .../entries/:entryId/restore` — clear `deletedAt`
 - `DELETE .../entries/:entryId/permanent` — hard-delete TipTap/Yjs + metadata (+ comments); rejects a live entry with 409; SSE `entry.deleted`
-- `GET/PUT .../entries/:entryId/content` (TipTap JSON via GCS)
+- `GET/PUT .../entries/:entryId/content` (TipTap JSON via GCS). `PUT …?generation=<id>` returns `410` unless it matches the entry's `contentGeneration` (empty when unset).
 - `GET/POST …/entries/:entryId/comments` — thread body in MetadataStore; TipTap `commentAnchor` mark holds `commentId` (Yjs); POST may include `mentionedUids` (org members → `NotificationPort` `comment_mention`)
 - `PATCH/DELETE …/entries/:entryId/comments/:commentId` — PATCH `{ body?, resolved? }`; SSE `comment.upserted` / `comment.deleted`; denorm `openCommentCount` / `commentCount` on entry
 - `GET /orgs/:orgId/notebooks/:notebookId/events` — **SSE** metadata fanout (`text/event-stream`). Auth: `Authorization: Bearer …` (use `fetch`, not `EventSource`). Events: `entry.upserted`, `entry.deleted`, `notebook.updated`, `entries.changed`, `rubrics.changed`, `comment.upserted`, `comment.deleted`, `job.*`, `ping`. Website must not open Firestore listeners.
@@ -198,12 +198,15 @@ Entry ordering axes: `date` + `order` (compile/calendar); `folderId` + `explorer
 
 Firestore: `organizations/{orgId}/notebooks/{notebookId}/jobs/{jobId}` (+ `jobLocks/` for single-flight).
 
-- `POST /org/:orgId/notebook/:notebookId/jobs` — `{ type, resourceKey?, payload? }` → `202 { jobId }` | `409 { jobId }` (in flight) | `503` (dispatch unavailable) | `429` `{ error, code: "rate_limited", retryAfterSec }` for `compile` (member 1/5m, admin+ 1/m, shared per uid). The website shows `Rate limit reached. Try again in …` from `retryAfterSec`. Judge jobs must use the judgment or rubric endpoints, which keep user credentials out of generic job payloads.
+- `POST /org/:orgId/notebook/:notebookId/jobs` — `{ type, resourceKey?, payload? }` → `202 { jobId }` | `409 { jobId }` (in flight) | `503` (dispatch unavailable) | `429` `{ error, code: "rate_limited", retryAfterSec }` for `compile` (member 1/5m, admin+ 1/m, shared per uid). The website shows `Rate limit reached. Try again in …` from `retryAfterSec`. Judge jobs must use the judgment or rubric endpoints, which keep user credentials out of generic job payloads. Backup jobs must use the backup endpoints.
 - `GET /orgs/:orgId/notebooks/:notebookId/jobs/:jobId`
 - `POST …/compile` — shortcut for compile. Optional body `{ filter?: { include?: string[], exclude?: string[] }, confirmEmpty?: boolean }`. Records matching entry IDs, saved compile settings, and the filter on the job. Empty include matches all eligible entries; exclude wins; hidden, trashed, and template entries stay out. Zero matches return `409 no_matching_entries` unless `confirmEmpty` is true.
 - `GET/PUT …/compile/settings` — read or replace versioned layout settings. Accessors, including archived notebooks, may inspect saved settings. Writes require notebook edit permission and are last-write-wins.
-- `POST …/backup/export` — enqueue `backup.export` when dispatch supports it; otherwise `503`. `GET …/backup/export/:jobId` returns a short-lived download URL for the requester after success.
-- `POST …/backup/import` — upload a new-format ZIP and enqueue `backup.import` when dispatch supports it; otherwise `503`. The worker validates the whole archive before writing. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged. Destination entries absent from the archive are kept. PDFs, generated source, shares, and access rules are ignored. Legacy ZIPs stay on the website importer.
+- Backup routes ([format](./backup-archive.md)) return `202 { jobId }`, `409 job_in_flight`, or `503 job_dispatch_unavailable`. Export and import preview share the compile rate limit. Poll `GET …/jobs/:jobId` for `statusMessage`, `progress`, and `result`.
+- `POST …/backup/export` — optional `{ scope?: "full"|"entries"|"settings", entryIds?, folderIds?, includePublications?, includeSource? }`. Allowed on archived notebooks. `GET …/backup/export/:jobId` returns a short-lived download URL for the requester after success.
+- `POST …/backup/import/upload` — `{ byteSize }` (≤ 1 GiB) → `{ uploadId, uploadUrl, uploadMethod, requiredHeaders }`. The URL is a signed storage URL; with `MemoryStorage` it is the relative `PUT …/backup/import/upload/:uploadId`.
+- `POST …/backup/import` — `{ uploadId }` enqueues a preview job whose `result` is a `BackupPreview`.
+- `POST …/backup/import/:jobId/apply` — `{ mode?: "all"|"entries", conflict?: "copy"|"replace"|"skip", publicationIds?: string[] }` enqueues the import once; `result` is `{ added, copied, replaced, skipped, publications }`. `DELETE …/backup/import/:jobId` discards the preview. Only the requester can do either.
 
 **Dispatch:** `JOB_DISPATCH=http` | `tasks` (deploy default) | `none`. Compose uses `http`. HTTP and Tasks send `{ version, jobId, orgId, notebookId, type }` to `POST /internal/jobs/run` on the worker. Workers accept `x-internal-secret` or a Cloud Tasks OIDC bearer token.
 
@@ -213,12 +216,14 @@ Internal generic (header `x-internal-secret`):
 - `POST /internal/jobs/:jobId/complete` — `{ orgId, notebookId, result? }`
 - `POST /internal/jobs/:jobId/fail` — `{ orgId, notebookId, error? }`
 - `POST /internal/jobs/reconcile-dispatch` — redispatch due outbox rows; accepts `X-Internal-Secret` or the Cloud Scheduler OIDC token.
-- `PUT /internal/backup/import/asset|content`, `POST /internal/backup/import/apply` — stage blobs under the lease, then publish all writes and complete the job atomically.
+- `POST /internal/backup/transfer` — `{ transfer: "read-archive"|"write-archive"|"finish-archive"|"write-pdf" }` returns a signed URL for direct transfer, or `url: null` to send bytes through Core.
+- `POST /internal/backup/import/preview`, `GET /internal/backup/import/destination` — finish a preview job; read existing entry IDs and versions.
+- `PUT /internal/backup/import/asset|content|pdf`, `POST /internal/backup/import/apply` — stage blobs under the lease, then publish all writes and complete the job atomically.
 
 Internal compile helpers:
 
 - `GET /internal/compile/snapshot?orgId&notebookId` — **metadata only** (`schema: paths-v1`): entry `tipTapGcsPath`, assets `{ contentType, gcsPath }` (no base64 / TipTap bodies)
-- `GET /internal/storage/object?orgId&notebookId&key=` — stream notebook-scoped GCS object (worker pull)
+- `GET /internal/storage/object?orgId&notebookId&key=` — stream notebook-scoped GCS object (worker pull). With `x-accept-signed-url`, objects over 24 MiB return `{ url }` and the `x-signed-url` header.
 - `GET /internal/compile/asset-ref?orgId&notebookId&assetId=` — resolve `{ contentType, gcsPath }` for TipTap-discovered ids
 - `PUT /internal/compile/export?orgId&notebookId&jobId=&exportId=latest&leaseId=` — stages the PDF, then publishes `latest` only if the job still owns the lock and, for lease-required jobs, the matching lease. Completes the job on success.
 - `POST /internal/compile/progress` | `/failed` — thin wrappers around job progress/fail; progress accepts `stage` (`prepare`|`build`|`save`) and `detail`. Lease-required jobs reject these callbacks unless `leaseId` matches the current lease.
@@ -254,7 +259,7 @@ Normalized shape: `RubricMatrix` — criteria rows × level columns (label, poin
   - Auth token required unless `COLLAB_AUTH_DISABLED=true`
   - Org / notebook access checked from document name
   - Debounced flush → Core `/internal/collab/flush` (Yjs body)
-  - Website mirrors TipTap JSON with `PUT …/entries/:id/content` after the provider is synced (keeps compile / `GET …/content` current)
+  - Website mirrors TipTap JSON with `PUT …/entries/:id/content` after the provider is synced (keeps compile / `GET …/content` current). An empty Yjs document is seeded from `GET …/content` first. Collab load and flush return `410` for a stale `generation`.
 
 ## GenAI titles / captions ([ADR-004](../architecture/decisions/ADR-004-agents-genai-gateway.md), [ADR-005](../architecture/decisions/ADR-005-genai-in-core.md))
 

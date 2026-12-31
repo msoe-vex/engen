@@ -3,7 +3,7 @@
 | ADR | Title |
 | --- | --- |
 | [ADR-001](./ADR-001-gcp-only-sync.md) | GCP-only live sync |
-| [ADR-002](./ADR-002-zip-lww-backup.md) | ZIP as LWW backup (not sync) |
+| [ADR-002](./ADR-002-zip-lww-backup.md) | ZIP as backup (not sync) |
 | [ADR-003](./ADR-003-byok-keys-local.md) | BYOK keys stay local |
 | [ADR-004](./ADR-004-agents-genai-gateway.md) | GenAI orchestration (website) |
 | [ADR-005](./ADR-005-genai-in-core.md) | GenAI tools / Vertex in Core |

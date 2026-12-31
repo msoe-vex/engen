@@ -1,6 +1,6 @@
 "use client";
 
-import { assertUploadSize, type ProjectPhase } from "@engineering-notebook/shared";
+import { assertUploadSize, type BackupExportOptions, type BackupImportOptions, type ProjectPhase } from "@engineering-notebook/shared";
 import { getIdToken } from "@/lib/auth/client";
 import { rateLimitMessage } from "@/lib/api/errors";
 import { dedupeGet, dedupeKey } from "@/lib/api/fetchDedupe";
@@ -208,6 +208,7 @@ export type CompileExportSummary = {
   createdBy?: string;
   byteSize?: number;
   label?: string;
+  imported?: boolean;
   deletedAt?: string | null;
 };
 
@@ -640,8 +641,9 @@ export const cloudApi = {
     }),
   getEntryContent: (orgId: string, notebookId: string, entryId: string) =>
     coreFetch<unknown>(`/org/${orgId}/notebook/${notebookId}/entry/${entryId}/content`),
-  putEntryContent: (orgId: string, notebookId: string, entryId: string, content: unknown) =>
-    coreFetch(`/org/${orgId}/notebook/${notebookId}/entry/${entryId}/content`, {
+  /** With `generation`, Core rejects the write if an import has replaced the entry since. */
+  putEntryContent: (orgId: string, notebookId: string, entryId: string, content: unknown, generation?: string) =>
+    coreFetch(`/org/${orgId}/notebook/${notebookId}/entry/${entryId}/content${generation === undefined ? "" : `?generation=${encodeURIComponent(generation)}`}`, {
       method: "PUT",
       body: JSON.stringify(content),
     }),
@@ -1140,18 +1142,32 @@ export const cloudApi = {
       { method: "PUT", body: JSON.stringify(settings) }
     ),
 
-  startBackupExport: (orgId: string, notebookId: string) =>
+  startBackupExport: (orgId: string, notebookId: string, options: Partial<BackupExportOptions>) =>
     coreFetch<{ jobId: string }>(`/org/${orgId}/notebook/${notebookId}/backup/export`, {
       method: "POST",
-      body: "{}",
+      body: JSON.stringify(options),
     }),
 
-  startBackupImport: (orgId: string, notebookId: string, file: Blob) =>
-    coreFetch<{ jobId: string }>(`/org/${orgId}/notebook/${notebookId}/backup/import`, {
+  /** Upload the archive straight to storage, then start a job that previews it. */
+  async startBackupImport(orgId: string, notebookId: string, file: Blob) {
+    const base = `/org/${orgId}/notebook/${notebookId}/backup/import`;
+    const upload = await coreFetch<{ uploadId: string; uploadUrl: string; uploadMethod: string; requiredHeaders: Record<string, string> }>(
+      `${base}/upload`, { method: "POST", body: JSON.stringify({ byteSize: file.size }) }
+    );
+    const init = { method: upload.uploadMethod, headers: upload.requiredHeaders, body: file };
+    if (upload.uploadUrl.startsWith("/")) await coreFetch(upload.uploadUrl, init);
+    else if (!(await fetch(upload.uploadUrl, init)).ok) throw new Error("The upload failed. Try again.");
+    return coreFetch<{ jobId: string }>(base, { method: "POST", body: JSON.stringify({ uploadId: upload.uploadId }) });
+  },
+
+  applyBackupImport: (orgId: string, notebookId: string, jobId: string, options: BackupImportOptions) =>
+    coreFetch<{ jobId: string }>(`/org/${orgId}/notebook/${notebookId}/backup/import/${jobId}/apply`, {
       method: "POST",
-      headers: { "content-type": "application/zip" },
-      body: file,
+      body: JSON.stringify(options),
     }),
+
+  discardBackupImport: (orgId: string, notebookId: string, jobId: string) =>
+    coreFetch(`/org/${orgId}/notebook/${notebookId}/backup/import/${jobId}`, { method: "DELETE" }),
 
   getBackupExport: (orgId: string, notebookId: string, jobId: string) =>
     coreFetch<{ url: string; expiresAt: string }>(

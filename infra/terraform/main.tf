@@ -104,6 +104,17 @@ resource "google_storage_bucket" "notebook_assets" {
     }
   }
 
+  # Temporary backup archives expire after a day.
+  lifecycle_rule {
+    condition {
+      age            = 2
+      matches_prefix = ["backup-jobs/"]
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
   cors {
     origin          = var.app_domain != "" ? ["https://${var.app_domain}", "http://localhost:3000"] : ["http://localhost:3000"]
     method          = ["GET", "PUT", "HEAD", "OPTIONS"]

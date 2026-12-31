@@ -11,7 +11,8 @@ const binaryBodies = new Set([
   "PUT /internal/compile/export",
   "PUT /internal/backup/archive",
   "PUT /internal/backup/import/asset",
-  "POST /org/:orgId/notebook/:notebookId/backup/import",
+  "PUT /org/:orgId/notebook/:notebookId/backup/import/upload/:uploadId",
+  "PUT /internal/backup/import/pdf",
   "PUT /user/me/avatar",
   "POST /org/:orgId/notebook/:notebookId/rubrics",
 ]);

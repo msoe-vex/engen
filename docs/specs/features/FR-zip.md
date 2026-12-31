@@ -1,37 +1,41 @@
 # FR-zip: ZIP backup export/import
 
 Status: current  
-Related: [ADR-002](../../02-architecture/decisions/ADR-002-zip-lww-backup.md)
+Related: [ADR-002](../../architecture/decisions/ADR-002-zip-lww-backup.md), [backup archive format](../../reference/backup-archive.md)
 
 ## Summary
 
-v5 ZIP export/import round-trips notebook metadata, TipTap content, folders/phases/members, and asset bytes. Import remaps asset IDs. **Last-write-wins**—not a sync protocol.
-
-New ZIPs store notebook metadata in `notebook.json`; import also accepts the older `notebook.v5.json` and legacy `data/notebook.json` names. Entry documents retain their TipTap `doc` wrapper on import. When backup dispatch is available, export uses the backup worker and includes hashed assets, saved PDFs, and current-snapshot source. New-format import then uses the backup worker: the archive is validated before any destination write, assets are remapped, and matching entries are overwritten last-write-wins. Import stages assets and entry content, then publishes them with the metadata and job completion in one transaction, so a failed import leaves the notebook unchanged. Destination entries missing from the archive are kept. Otherwise Core returns 503 without consuming the compile/backup rate limit, and the website writes or reads the existing client ZIP, including legacy archives. Import restores editable metadata, tags, TipTap content, compile settings, and assets. It does not restore PDFs, generated source, shares, or permissions.
-
-ZIP export omits notebook access rules, and importing a ZIP does not change the destination notebook's access rules.
+ZIP export and import move notebook content, settings, and saved PDFs in and out of a notebook. The backup worker handles every archive. Import is a one-time operation and does not keep notebooks in sync.
 
 ## Actors and permissions
 
-Notebook accessors (overflow menu).
+Anyone with notebook access can export, including from archived notebooks. Import requires write access; the menu offers it to admins.
 
 ## User-facing behavior
 
-- Export ZIP / Import ZIP from workspace chrome
-- Worker export and new-format import show a pending notification until the job finishes, then a success or error notification
-- Import applies LWW to the open notebook
+- **Export ZIP** in the notebook menu opens options: full notebook, selected entries and folders, or settings only (folders, phases, layout). Entry, multi-selection, and folder menus open the same dialog with that selection.
+- Saved PDFs are included by default for full exports and unavailable otherwise. Generated source files are off by default.
+- **Import ZIP** uploads the file and shows a preview of its contents and conflicts. Nothing changes until the user confirms.
+- For a full archive the user imports everything or entries only. Entries-only imports keep the destination's name, title, and layout.
+- Conflicting entries are copied (default), replaced, or skipped. Replacing an entry in Trash restores it.
+- The user picks which saved PDFs to restore, up to the free version slots. Duplicates are disabled. Restored versions are labeled "Imported".
+- A loading dialog and a pending notification appear immediately and show the worker's progress. The website waits up to 11 minutes.
+- If job dispatch is unavailable, the user sees an error. There is no browser fallback.
 
 ## Acceptance criteria
 
-- [ ] Export → wipe/recreate or clear → import restores entries + images
-- [ ] Asset IDs remapped; TipTap image refs updated
-- [ ] Logo / phases / folders included when present
+- [x] Export → import restores entries and images, and the editor shows the imported content
+- [x] Asset IDs are remapped, and links between copied entries follow the copies
+- [x] Logo, phases, folders, and layout round-trip in a full export
+- [x] Corrupt, unsupported, and newer archives are rejected
+- [x] A failed import leaves the notebook unchanged
+- [x] Access rules and share links are neither exported nor imported
 
 ## Data and APIs
 
-- Client: `zipV5.ts`, `zipAssets.ts`
-- Shared migrate helpers in `@engineering-notebook/shared`
+- Worker: `services/backup`; Core: `routes/backup.ts`, `backup/applyImport.ts`
+- Website: `components/notebook/BackupDialogs.tsx`, `lib/export/backup.ts`
 
 ## Non-goals
 
-- GitHub push/pull; multi-device sync conflict UI
+- GitHub push/pull; GitHub or S3 backup targets; multi-device sync

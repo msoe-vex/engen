@@ -43,6 +43,7 @@ describe("object actions", () => {
   it("keeps archived entries read-only and labels compile visibility correctly", () => {
     const ctx = { canEdit: false, onOpen: vi.fn(), onToggleOmitFromCompile: vi.fn(), onTrash: vi.fn() };
     expect(getEntryActions({}, ctx).map((item) => item.id)).toEqual(["open"]);
+    expect(getEntryActions({}, { ...ctx, onExport: vi.fn() }).map((item) => item.id)).toEqual(["open", "export"]);
     const actions = getEntryActions({}, { ...ctx, canEdit: true, omitFromCompile: true });
     expect(actions.find((item) => item.id === "omit-compile")?.label).toBe("Include in PDF");
     expect(actions.find((item) => item.id === "trash")?.danger).toBe(true);

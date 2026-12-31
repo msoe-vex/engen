@@ -1,26 +1,69 @@
-/** Remap image asset ids inside TipTap JSON after backup import. */
-export function remapTipTapAssetIds(doc: unknown, idMap: Record<string, string>): unknown {
-  const walk = (node: Record<string, unknown>): Record<string, unknown> => {
-    if (node.type === "image" && node.attrs && typeof node.attrs === "object" && !Array.isArray(node.attrs)) {
-      const attrs = { ...(node.attrs as Record<string, unknown>) };
-      const fp = String(attrs.filePath || "");
-      const id = String(attrs.id || "");
-      if (fp.startsWith("cloud:")) {
-        const next = idMap[fp.slice(6)];
-        if (next) {
-          attrs.filePath = `cloud:${next}`;
-          attrs.originalFilePath = `cloud:${next}`;
-          attrs.id = next;
-        }
-      } else if (id && idMap[id]) {
-        const next = idMap[id];
-        attrs.id = next;
-        if (typeof attrs.filePath === "string") attrs.filePath = attrs.filePath.replace(id, next);
-        if (typeof attrs.originalFilePath === "string") attrs.originalFilePath = attrs.originalFilePath.replace(id, next);
+import { randomUUID } from "node:crypto";
+
+type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[]; marks?: Array<{ type?: string; attrs?: Record<string, unknown> }> };
+
+function walk(node: Node, visit: (node: Node) => void) {
+  visit(node);
+  for (const child of node.content || []) walk(child, visit);
+}
+
+/** Asset referenced by an image node: `cloud:<id>` or a bare `attrs.id`. */
+export function imageAssetId(attrs: Record<string, unknown> | undefined): string {
+  const filePath = typeof attrs?.filePath === "string" ? attrs.filePath : "";
+  return filePath.startsWith("cloud:") ? filePath.slice(6) : typeof attrs?.id === "string" ? attrs.id : "";
+}
+
+export function documentAssetIds(doc: unknown): Set<string> {
+  const ids = new Set<string>();
+  walk(doc as Node, (node) => {
+    const id = node.type === "image" ? imageAssetId(node.attrs) : "";
+    if (id) ids.add(id);
+  });
+  return ids;
+}
+
+/**
+ * Images take their new asset id as their block id. Other blocks in a copied
+ * document get new ids, so links can tell the copy from the original.
+ */
+export function collectBlockIds(doc: unknown, assetIdMap: Record<string, string>, copied: boolean, idMap: Map<string, string>) {
+  walk(doc as Node, (node) => {
+    const id = node.attrs?.id;
+    if (typeof id !== "string" || !id || idMap.has(id)) return;
+    const assetId = node.type === "image" ? imageAssetId(node.attrs) : "";
+    if (assetId && Object.hasOwn(assetIdMap, assetId)) idMap.set(id, assetIdMap[assetId]);
+    else if (copied) idMap.set(id, randomUUID());
+  });
+}
+
+/** Remap image assets and internal links inside TipTap JSON. */
+export function remapTipTap(doc: unknown, assetIdMap: Record<string, string>, idMap = new Map<string, string>()): unknown {
+  const map = (id: unknown) => (typeof id === "string" && idMap.get(id)) || id;
+  const visit = (node: Node): Node => {
+    const next: Node = { ...node };
+    if (node.attrs && typeof node.attrs === "object") {
+      const attrs = { ...node.attrs };
+      if (typeof attrs.id === "string") attrs.id = map(attrs.id);
+      const assetId = node.type === "image" ? imageAssetId(node.attrs) : "";
+      if (assetId && Object.hasOwn(assetIdMap, assetId)) {
+        const mapped = assetIdMap[assetId];
+        attrs.id = map(node.attrs.id) || mapped;
+        attrs.filePath = `cloud:${mapped}`;
+        attrs.originalFilePath = `cloud:${mapped}`;
       }
-      return { ...node, attrs };
+      next.attrs = attrs;
     }
-    return { ...node, content: Array.isArray(node.content) ? node.content.map((child) => walk(child as Record<string, unknown>)) : node.content };
+    if (Array.isArray(node.marks)) {
+      next.marks = node.marks.map((mark) => {
+        if (mark?.type !== "link" || !mark.attrs) return mark;
+        const attrs = { ...mark.attrs };
+        if (typeof attrs.href === "string" && attrs.href.startsWith("#")) attrs.href = `#${map(attrs.href.slice(1))}`;
+        for (const key of ["resourceId", "entryId"]) if (typeof attrs[key] === "string") attrs[key] = map(attrs[key]);
+        return { ...mark, attrs };
+      });
+    }
+    if (Array.isArray(node.content)) next.content = node.content.map(visit);
+    return next;
   };
-  return doc && typeof doc === "object" && !Array.isArray(doc) ? walk(doc as Record<string, unknown>) : doc;
+  return visit(doc as Node);
 }

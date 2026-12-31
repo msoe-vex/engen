@@ -17,11 +17,8 @@ import {
   type ImperativePanelGroupHandle,
   type ImperativePanelHandle,
 } from "react-resizable-panels";
-import { saveAs } from "file-saver";
-import toast from "react-hot-toast";
 import {
   NOTEBOOK_SCHEMA_VERSION,
-  type EntryMetadata,
   type NotebookSummary,
 } from "@engineering-notebook/shared";
 import ConfirmationDialog from "@/components/dialogs/ConfirmationDialog";
@@ -37,12 +34,7 @@ import {
   subscribeNotebookEvents,
   type NotebookRealtimeEvent,
 } from "@/lib/api/notebookEvents";
-import {
-  collectAssetIdsFromTipTap,
-  remapIdList,
-  remapTipTapAssetIds,
-} from "@/lib/export/zipAssets";
-import { exportNotebookZipV5, importNotebookZip, isNewBackupArchive, notebookImportPatch, type ZipAssetBlob } from "@/lib/export/zipV5";
+import { BackupDialogs, type BackupControls } from "@/components/notebook/BackupDialogs";
 import {
   activateCloudWorkspaceBridge,
   deactivateCloudWorkspaceBridge,
@@ -59,7 +51,7 @@ import {
   NotebookSectionStrip,
 } from "@/components/shell/NotebookSectionNav";
 import { NotebookWorkspaceProvider } from "@/components/notebook/NotebookWorkspaceContext";
-import type { EntryMeta } from "@/components/notebook/notebook-types";
+import type { EntryMeta, NotebookWorkspaceState } from "@/components/notebook/notebook-types";
 import {
   MOBILE_ENTRY_LIST_DRAWER,
   MOBILE_ENTRY_LIST_PANEL,
@@ -90,6 +82,7 @@ function entryFromApi(raw: Record<string, unknown>): EntryMeta {
     openCommentCount:
       raw.openCommentCount !== undefined ? Number(raw.openCommentCount) : undefined,
     commentCount: raw.commentCount !== undefined ? Number(raw.commentCount) : undefined,
+    contentGeneration: raw.contentGeneration ? String(raw.contentGeneration) : undefined,
   };
 }
 
@@ -204,7 +197,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
   );
   const [mobileExplorerOpen, setMobileExplorerOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const importRef = useRef<HTMLInputElement>(null);
+  const backupRef = useRef<BackupControls>(null);
   const explorerPanelGroupRef = useRef<ImperativePanelGroupHandle>(null);
   const explorerPanelRef = useRef<ImperativePanelHandle>(null);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
@@ -417,6 +410,8 @@ export function NotebookShell({ children }: { children: ReactNode }) {
         }
         return;
       }
+      // An applied import can also change folders, assets, and settings.
+      if (event.type === "job.done" && event.jobType === "backup.import" && event.result?.added !== undefined) refresh();
       if (event.type === "entries.changed") {
         // Soft refetch entry list — do not bump reloadToken (that flashed the full shell).
         void cloudApi
@@ -483,282 +478,6 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     return () => deactivateCloudWorkspaceBridge(bridge);
   }, [orgId, notebookId, basePath, router]);
 
-  async function handleExportZip() {
-    setBusy(true);
-    setError(null);
-    try {
-      let pendingToast: string | undefined;
-      try {
-        const started = await cloudApi.startBackupExport(orgId, notebookId);
-        pendingToast = showNotification("Preparing notebook backup…", "loading") as string;
-        for (let i = 0; i < 60; i++) {
-          await new Promise((resolve) => setTimeout(resolve, 2000));
-          const job = await cloudApi.getJob(orgId, notebookId, started.jobId);
-          const status = String((job.job as { status?: string }).status || "");
-          if (status === "failed") throw new Error(String((job.job as { error?: string }).error || "Backup failed"));
-          if (status === "succeeded") {
-            const artifact = await cloudApi.getBackupExport(orgId, notebookId, started.jobId);
-            const file = await fetch(artifact.url);
-            saveAs(await file.blob(), `${notebookName.replace(/\s+/g, "-").toLowerCase() || "notebook"}.zip`);
-            toast.dismiss(pendingToast);
-            toast.remove(pendingToast);
-            showNotification("Notebook backup exported", "success");
-            return;
-          }
-        }
-        throw new Error("Backup timed out");
-      } catch (err) {
-        if (pendingToast) {
-          toast.dismiss(pendingToast);
-          toast.remove(pendingToast);
-        }
-        if (!/503|not configured|unavailable/i.test((err as Error).message)) throw err;
-      }
-      const tipTapByEntryId: Record<string, unknown> = {};
-      const entryMeta: Record<string, EntryMetadata> = {};
-      const assetIds = new Set<string>();
-
-      for (const [id, meta] of Object.entries(entries)) {
-        if (meta.deletedAt) continue; // Trash excluded from ZIP backup
-        entryMeta[id] = {
-          title: meta.title,
-          authors: meta.authors ?? [],
-          phase: meta.phase,
-          createdAt: meta.createdAt ?? new Date().toISOString(),
-          updatedAt: meta.updatedAt ?? new Date().toISOString(),
-          date: meta.date,
-          folderId: meta.folderId,
-          order: meta.order,
-          explorerOrder: meta.explorerOrder,
-          isTemplate: meta.isTemplate,
-          tags: meta.tags,
-          assetIds: meta.assetIds,
-          resources: undefined,
-          references: undefined,
-        };
-        for (const aid of meta.assetIds || []) assetIds.add(aid);
-        try {
-          const doc = await cloudApi.getEntryContent(orgId, notebookId, id);
-          tipTapByEntryId[id] = doc;
-          collectAssetIdsFromTipTap(doc, assetIds);
-        } catch {
-          tipTapByEntryId[id] = { type: "doc", content: [] };
-        }
-      }
-
-      const membersList = await cloudApi.listNotebookMembers(orgId, notebookId).catch(() => []);
-      const membersMap = Object.fromEntries(
-        membersList.map((m) => [
-          m.id,
-          {
-            name: m.name,
-            role: m.role,
-            order: m.order,
-            imageAssetId: m.imageAssetId,
-          },
-        ])
-      );
-      for (const m of membersList) {
-        if (m.imageAssetId) assetIds.add(m.imageAssetId);
-      }
-
-      const summary: NotebookSummary = {
-        ...(notebookSummary ?? {
-          schemaVersion: NOTEBOOK_SCHEMA_VERSION,
-          orgId,
-          name: notebookName,
-          folders,
-          updatedAt: new Date().toISOString(),
-        }),
-        folders: notebookSummary?.folders ?? folders,
-        logoAssetId: notebookSummary?.logoAssetId,
-        phases: notebookSummary?.phases,
-        access: notebookSummary?.access,
-      };
-      if (summary.logoAssetId) assetIds.add(summary.logoAssetId);
-
-      // Prefer listed assets; also pull any referenced ids not in the list.
-      const assetBlobs: Record<string, ZipAssetBlob> = {};
-      const listed = new Map(assets.map((a) => [a.id, a]));
-      for (const assetId of assetIds) {
-        try {
-          const { url, asset } = await cloudApi.getAssetUrl(orgId, notebookId, assetId);
-          const res = await fetch(url);
-          if (!res.ok) continue;
-          const bytes = new Uint8Array(await res.arrayBuffer());
-          assetBlobs[assetId] = {
-            bytes,
-            contentType:
-              asset.contentType || listed.get(assetId)?.contentType || res.headers.get("content-type") || undefined,
-          };
-        } catch (err) {
-          console.warn("ZIP export skipped asset", assetId, err);
-        }
-      }
-
-      const blob = await exportNotebookZipV5({
-        summary,
-        entries: entryMeta,
-        tipTapByEntryId,
-        members: membersMap,
-        assets: assetBlobs,
-      });
-      saveAs(blob, `${notebookName.replace(/\s+/g, "-").toLowerCase() || "notebook"}.zip`);
-      showNotification("Notebook exported", "success");
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleImportZip(file: File) {
-    setBusy(true);
-    setError(null);
-    try {
-      const buf = await file.arrayBuffer();
-      if (await isNewBackupArchive(buf)) {
-        let pendingToast: string | undefined;
-        try {
-          const started = await cloudApi.startBackupImport(orgId, notebookId, file);
-          pendingToast = showNotification("Importing notebook backup…", "loading") as string;
-          for (let i = 0; i < 60; i++) {
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-            const job = await cloudApi.getJob(orgId, notebookId, started.jobId);
-            const status = String((job.job as { status?: string }).status || "");
-            if (status === "failed") throw new Error(String((job.job as { error?: string }).error || "Backup import failed"));
-            if (status === "succeeded") {
-              refresh();
-              toast.dismiss(pendingToast);
-              toast.remove(pendingToast);
-              showNotification("Notebook imported", "success");
-              return;
-            }
-          }
-          throw new Error("Backup import timed out");
-        } catch (err) {
-          if (pendingToast) {
-            toast.dismiss(pendingToast);
-            toast.remove(pendingToast);
-          }
-          if (!/503|not configured|unavailable/i.test((err as Error).message)) throw err;
-        }
-      }
-      const {
-        summary,
-        entries: imported,
-        tipTapByEntryId,
-        members: importedMembers,
-        assets: importedAssets,
-      } = await importNotebookZip(buf, orgId, notebookName);
-
-      // Re-upload binaries → new asset ids (always remap so TipTap / logo / roster stay consistent).
-      const assetIdMap = new Map<string, string>();
-      for (const [oldId, blob] of Object.entries(importedAssets)) {
-        try {
-          const contentType = blob.contentType || "application/octet-stream";
-          const asset = await cloudApi.uploadNotebookAsset(
-            orgId,
-            notebookId,
-            blob.bytes,
-            contentType
-          );
-          assetIdMap.set(oldId, asset.id);
-        } catch (err) {
-          console.warn("ZIP import skipped asset", oldId, err);
-        }
-      }
-
-      const remapAsset = (id?: string | null) =>
-        id ? assetIdMap.get(id) ?? id : undefined;
-
-      await cloudApi.patchNotebook(orgId, notebookId, notebookImportPatch(summary, notebookName, assetIdMap));
-      if (summary.compileSettings) {
-        await cloudApi.saveCompileSettings(orgId, notebookId, summary.compileSettings);
-      }
-
-      for (const [, m] of Object.entries(importedMembers)) {
-        try {
-          await cloudApi.createNotebookMember(orgId, notebookId, {
-            name: m.name,
-            role: m.role,
-            order: m.order,
-            imageAssetId: remapAsset(m.imageAssetId),
-          });
-        } catch {
-          /* ignore duplicates / ACL */
-        }
-      }
-
-      for (const [id, meta] of Object.entries(imported)) {
-        const assetIds = remapIdList(meta.assetIds, assetIdMap);
-        try {
-          await cloudApi.patchEntry(orgId, notebookId, id, {
-            title: meta.title,
-            authors: meta.authors,
-            phase: meta.phase,
-            date: meta.date,
-            folderId: meta.folderId,
-            order: meta.order,
-            explorerOrder: meta.explorerOrder,
-            isTemplate: meta.isTemplate,
-            tags: meta.tags,
-            assetIds,
-            resources: meta.resources,
-            references: meta.references,
-          });
-        } catch {
-          await cloudApi.createEntry(orgId, notebookId, {
-            id,
-            title: meta.title,
-            folderId: meta.folderId,
-            order: meta.order,
-            explorerOrder: meta.explorerOrder,
-            date: meta.date,
-            phase: meta.phase,
-            authors: meta.authors,
-            isTemplate: meta.isTemplate,
-            tags: meta.tags,
-          });
-          if (assetIds?.length || meta.tags?.length) {
-            await cloudApi.patchEntry(orgId, notebookId, id, { assetIds, tags: meta.tags }).catch(() => undefined);
-          }
-        }
-        const rawDoc = tipTapByEntryId[id];
-        if (rawDoc !== undefined) {
-          const doc = remapTipTapAssetIds(rawDoc, assetIdMap);
-          await cloudApi.putEntryContent(orgId, notebookId, id, doc);
-        }
-      }
-      refresh();
-      showNotification("Notebook imported", "success");
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const exportZipRef = useRef(handleExportZip);
-  const busyRef = useRef(busy);
-
-  useEffect(() => {
-    exportZipRef.current = handleExportZip;
-  });
-
-  useEffect(() => {
-    busyRef.current = busy;
-  }, [busy]);
-
-  useEffect(() => {
-    if (!initialLoaded || notebookUnavailable || busy) return;
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("action") !== "export") return;
-    url.searchParams.delete("action");
-    window.history.replaceState(window.history.state, "", url);
-    void exportZipRef.current();
-  }, [initialLoaded, notebookUnavailable, busy, notebookId]);
-
   const activeNav = SUBNAV.find((t) => t.match(pathname || ""))?.id ?? "entries";
 
   const navItems = useMemo(
@@ -822,12 +541,8 @@ export function NotebookShell({ children }: { children: ReactNode }) {
                 .then(refresh).catch((err) => setError((err as Error).message));
             }),
             onShare: canManage ? () => setShareOpen(true) : undefined,
-            onExport: () => {
-              if (!busyRef.current) void exportZipRef.current();
-            },
-            onImport: () => {
-              if (!busyRef.current) importRef.current?.click();
-            },
+            onExport: () => backupRef.current?.openExport(),
+            onImport: () => backupRef.current?.openImport(),
             onToggleArchive: () => showConfirm(
               isArchived ? "Unarchive notebook?" : "Archive notebook?",
               isArchived ? "Restore write access to this notebook?" : "Make this notebook read-only until it is unarchived?",
@@ -870,7 +585,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     router,
   ]);
 
-  const ctx = {
+  const ctx: NotebookWorkspaceState = {
     orgId,
     notebookId,
     notebookName,
@@ -892,6 +607,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     setNotebookSummary,
     showConfirm,
     showPrompt,
+    showExport: (selection) => backupRef.current?.openExport(selection),
     showMoveEntry: (id: string) => {
       setMoveDestination(entries[id]?.folderId ?? "");
       setMovingEntry(id);
@@ -953,17 +669,7 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     <NotebookWorkspaceProvider value={ctx}>
       {/* Single child: Provider re-renders `children` as an array; multiple siblings need keys. */}
       <div className="flex h-full min-h-0 w-full flex-col overflow-hidden text-nb-on-surface">
-        <input
-          ref={importRef}
-          type="file"
-          accept=".zip,application/zip"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void handleImportZip(file);
-          }}
-        />
+        {initialLoaded && !notebookUnavailable && <BackupDialogs key={notebookId} ref={backupRef} />}
 
         {initialLoaded && !notebookUnavailable && (
           <NotebookSectionStrip items={navItems} activeId={activeNav} />

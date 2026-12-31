@@ -122,7 +122,7 @@ npm run lint && npm test && npm run build
 | Metadata | Firestore `organizations/{orgId}/notebooks/...` |
 | Bodies / assets | GCS |
 | Live edits | Hocuspocus room `org:{orgId}:notebook:{notebookId}:entry:{entryId}` |
-| Backup | ZIP v5 export/import (LWW) |
+| Backup | ZIP export/import |
 | Not in scope | GitHub/S3/local FS as live sync |
 
 ---

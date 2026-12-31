@@ -3,7 +3,7 @@
 Status: accepted  
 Date: 2026-12  
 Supersedes: [ADR-008](./ADR-008-job-dispatch-evolution.md)  
-Related: [ADR-006](./ADR-006-compile-job.md), [ADR-007](./ADR-007-python-langgraph-judge.md), [#96](../../planning/issues/96-cloud-tasks-http-workers.md)
+Related: [ADR-006](./ADR-006-compile-job.md), [ADR-007](./ADR-007-python-langgraph-judge.md), [#96](https://github.com/msoe-vex/engen/issues/96)
 
 ## Context
 
@@ -20,8 +20,8 @@ Pub/Sub wake mixed local pull subscribers with production push, could not carry 
 ## Consequences
 
 - [async-jobs.md](../async-jobs.md) is the living map.
-- The first production apply after Pub/Sub removal failed because the targeted Artifact Registry apply excluded the implied scheduler `count` move ([#107](../../planning/issues/107-production-deploy-scheduler-count-move.md)). The follow-up apply preserves the scheduler and destroys leftover Pub/Sub topics, subscriptions, and the `engen-pubsub-push` service account. The deploy identity keeps `roles/pubsub.admin` until that apply succeeds.
-- Website backup still falls back to the client ZIP when dispatch is unavailable.
+- Leftover Pub/Sub topics, subscriptions, and the `engen-pubsub-push` service account were destroyed in production. See the [job dispatch runbook](../../ops/runbooks/job-dispatch-cutover.md) for the scheduler state move ([#107](https://github.com/msoe-vex/engen/issues/107)).
+- Backup import and export require dispatch ([ADR-002](./ADR-002-zip-lww-backup.md)).
 
 ## Alternatives considered
 

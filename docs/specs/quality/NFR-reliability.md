@@ -9,11 +9,11 @@ Related: [FR-notebooks](../features/FR-notebooks.md), [FR-entries-collab](../fea
 - Entry **Trash** soft-deletes keep TipTap/Yjs until permanent purge; notebook cascade delete still hard-deletes all entries.
 - Image insert uses server-returned asset id; `assetIds` / `usedBy` stay consistent.
 - Collab flush eventually persists Yjs; website mirrors TipTap JSON after sync. Clients tolerate brief TipTap lag behind Yjs.
-- ZIP import is LWW and remaps assets without corrupting unrelated notebooks.
+- ZIP import validates the whole archive, remaps assets, and applies atomically without corrupting unrelated notebooks.
 
 ## Current implementation
 
-Cascade delete in Core; asset ID fix in collab editor; `workspaceState` densify; zipV5 remapping.
+Cascade delete in Core; asset ID fix in collab editor; `workspaceState` densify; backup worker remapping.
 
 ## Verification
 
