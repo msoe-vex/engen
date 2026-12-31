@@ -5,6 +5,7 @@ import { Mail, RefreshCw, LogOut, CheckCircle2 } from "lucide-react";
 import Logo from "@/components/icons/Logo";
 import { Alert, Button, TextField } from "@/components/ui";
 import { cloudApi } from "@/lib/api/api";
+import { formatCloudError } from "@/lib/api/errors";
 import { authClient, peekSession } from "@/lib/auth/client";
 import { useAppSession } from "@/lib/auth/sessionContext";
 
@@ -147,14 +148,14 @@ export function EmailVerificationScreen({
       });
     } catch (err) {
       const e = err as Error & { status?: number; retryAfterSec?: number };
-      if (e.message?.includes("too many") || e.message?.includes("rate_limited")) {
+      if (e.status === 429 || e.message?.includes("Rate limit reached") || e.message?.includes("too many") || e.message?.includes("rate_limited")) {
         const sec = e.retryAfterSec || COOLDOWN_SEC;
         writeCooldown(sec);
         setCooldown(sec);
       }
       setMessage({
         type: "error",
-        text: e.message || "Failed to send verification email.",
+        text: formatCloudError(e, "Failed to send verification email."),
       });
     } finally {
       setResending(false);

@@ -18,6 +18,7 @@ import {
   type ImperativePanelHandle,
 } from "react-resizable-panels";
 import { saveAs } from "file-saver";
+import toast from "react-hot-toast";
 import {
   NOTEBOOK_SCHEMA_VERSION,
   type EntryMetadata,
@@ -486,8 +487,10 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     setBusy(true);
     setError(null);
     try {
+      let pendingToast: string | undefined;
       try {
         const started = await cloudApi.startBackupExport(orgId, notebookId);
+        pendingToast = showNotification("Preparing notebook backup…", "loading") as string;
         for (let i = 0; i < 60; i++) {
           await new Promise((resolve) => setTimeout(resolve, 2000));
           const job = await cloudApi.getJob(orgId, notebookId, started.jobId);
@@ -497,12 +500,18 @@ export function NotebookShell({ children }: { children: ReactNode }) {
             const artifact = await cloudApi.getBackupExport(orgId, notebookId, started.jobId);
             const file = await fetch(artifact.url);
             saveAs(await file.blob(), `${notebookName.replace(/\s+/g, "-").toLowerCase() || "notebook"}.zip`);
+            toast.dismiss(pendingToast);
+            toast.remove(pendingToast);
             showNotification("Notebook backup exported", "success");
             return;
           }
         }
         throw new Error("Backup timed out");
       } catch (err) {
+        if (pendingToast) {
+          toast.dismiss(pendingToast);
+          toast.remove(pendingToast);
+        }
         if (!/503|not configured|unavailable/i.test((err as Error).message)) throw err;
       }
       const tipTapByEntryId: Record<string, unknown> = {};
@@ -609,8 +618,10 @@ export function NotebookShell({ children }: { children: ReactNode }) {
     try {
       const buf = await file.arrayBuffer();
       if (await isNewBackupArchive(buf)) {
+        let pendingToast: string | undefined;
         try {
           const started = await cloudApi.startBackupImport(orgId, notebookId, file);
+          pendingToast = showNotification("Importing notebook backup…", "loading") as string;
           for (let i = 0; i < 60; i++) {
             await new Promise((resolve) => setTimeout(resolve, 2000));
             const job = await cloudApi.getJob(orgId, notebookId, started.jobId);
@@ -618,12 +629,18 @@ export function NotebookShell({ children }: { children: ReactNode }) {
             if (status === "failed") throw new Error(String((job.job as { error?: string }).error || "Backup import failed"));
             if (status === "succeeded") {
               refresh();
+              toast.dismiss(pendingToast);
+              toast.remove(pendingToast);
               showNotification("Notebook imported", "success");
               return;
             }
           }
           throw new Error("Backup import timed out");
         } catch (err) {
+          if (pendingToast) {
+            toast.dismiss(pendingToast);
+            toast.remove(pendingToast);
+          }
           if (!/503|not configured|unavailable/i.test((err as Error).message)) throw err;
         }
       }

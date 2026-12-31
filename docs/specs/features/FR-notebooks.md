@@ -13,7 +13,7 @@ Notebooks live under an org. **Settings** controls branding, phases, logo, and a
 
 - Org members with notebook access (open org mode or restricted allowlist / teams)
 - Create notebook / Settings / Contributors list: **org admin+** only (#46). Members who edit entries are still **auto-added** to `contributorUids`.
-- Compile / Judge: any notebook writer; rate-limited (member 1/5m, admin+ 1/m)
+- Compile / Judge: any notebook writer; rate-limited (member 1/5m, admin+ 1/m). Rate-limit notices say when to try again.
 
 ## User-facing behavior
 

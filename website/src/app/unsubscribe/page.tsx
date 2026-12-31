@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, TextField } from "@/components/ui";
 import { getAppConfigSync } from "@/lib/api/appConfig";
+import { rateLimitMessage } from "@/lib/api/errors";
 
 function Unsubscribe() {
   const tokenRef = useRef<string | null>(null);
@@ -43,6 +44,10 @@ function Unsubscribe() {
     setBusy(true);
     try {
       const response = await fetch(`${getAppConfigSync().coreApiUrl}/email/unsubscribe/resend`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email.trim(), category: resendCategory }) });
+      if (response.status === 429) {
+        const body = await response.json().catch(() => ({})) as { retryAfterSec?: number };
+        throw new Error(rateLimitMessage(body.retryAfterSec ?? Number(response.headers.get("retry-after"))));
+      }
       if (!response.ok) throw new Error("Could not send a new link. Please try again later.");
       setSent(true);
       setError("");
