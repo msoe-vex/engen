@@ -36,7 +36,7 @@ Generate source from the same current notebook snapshot used for editable backup
 
 ## Delivery order
 
-1. **Baseline and template ownership (#26; implemented):** the service owns the template, the submodule and obsolete website bundler are removed, and the website keeps its own fonts. Maintain clean checkout, image, and PDF smoke checks.
+1. **Baseline and template ownership (#26; implemented):** the service owns the template, the submodule and obsolete website bundler are removed, and the website keeps its own fonts. PDF smoke checks remain available as a manual image build; GitHub CI does not run them.
 2. **LuaLaTeX (#26; implemented, verify on integration):** the worker image, safety flags, smoke fixture, and relevant docs have been updated. Continue saving only PDFs; do not add historical source storage.
 3. **Worker delivery (#96):** migrate compile, judge, and backup to the shared HTTP worker contract with Cloud Tasks behind Core's dispatch port. See the [migration plan](./issues/96-cloud-tasks-http-workers.md) for retries, BYOK, local development, and cutover. Backup dispatch remains disabled until its HTTP worker exists.
 4. **Backup and restore (#36):** implement a dedicated async worker using the [proposed schema](./import-export-publication-schema.md), with Core enforcing authorization and job contracts. Export editable content, assets, saved PDFs, and current-state LaTeX; import only editable content and assets. Retain legacy ZIP import compatibility and test a clean offline source rebuild.

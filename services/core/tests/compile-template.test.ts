@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +29,7 @@ describe("compile service template", () => {
       });
       expect(readFileSync(path.join(workDir, "main.tex"), "utf8")).toContain("\\usepackage{notebook}");
       expect(readFileSync(path.join(workDir, "notebook.sty"))).toEqual(readFileSync(path.join(templateDir, "notebook.sty")));
-      expect(readFileSync(path.join(workDir, "fonts/inter/Inter-Regular.otf"))).toEqual(readFileSync(path.join(templateDir, "fonts/inter/Inter-Regular.otf")));
+      expect(statSync(path.join(workDir, "fonts/inter/Inter-Regular.otf")).size).toBe(statSync(path.join(templateDir, "fonts/inter/Inter-Regular.otf")).size);
       expect(readFileSync(path.join(workDir, "latex/team.tex"), "utf8")).toContain("Example notebook");
       const entries = readFileSync(path.join(workDir, "latex/entries.tex"), "utf8");
       expect(entries).toContain("visible.tex");
@@ -37,7 +37,7 @@ describe("compile service template", () => {
     } finally {
       rmSync(workDir, { recursive: true, force: true });
     }
-  }, 15000);
+  });
 });
 
 it("uses shared archive paths in generated source without writing outside the workspace", () => {

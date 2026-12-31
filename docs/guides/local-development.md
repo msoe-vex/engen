@@ -6,6 +6,7 @@ API services hot-reload in Docker; the website runs on the host with Next HMR.
 
 - **Node.js 20.19 or later in the 20.x line, or 22.12+** (nvm recommended) — website + IDE IntelliSense and Knip
 - **Docker** — Firebase, GCS, Core, Collab, Agents
+- **[uv](https://docs.astral.sh/uv/)** — installs Python 3.12 and the judge test packages for `npm run ci`. GitHub CI and the judge image use 3.12. Compose `judge` does not need a host Python install.
 
 ### IDE / IntelliSense
 
@@ -19,6 +20,17 @@ npm run install:all
 Then in Cursor/VS Code: use the workspace TypeScript version if prompted (`js/ts.tsdk.path` → root `node_modules/typescript`).
 
 Run `npm run ci` from the repository root for the same type checks, lint, tests, and Knip unused-code check as GitHub Actions. The checks are defined in `scripts/ci/check.sh`. Run `npm run knip` to check unused code on its own. Knip uses the entry points and exclusions in `knip.json`; an unused export can still be used within its own file.
+
+Judge tests import the worker, including `httpx` and LangGraph. Install those packages with `uv` into a repository-root `.venv` on Python 3.12. `.python-version` pins 3.12. `.venv/` is gitignored.
+
+```bash
+uv python install 3.12
+uv venv --python 3.12 .venv
+uv pip install -r services/judge/requirements.txt
+npm run ci
+```
+
+`scripts/ci/check.sh` runs judge tests with `.venv/bin/python3` when that file exists, so the virtualenv does not need to be activated. GitHub Actions does not use `uv`: the `verify` job sets up Python 3.12, runs `python3 -m pip install -r services/judge/requirements.txt`, then `npm run ci`. Pull request CI does not build the compile image or run LuaLaTeX. The PDF smoke and offline backup rebuild stay manual; see [`services/compile/README.md`](../../services/compile/README.md).
 
 Website tests are checked by CI but excluded from the website Docker build context because collaboration integration tests depend on Core source that is not included in the website image.
 

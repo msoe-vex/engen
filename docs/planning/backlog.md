@@ -13,6 +13,10 @@
 | --- | --- | --- |
 | [#93](https://github.com/msoe-vex/engen/issues/93) | Audit delayed callbacks and replace timing workarounds | [93-audit-delayed-callbacks.md](./issues/93-audit-delayed-callbacks.md) |
 | [#96](https://github.com/msoe-vex/engen/issues/96) | Migrate job delivery to Cloud Tasks and HTTP-only workers | [96-cloud-tasks-http-workers.md](./issues/96-cloud-tasks-http-workers.md) |
+| [#98](https://github.com/msoe-vex/engen/issues/98) | Drop the slow font byte comparison from the compile template test | [98-slow-compile-template-font-test.md](./issues/98-slow-compile-template-font-test.md) |
+| [#99](https://github.com/msoe-vex/engen/issues/99) | Document local Python setup for judge tests in npm run ci | [99-document-local-judge-python-ci.md](./issues/99-document-local-judge-python-ci.md) |
+| [#100](https://github.com/msoe-vex/engen/issues/100) | Remove the compile-pdf job from GitHub CI | [100-remove-compile-pdf-ci.md](./issues/100-remove-compile-pdf-ci.md) |
+| [#101](https://github.com/msoe-vex/engen/issues/101) | Use uv and Python 3.12 for local judge tests | [101-uv-python-312-judge-tests.md](./issues/101-uv-python-312-judge-tests.md) |
 
 ## P2 — Security, RBAC & Compliance
 | Issue | Title | Details |

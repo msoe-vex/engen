@@ -32,6 +32,8 @@ docker compose -f docker-compose.yml up --build firebase gcs core collab compile
 
 Core uses `JOB_DISPATCH=http` and `JUDGE_WORKER_URL=http://judge:8091`.
 
+Host judge unit tests in `npm run ci` need the `uv` Python 3.12 environment from [local development](../../docs/guides/local-development.md).
+
 ## Score graph
 
 `gather_evidence` → `score_categories` → `summarize` (LangGraph). Evidence gathering calls search/read tools per criterion before batched scoring.
