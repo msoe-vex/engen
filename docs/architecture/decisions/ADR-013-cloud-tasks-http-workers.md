@@ -20,7 +20,7 @@ Pub/Sub wake mixed local pull subscribers with production push, could not carry 
 ## Consequences
 
 - [async-jobs.md](../async-jobs.md) is the living map.
-- The next production apply destroys leftover Pub/Sub topics, subscriptions, and the `engen-pubsub-push` service account. The deploy identity keeps `roles/pubsub.admin` until that apply succeeds.
+- The first production apply after Pub/Sub removal failed because the targeted Artifact Registry apply excluded the implied scheduler `count` move ([#107](../../planning/issues/107-production-deploy-scheduler-count-move.md)). The follow-up apply preserves the scheduler and destroys leftover Pub/Sub topics, subscriptions, and the `engen-pubsub-push` service account. The deploy identity keeps `roles/pubsub.admin` until that apply succeeds.
 - Website backup still falls back to the client ZIP when dispatch is unavailable.
 
 ## Alternatives considered
